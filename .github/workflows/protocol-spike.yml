@@ -22,6 +22,10 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
       - name: Syntax
-        run: ruby -c experiments/scimitar/probe.rb
+        run: |
+          ruby -c experiments/scimitar/probe.rb
+          ruby -c experiments/scimitar/users_http_test.rb
       - name: Isolated Rails boot and extension seam probe
         run: bundle exec ruby experiments/scimitar/probe.rb
+      - name: Users HTTP request tests
+        run: bundle exec ruby experiments/scimitar/users_http_test.rb

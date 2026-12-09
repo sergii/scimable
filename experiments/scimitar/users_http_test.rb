@@ -250,7 +250,7 @@ UsersExperimentApplication.routes.draw do
   get "/scim/v2/ResourceTypes", to: "experiment_discovery#resource_types", defaults: { format: :scim }
   get "/scim/v2/ResourceTypes/:id", to: "experiment_discovery#resource_type", defaults: { format: :scim }
   get "/scim/v2/Schemas", to: "experiment_discovery#schemas", defaults: { format: :scim }
-  get "/scim/v2/Schemas/:id", to: "experiment_discovery#schema", defaults: { format: :scim }
+  get "/scim/v2/Schemas/:id", to: "experiment_discovery#schema", constraints: { id: /[^\/]+/ }, format: false, defaults: { format: :scim }
   get "/scim/v2/Users", to: "experiment_users#index", defaults: { format: :scim }
   get "/scim/v2/Users/:id", to: "experiment_users#show", defaults: { format: :scim }
   post "/scim/v2/Users", to: "experiment_users#create", defaults: { format: :scim }
@@ -492,6 +492,14 @@ class UsersHttpTest < Minitest::Test
     end
     assert_equal ["oauthbearertoken"], document.fetch("authenticationSchemes").map { |item| item.fetch("type") }
     assert_equal "ServiceProviderConfig", document.fetch("meta").fetch("resourceType")
+  end
+
+  def test_schema_route_preserves_full_urn
+    urn = UsersFixture::USER_SCHEMA
+    parameters = UsersExperimentApplication.routes.recognize_path("/scim/v2/Schemas/#{urn}", method: :get)
+    assert_equal urn, parameters.fetch(:id)
+    assert_equal "experiment_discovery", parameters.fetch(:controller)
+    assert_equal "schema", parameters.fetch(:action)
   end
 
   def test_resource_types_and_schemas_are_consistent

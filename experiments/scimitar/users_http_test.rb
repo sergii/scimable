@@ -17,11 +17,12 @@ class UsersExperimentApplication < Rails::Application
   config.logger = Logger.new(File::NULL)
   config.hosts.clear
   config.action_dispatch.show_exceptions = :none
+  config.action_controller.allow_forgery_protection = false
 end
 
 UsersExperimentApplication.initialize!
 
-# No database, real users, credentials or production configuration.
+# No persistent database, real users, credentials or production configuration.
 module UsersFixture
   USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
   CREDENTIALS = {
@@ -90,7 +91,7 @@ end
 
 Scimitar.engine_configuration = Scimitar::EngineConfiguration.new(
   token_authenticator: proc do |token, _options|
-    @fixture_credential = token if UsersFixture::CREDENTIALS.key?(token)
+    @fixture_credential = UsersFixture::CREDENTIALS.key?(token) ? token : nil
     !@fixture_credential.nil?
   end
 )

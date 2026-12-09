@@ -2,7 +2,7 @@ source "https://rubygems.org"
 
 gem "rails", "8.1.4.1"
 gem "scimitar", "2.15.0"
-gem "minitest", "~> 5.20"
+gem "minitest", "6.1.0"
 
 # Rails request middleware requires a connection configuration, even for in-memory fixtures.
 gem "sqlite3", "~> 2.0"

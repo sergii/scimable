@@ -1,0 +1,27 @@
+name: Protocol spike
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scimitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/experiments/scimitar/Gemfile
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Syntax
+        run: ruby -c experiments/scimitar/probe.rb
+      - name: Isolated Rails boot and extension seam probe
+        run: bundle exec ruby experiments/scimitar/probe.rb

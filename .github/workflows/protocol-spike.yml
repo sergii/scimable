@@ -1,15 +1,15 @@
 name: Protocol spike
 
+# Called only after the core quality gates have passed.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   scimitar:
+    name: "Scimitar / HTTP"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -21,11 +21,7 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
-      - name: Syntax
-        run: |
-          ruby -c experiments/scimitar/probe.rb
-          ruby -c experiments/scimitar/users_http_test.rb
-      - name: Isolated Rails boot and extension seam probe
+      - name: Rails boot and extension seam probe
         run: bundle exec ruby experiments/scimitar/probe.rb
       - name: Users HTTP request tests
         run: bundle exec ruby experiments/scimitar/users_http_test.rb

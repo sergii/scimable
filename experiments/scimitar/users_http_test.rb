@@ -109,18 +109,18 @@ class ExperimentUsersController < Scimitar::ResourcesController
       raise Scimitar::ErrorResponse.new(status: 400, scimType: "invalidFilter", detail: "Filtering not implemented")
     end
 
-    rows = dispatch(:list)
+    rows = dispatch_provisioning(:list)
     page = scim_pagination_info(rows.length)
     super(page, rows.drop(page.offset).take(page.limit)) { |row| row }
   end
 
   def show
-    super { |id| dispatch(:fetch, resource_id: id) }
+    super { |id| dispatch_provisioning(:fetch, resource_id: id) }
   end
 
   def create
     super do |resource|
-      row = dispatch(:create, payload: resource.as_json.stringify_keys)
+      row = dispatch_provisioning(:create, payload: resource.as_json.stringify_keys)
       response.set_header("Location", row.fetch("meta").fetch("location"))
       row
     end
@@ -134,7 +134,7 @@ class ExperimentUsersController < Scimitar::ResourcesController
 
   private
 
-  def dispatch(operation, **arguments)
+  def dispatch_provisioning(operation, **arguments)
     UsersFixture.gateway.call(credential: @fixture_credential, operation: operation, **arguments)
   end
 end

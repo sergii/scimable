@@ -3,3 +3,4 @@
 require_relative "scimable/version"
 require_relative "scimable/error"
 require_relative "scimable/scope"
+require_relative "scimable/provisioning"

@@ -243,7 +243,14 @@ class ExperimentUsersController < Scimitar::ResourcesController
   end
 end
 
+require_relative "discovery_controller"
+
 UsersExperimentApplication.routes.draw do
+  get "/scim/v2/ServiceProviderConfig", to: "experiment_discovery#configuration", defaults: { format: :scim }
+  get "/scim/v2/ResourceTypes", to: "experiment_discovery#resource_types", defaults: { format: :scim }
+  get "/scim/v2/ResourceTypes/:id", to: "experiment_discovery#resource_type", defaults: { format: :scim }
+  get "/scim/v2/Schemas", to: "experiment_discovery#schemas", defaults: { format: :scim }
+  get "/scim/v2/Schemas/:id", to: "experiment_discovery#schema", defaults: { format: :scim }
   get "/scim/v2/Users", to: "experiment_users#index", defaults: { format: :scim }
   get "/scim/v2/Users/:id", to: "experiment_users#show", defaults: { format: :scim }
   post "/scim/v2/Users", to: "experiment_users#create", defaults: { format: :scim }
@@ -462,5 +469,95 @@ class UsersHttpTest < Minitest::Test
     assert_equal 404, request(:delete, user_path(row)).status
     assert_equal 0, JSON.parse(request(:get).body).fetch("totalResults")
     assert_equal other, JSON.parse(request(:get, user_path(other), token: "fixture-b").body)
+  end
+  def test_discovery_requires_valid_credentials
+    discovery_paths.each do |path|
+      [nil, "unknown"].each do |token|
+        response = request(:get, path, token: token)
+        assert_equal 401, response.status, response.body
+        assert_match(/Bearer/i, response.headers.fetch("WWW-Authenticate"))
+        assert_equal "401", JSON.parse(response.body).fetch("status")
+      end
+    end
+  end
+
+  def test_discovery_advertises_only_verified_general_capabilities
+    response = request(:get, "/scim/v2/ServiceProviderConfig")
+    assert_equal 200, response.status, response.body
+    assert_equal "application/scim+json", response.media_type
+    document = JSON.parse(response.body)
+    assert_equal ["urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"], document.fetch("schemas")
+    %w[patch bulk filter changePassword sort etag].each do |capability|
+      assert_equal false, document.fetch(capability).fetch("supported"), capability
+    end
+    assert_equal ["oauthbearertoken"], document.fetch("authenticationSchemes").map { |item| item.fetch("type") }
+    assert_equal "ServiceProviderConfig", document.fetch("meta").fetch("resourceType")
+  end
+
+  def test_resource_types_and_schemas_are_consistent
+    response = request(:get, "/scim/v2/ResourceTypes")
+    assert_equal 200, response.status, response.body
+    list = JSON.parse(response.body)
+    assert_equal ["urn:ietf:params:scim:api:messages:2.0:ListResponse"], list.fetch("schemas")
+    assert_equal 1, list.fetch("totalResults")
+    assert_equal 1, list.fetch("itemsPerPage")
+    assert_equal 1, list.fetch("startIndex")
+    type = list.fetch("Resources").sole
+    assert_equal "User", type.fetch("id")
+    assert_equal "/Users", type.fetch("endpoint")
+    assert_equal UsersFixture::USER_SCHEMA, type.fetch("schema")
+    assert_equal [], type.fetch("schemaExtensions")
+    assert_equal type, JSON.parse(request(:get, "/scim/v2/ResourceTypes/User").body)
+
+    response = request(:get, "/scim/v2/Schemas")
+    assert_equal 200, response.status, response.body
+    list = JSON.parse(response.body)
+    assert_equal 1, list.fetch("totalResults")
+    schema = list.fetch("Resources").sole
+    assert_equal type.fetch("schema"), schema.fetch("id")
+    assert_equal %w[active userName], schema.fetch("attributes").map { |item| item.fetch("name") }.sort
+    assert_equal schema, JSON.parse(request(:get, "/scim/v2/Schemas/#{schema.fetch("id")}").body)
+    username = schema.fetch("attributes").find { |item| item.fetch("name") == "userName" }
+    assert_equal true, username.fetch("required")
+    assert_equal false, username.fetch("caseExact")
+  end
+
+  def test_discovery_does_not_expose_tenant_data
+    create("private-fixture@example.invalid")
+    discovery_paths.each do |path|
+      response = request(:get, path)
+      assert_equal 200, response.status, response.body
+      body = JSON.parse(response.body)
+      other = request(:get, path, token: "fixture-read-only")
+      assert_equal 200, other.status
+      assert_equal body, JSON.parse(other.body)
+      refute_includes other.body, "private-fixture@example.invalid"
+      refute_includes other.body, "fixture-read-only"
+    end
+  end
+
+  def test_unknown_discovery_resources_and_filters
+    ["/scim/v2/ResourceTypes/Group", "/scim/v2/Schemas/unknown"].each do |path|
+      response = request(:get, path)
+      assert_equal 404, response.status, response.body
+      assert_equal "404", JSON.parse(response.body).fetch("status")
+    end
+    discovery_paths.each do |path|
+      response = request(:get, "#{path}?filter=userName%20eq%20%22test%22")
+      assert_equal 403, response.status, response.body
+      assert_equal "403", JSON.parse(response.body).fetch("status")
+    end
+  end
+
+  private
+
+  def discovery_paths
+    [
+      "/scim/v2/ServiceProviderConfig",
+      "/scim/v2/ResourceTypes",
+      "/scim/v2/ResourceTypes/User",
+      "/scim/v2/Schemas",
+      "/scim/v2/Schemas/#{UsersFixture::USER_SCHEMA}"
+    ]
   end
 end

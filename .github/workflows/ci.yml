@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: true
+      matrix:
+        ruby: ["3.3", "3.4"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - name: Syntax
+        run: |
+          find lib test -name '*.rb' -print0 | xargs -0 -n1 ruby -c
+          ruby -c scimable.gemspec
+          ruby -c Rakefile
+      - name: Unit tests
+        run: bundle exec rake test
+      - name: Build gem
+        run: gem build scimable.gemspec --output /tmp/scimable.gem
+      - name: Verify packaged gem loads
+        run: |
+          gem install --local /tmp/scimable.gem --no-document
+          ruby -r scimable -e 'abort unless Scimable::VERSION'

@@ -8,6 +8,7 @@ require "active_record/railtie"
 require "scimitar"
 require "minitest/autorun"
 require "securerandom"
+require "uri"
 require_relative "../../lib/scimable"
 
 class UsersExperimentApplication < Rails::Application
@@ -25,6 +26,7 @@ UsersExperimentApplication.initialize!
 # No persistent database, real users, credentials or production configuration.
 module UsersFixture
   USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
+  PATCH_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
   CREDENTIALS = {
     "fixture-a" => Scimable::Scope.new(tenant_key: "a", directory_key: "one"),
     "fixture-b" => Scimable::Scope.new(tenant_key: "b", directory_key: "one"),
@@ -38,41 +40,131 @@ module UsersFixture
     end
   end
 
+  # Deliberately limited fixture, not a general SCIM persistence implementation.
   class Store
     def initialize
       @rows = {}
+      @retired = {}
     end
 
     def call(scope:, operation:, resource_id:, payload:, query:)
-      rows = (@rows[[scope.tenant_key, scope.directory_key]] ||= {})
+      key = [scope.tenant_key, scope.directory_key]
+      rows = (@rows[key] ||= {})
       case operation
       when :list
-        rows.values.map(&:dup)
+        list(rows, query)
       when :fetch
-        rows.fetch(resource_id) do
-          raise Scimitar::ErrorResponse.new(status: 404, detail: "Resource not found")
-        end.dup
+        fetch(rows, resource_id).deep_dup
       when :create
-        name = payload["userName"]
-        unless name.is_a?(String) && !name.strip.empty?
-          raise Scimitar::ResourceInvalidError.new("userName required")
-        end
-        if rows.values.any? { |row| row.fetch("userName").casecmp?(name) }
-          raise Scimitar::ErrorResponse.new(status: 409, scimType: "uniqueness", detail: "Duplicate userName")
-        end
-
         id = SecureRandom.uuid
-        rows[id] = {
+        row = {
           "schemas" => [USER_SCHEMA],
           "id" => id,
-          "userName" => name,
-          "active" => payload.fetch("active", true).nil? ? true : payload.fetch("active", true),
           "meta" => { "resourceType" => "User", "location" => "/scim/v2/Users/#{id}" }
-        }
-        rows[id].dup
+        }.merge(attributes(payload))
+        save(rows, id, row)
+      when :replace
+        row = fetch(rows, resource_id).merge(attributes(payload))
+        save(rows, resource_id, row)
+      when :patch
+        row = fetch(rows, resource_id).deep_dup
+        apply_patch(row, payload)
+        save(rows, resource_id, row)
+      when :remove
+        row = fetch(rows, resource_id)
+        (@retired[key] ||= {})[resource_id] = row.merge("active" => false)
+        rows.delete(resource_id)
+        true
       else
         raise Scimable::InvalidRequest, "Operation not implemented in this experiment"
       end
+    end
+
+    private
+
+    def fetch(rows, id)
+      rows.fetch(id) { error(404, "Resource not found") }
+    end
+
+    def list(rows, query)
+      filter = query && query[:filter]
+      return rows.values.map(&:deep_dup) if filter.nil?
+
+      # Only a narrowly bounded equality expression is supported by this fixture.
+      match = filter.is_a?(String) && filter.bytesize <= 2048 &&
+        /\AuserName[ \t]+eq[ \t]+("(?:[^"\\\x00-\x1f]|\\["\\\/bfnrt]|\\u[0-9a-fA-F]{4})*")\z/i.match(filter)
+      error(400, "Unsupported filter", "invalidFilter") unless match
+      value = JSON.parse(match[1])
+      rows.values.select { |row| row.fetch("userName").casecmp?(value) }.map(&:deep_dup)
+    rescue JSON::ParserError
+      error(400, "Invalid filter", "invalidFilter")
+    end
+
+    def attributes(payload)
+      name = payload["userName"]
+      active = payload["active"]
+      active = true if active.nil?
+      unless name.is_a?(String) && !name.strip.empty?
+        error(400, "userName required", "invalidValue")
+      end
+      unless active.equal?(true) || active.equal?(false)
+        error(400, "active must be boolean", "invalidValue")
+      end
+
+      { "userName" => name, "active" => active }
+    end
+
+    def save(rows, id, row)
+      attributes(row)
+      if rows.any? { |other_id, other| other_id != id && other.fetch("userName").casecmp?(row.fetch("userName")) }
+        error(409, "Duplicate userName", "uniqueness")
+      end
+
+      rows[id] = row.deep_dup
+      row.deep_dup
+    end
+
+    def apply_patch(row, payload)
+      unless payload["schemas"] == [PATCH_SCHEMA] && payload["Operations"].is_a?(Array) &&
+          payload["Operations"].size.between?(1, 100)
+        error(400, "Invalid patch document", "invalidSyntax")
+      end
+
+      payload["Operations"].each do |operation|
+        unless operation.is_a?(Hash) && %w[add replace].include?(operation["op"].to_s.downcase)
+          error(400, "Unsupported patch operation", "invalidSyntax")
+        end
+
+        value = operation["value"]
+        path = operation["path"]
+        changes = path.nil? ? value : { path => value }
+        unless changes.is_a?(Hash) && !changes.empty?
+          error(400, "Invalid patch value", "invalidValue")
+        end
+
+        changes.each do |attribute, new_value|
+          case attribute.to_s.downcase
+          when "username"
+            unless new_value.is_a?(String) && !new_value.strip.empty?
+              error(400, "userName required", "invalidValue")
+            end
+            row["userName"] = new_value
+          when "active"
+            unless new_value.equal?(true) || new_value.equal?(false)
+              error(400, "active must be boolean", "invalidValue")
+            end
+            row["active"] = new_value
+          else
+            error(400, "Unsupported patch path", "invalidPath")
+          end
+        end
+      end
+    end
+
+    def error(status, detail, type = nil)
+      options = { status: status, detail: detail }
+      options[:scimType] = type if type
+      raise Scimitar::ErrorResponse.new(**options)
     end
   end
 
@@ -82,7 +174,7 @@ module UsersFixture
     def reset!
       self.gateway = Scimable::Provisioning.new(
         resolve_scope: ->(credential) { CREDENTIALS[credential] },
-        authorize: ->(scope:, operation:, **) { scope.tenant_key != "readonly" || operation != :create },
+        authorize: ->(scope:, operation:, **) { scope.tenant_key != "readonly" || %i[list fetch].include?(operation) },
         adapter: Store.new
       )
     end
@@ -105,11 +197,7 @@ class ExperimentUsersController < Scimitar::ResourcesController
   end
 
   def index
-    if params[:filter].present?
-      raise Scimitar::ErrorResponse.new(status: 400, scimType: "invalidFilter", detail: "Filtering not implemented")
-    end
-
-    rows = dispatch_provisioning(:list)
+    rows = dispatch_provisioning(:list, query: { filter: params[:filter] })
     page = scim_pagination_info(rows.length)
     super(page, rows.drop(page.offset).take(page.limit)) { |row| row }
   end
@@ -124,6 +212,22 @@ class ExperimentUsersController < Scimitar::ResourcesController
       response.set_header("Location", row.fetch("meta").fetch("location"))
       row
     end
+  end
+
+  def replace
+    super do |id, resource|
+      dispatch_provisioning(:replace, resource_id: id, payload: resource.as_json.stringify_keys)
+    end
+  end
+
+  def update
+    super do |id, patch|
+      dispatch_provisioning(:patch, resource_id: id, payload: patch.stringify_keys)
+    end
+  end
+
+  def destroy
+    super { |id| dispatch_provisioning(:remove, resource_id: id) }
   end
 
   protected
@@ -143,6 +247,9 @@ UsersExperimentApplication.routes.draw do
   get "/scim/v2/Users", to: "experiment_users#index", defaults: { format: :scim }
   get "/scim/v2/Users/:id", to: "experiment_users#show", defaults: { format: :scim }
   post "/scim/v2/Users", to: "experiment_users#create", defaults: { format: :scim }
+  put "/scim/v2/Users/:id", to: "experiment_users#replace", defaults: { format: :scim }
+  patch "/scim/v2/Users/:id", to: "experiment_users#update", defaults: { format: :scim }
+  delete "/scim/v2/Users/:id", to: "experiment_users#destroy", defaults: { format: :scim }
 end
 
 class UsersHttpTest < Minitest::Test
@@ -240,6 +347,120 @@ class UsersHttpTest < Minitest::Test
     assert_equal 2, list.fetch("totalResults")
     assert_equal 1, list.fetch("Resources").length
     assert_equal "second@example.invalid", list.fetch("Resources").first.fetch("userName")
-    assert_equal 400, request(:get, "#{PATH}?filter=userName%20eq%20%22first%22").status
+    assert_equal 400, request(:get, "#{PATH}?filter=userName%20co%20%22first%22").status
+  end
+  def user_path(row)
+    "#{PATH}/#{row.fetch("id")}"
+  end
+
+  def replacement(name, active: true)
+    { "schemas" => [UsersFixture::USER_SCHEMA], "userName" => name, "active" => active }
+  end
+
+  def patch_document(*operations)
+    { "schemas" => [UsersFixture::PATCH_SCHEMA], "Operations" => operations }
+  end
+
+  def test_filter_is_case_insensitive_and_scoped
+    own = create("first@example.invalid")
+    create("second@example.invalid")
+    create("first@example.invalid", token: "fixture-b")
+    filter = URI.encode_www_form(filter: 'userName eq "FIRST@example.invalid"')
+    response = request(:get, "#{PATH}?#{filter}")
+    assert_equal 200, response.status, response.body
+    list = JSON.parse(response.body)
+    assert_equal 1, list.fetch("totalResults")
+    assert_equal [own.fetch("id")], list.fetch("Resources").map { |row| row.fetch("id") }
+    filter = URI.encode_www_form(filter: 'userName eq "missing@example.invalid"')
+    assert_equal 0, JSON.parse(request(:get, "#{PATH}?#{filter}").body).fetch("totalResults")
+  end
+
+  def test_replace_preserves_server_identifier
+    row = create
+    response = request(:put, user_path(row), body: replacement("renamed@example.invalid", active: false))
+    assert_equal 200, response.status, response.body
+    updated = JSON.parse(response.body)
+    assert_equal row.fetch("id"), updated.fetch("id")
+    assert_equal "renamed@example.invalid", updated.fetch("userName")
+    assert_equal false, updated.fetch("active")
+    assert_equal updated, JSON.parse(request(:get, user_path(row)).body)
+  end
+
+  def test_patch_deactivate_and_reactivate
+    row = create
+    response = request(:patch, user_path(row), body: patch_document(
+      { "op" => "replace", "path" => "active", "value" => false }
+    ))
+    assert_equal 200, response.status, response.body
+    assert_equal false, JSON.parse(response.body).fetch("active")
+    assert_equal false, JSON.parse(request(:get, user_path(row)).body).fetch("active")
+
+    response = request(:patch, user_path(row), body: patch_document(
+      { "op" => "Replace", "value" => { "active" => true, "userName" => "returned@example.invalid" } }
+    ))
+    assert_equal 200, response.status, response.body
+    updated = JSON.parse(response.body)
+    assert_equal true, updated.fetch("active")
+    assert_equal "returned@example.invalid", updated.fetch("userName")
+    assert_equal row.fetch("id"), updated.fetch("id")
+  end
+
+  def test_invalid_patch_is_atomic
+    row = create
+    response = request(:patch, user_path(row), body: patch_document(
+      { "op" => "replace", "path" => "active", "value" => false },
+      { "op" => "replace", "path" => "id", "value" => "forged" }
+    ))
+    assert_equal 400, response.status, response.body
+    assert_equal row, JSON.parse(request(:get, user_path(row)).body)
+  end
+
+  def test_duplicate_update_does_not_change_original
+    first = create("first@example.invalid")
+    create("second@example.invalid")
+    response = request(:put, user_path(first), body: replacement("SECOND@example.invalid"))
+    assert_equal 409, response.status, response.body
+    assert_equal first, JSON.parse(request(:get, user_path(first)).body)
+    response = request(:patch, user_path(first), body: patch_document(
+      { "op" => "replace", "path" => "userName", "value" => "SECOND@example.invalid" }
+    ))
+    assert_equal 409, response.status, response.body
+    assert_equal first, JSON.parse(request(:get, user_path(first)).body)
+  end
+
+  def test_mutations_cannot_cross_scopes
+    row = create
+    %w[fixture-b fixture-a-two].each do |token|
+      assert_equal 404, request(:put, user_path(row), token: token, body: replacement("other@example.invalid")).status
+      assert_equal 404, request(:patch, user_path(row), token: token, body: patch_document(
+        { "op" => "replace", "path" => "active", "value" => false }
+      )).status
+      assert_equal 404, request(:delete, user_path(row), token: token).status
+    end
+    assert_equal row, JSON.parse(request(:get, user_path(row)).body)
+  end
+
+  def test_mutations_require_authentication_and_authorization
+    row = create
+    { nil => 401, "unknown" => 401, "fixture-read-only" => 403 }.each do |token, status|
+      assert_equal status, request(:put, user_path(row), token: token, body: replacement("other@example.invalid")).status
+      assert_equal status, request(:patch, user_path(row), token: token, body: patch_document(
+        { "op" => "replace", "path" => "active", "value" => false }
+      )).status
+      assert_equal status, request(:delete, user_path(row), token: token).status
+    end
+    assert_equal row, JSON.parse(request(:get, user_path(row)).body)
+  end
+
+  def test_delete_hides_only_target_resource
+    row = create
+    other = create(token: "fixture-b")
+    response = request(:delete, user_path(row))
+    assert_equal 204, response.status, response.body
+    assert_empty response.body
+    assert_equal 404, request(:get, user_path(row)).status
+    assert_equal 404, request(:delete, user_path(row)).status
+    assert_equal 0, JSON.parse(request(:get).body).fetch("totalResults")
+    assert_equal other, JSON.parse(request(:get, user_path(other), token: "fixture-b").body)
   end
 end

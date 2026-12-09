@@ -35,11 +35,9 @@ jobs:
           fi
       - name: Ruby syntax
         run: |
-          find lib test experiments -name '*.rb' -print0 | xargs -0 -n1 ruby -c
-          ruby -c scimable.gemspec
-          ruby -c Rakefile
-          ruby -c Gemfile
-          ruby -c experiments/scimitar/Gemfile
+          # Validate independent files in bounded parallel processes.
+          { find lib test experiments -name '*.rb' -print0; printf '%s\0' scimable.gemspec Rakefile Gemfile experiments/scimitar/Gemfile; } |
+            xargs -0 -n1 -P2 ruby -c
 
   unit:
     name: "02 - Unit tests"
@@ -51,7 +49,9 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
-      - name: Unit tests
+      - name: Unit tests (2 workers)
+        env:
+          MT_CPU: '2'
         run: bundle exec rake test
 
   package:

@@ -4,6 +4,8 @@ require "minitest/autorun"
 require "scimable"
 
 class ScimableTest < Minitest::Test
+  parallelize_me!
+
   def test_version_is_a_prerelease
     assert Gem::Version.new(Scimable::VERSION).prerelease?
   end

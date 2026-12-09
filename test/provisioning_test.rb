@@ -4,6 +4,8 @@ require "minitest/autorun"
 require "scimable"
 
 class ProvisioningTest < Minitest::Test
+  parallelize_me!
+
   # Synthetic storage only. Not an example of production persistence.
   class Adapter
     attr_reader :calls

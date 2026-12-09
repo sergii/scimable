@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Scimable contributors"]
   spec.summary = "Foundation for enterprise identity provisioning in Ruby"
   spec.homepage = "https://github.com/sergii/scimable"
-  spec.required_ruby_version = ">= 3.3"
+  spec.required_ruby_version = ">= 4.0"
   spec.files = Dir.glob("lib/**/*.rb")
   spec.require_paths = ["lib"]
   spec.metadata = {

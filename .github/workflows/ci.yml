@@ -23,7 +23,6 @@ jobs:
           fetch-depth: 0
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4"
           bundler-cache: false
       - name: Whitespace lint
         env:
@@ -43,37 +42,27 @@ jobs:
           ruby -c experiments/scimitar/Gemfile
 
   unit:
-    name: "02 - Unit tests (Ruby ${{ matrix.ruby }})"
+    name: "02 - Unit tests"
     needs: static
-    strategy:
-      fail-fast: true
-      matrix:
-        ruby: ["3.3", "3.4"]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - name: Unit tests
         run: bundle exec rake test
 
   package:
-    name: "03 - Package smoke (Ruby ${{ matrix.ruby }})"
+    name: "03 - Package smoke"
     needs: unit
-    strategy:
-      fail-fast: true
-      matrix:
-        ruby: ["3.3", "3.4"]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: ${{ matrix.ruby }}
           bundler-cache: false
       - name: Build gem
         run: gem build scimable.gemspec --output /tmp/scimable.gem

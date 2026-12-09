@@ -11,11 +11,11 @@ Independent workflows previously ran core and Rails protocol checks concurrently
 Use one CI entrypoint with explicit success dependencies:
 
 1. Static checks: whitespace lint and Ruby syntax; no Bundler install.
-2. Unit tests: supported Ruby matrix, fail-fast enabled.
-3. Package smoke: build, install and load on both Ruby versions, only after the entire unit matrix passes.
+2. Unit tests: the single current stable Ruby version (see ADR 0008).
+3. Package smoke: build, install and load on the same Ruby version, only after unit tests pass.
 4. Rails protocol experiment: reusable workflow callable only from the preceding gate; boot probe before HTTP acceptance tests.
 
-Cancel superseded runs for the same ref and set bounded job timeouts. Do not use continue-on-error or always() to bypass failed gates. Keep parallelism within equivalent matrix tiers. Add future persistent integration, browser and external-provider acceptance tests after cheaper relevant gates.
+Cancel superseded runs for the same ref and set bounded job timeouts. Do not use continue-on-error or always() to bypass failed gates. Add future persistent integration, browser and external-provider acceptance tests after cheaper relevant gates.
 
 ## Consequences
 

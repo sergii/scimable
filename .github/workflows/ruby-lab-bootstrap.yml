@@ -1,0 +1,52 @@
+name: Ruby verification lab bootstrap
+on:
+  push:
+    branches: [experiment/formal-verification]
+    paths: ['.github/workflows/ruby-lab-bootstrap.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - name: Export isolated Ruby lab and locked packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ruby-lab"
+          mkdir -p "$out"
+          prefix=$(ruby -rrbconfig -e 'print RbConfig::CONFIG.fetch("prefix")')
+          printf '%s\n' "$prefix" > "$out/ruby-prefix.txt"
+          ruby -v > "$out/ruby-version.txt"
+          tar -czf "$out/ruby-runtime.tar.gz" -C "$prefix" .
+          cd "$out"
+          cat > Gemfile <<'EOF'
+          source "https://rubygems.org"
+          gem "quint_driver", "0.2.0"
+          gem "hegeltest", "0.5.1"
+          gem "mutant", "0.17.0"
+          gem "mutant-minitest", "0.17.0"
+          gem "minitest", "6.1.0"
+          EOF
+          bundle lock --add-checksums
+          bundle cache --all-platforms --no-install
+          BUNDLE_PATH="$RUNNER_TEMP/lab-gems" BUNDLE_FROZEN=true bundle install --local
+          BUNDLE_PATH="$RUNNER_TEMP/lab-gems" BUNDLE_FROZEN=true bundle exec ruby -e 'require "quint_driver"; require "hegel"; require "mutant"; puts RUBY_VERSION'
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruby-4.0.10-verification-lab
+          path: ${{ runner.temp }}/ruby-lab/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

@@ -5,7 +5,10 @@ on:
     branches: [experiment/formal-verification]
     paths:
       - '.github/workflows/lean-bootstrap.yml'
-      - 'formal/lean/**'
+      - 'formal/**'
+      - 'tools/quintable/**'
+      - 'script/run-verification-report'
+      - 'test/model_based/verification_report_test.rb'
       - 'script/run-lean-proofs'
       - 'script/lean-toolchain'
       - 'tools/quintable/lib/quintable/lean_audit.rb'
@@ -67,4 +70,20 @@ jobs:
         with:
           name: independent-lean-proof-evidence
           path: ${{ runner.temp }}/lean-evidence.json
+          if-no-files-found: error
+      - name: Prepare Quint and Apalache for unified verification
+        run: |
+          export QUINT_HOME="$RUNNER_TEMP/quint-home"
+          bash script/quint-toolchain fetch
+          bash script/apalache-toolchain fetch
+          bash script/apalache-toolchain prepare
+      - name: Run unified verification gates and validate report
+        run: |
+          export QUINT_HOME="$RUNNER_TEMP/quint-home"
+          bundle exec ruby script/run-verification-report "$RUNNER_TEMP/lean-minimal/bin/lean" "$RUNNER_TEMP/verification.json"
+          SCIMABLE_VERIFICATION_REPORT="$RUNNER_TEMP/verification.json" bundle exec ruby test/model_based/verification_report_test.rb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unified-verification-evidence
+          path: ${{ runner.temp }}/verification.json
           if-no-files-found: error

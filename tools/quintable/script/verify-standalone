@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+quint=$(realpath "${1:?Pass the verified Quint executable}")
+[[ $("$quint" --version) == 0.35.0 ]] || { echo 'Unexpected Quint version' >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$root"
+ruby test/quintable_test.rb
+ruby test/lean_audit_test.rb
+gem build quintable.gemspec --output "$tmp/quintable.gem"
+# Do not inherit the consumer's Bundler or load path.
+unset RUBYOPT RUBYLIB BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_VERSION
+export GEM_HOME="$tmp/gems" GEM_PATH="$tmp/gems"
+gem install --local --ignore-dependencies --no-document "$tmp/quintable.gem"
+example=$(ruby -rquintable -e 'print Gem.loaded_specs.fetch("quintable").full_gem_path')/examples
+cd "$tmp"
+mkdir traces
+"$quint" typecheck "$example/counter.qnt"
+"$quint" run "$example/counter.qnt" --main Counter --backend typescript --mbt --seed=50 --max-steps=10 --max-samples=8 --n-traces=8 --invariants nonnegative --verbosity=1 --out-itf="$tmp/traces/trace_{seq}.itf.json"
+traces=(traces/trace_*.itf.json)
+[[ ${#traces[@]} == 8 ]] || { echo 'Expected eight traces' >&2; exit 1; }
+ruby "$example/replay_counter.rb" "${traces[@]}"
+# Change only the isolated copy of the consumer, never the gem or model.
+sed 's/@total += amount/@total += amount + 1/' "$example/replay_counter.rb" > mutant.rb
+if ruby mutant.rb "${traces[@]}" > mutant.log 2>&1; then
+  echo 'Mutant unexpectedly passed' >&2; exit 1
+fi
+grep -F 'Quintable::Divergence' mutant.log
+echo 'Standalone package acceptance passed'

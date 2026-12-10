@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require "scimable"
+require "scimable/error"
+require "scimable/scope"
+require "scimable/group_memberships"
 require_relative "../../tools/quintable/lib/quintable"
 
 class GroupMembershipReplayTest < Minitest::Test

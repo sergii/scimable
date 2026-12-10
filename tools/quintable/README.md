@@ -1,7 +1,10 @@
 # Quintable (experimental)
 
-Independent Ruby toolkit for offline replay of Quint MBT traces. Not affiliated
-with the Quint project. No SCIM or Rails dependencies. Not published.
+Independent Ruby toolkit for offline replay of Quint MBT traces and auditing
+reviewed Lean reference theorems. Not affiliated with Quint. No SCIM or Rails
+runtime dependencies. Not published. Ruby 3.3 or newer.
+
+## Replay
 
 Pass explicit named actions and a state observer to `Quintable::Replay`.
 Use a fresh implementation per trace. The observer returns decoded Ruby values
@@ -11,8 +14,23 @@ remain records; `Some` picks are decoded and `None` picks are omitted. Unknown
 ITF tags fail before any action executes. This is a projection, not a lossless
 ITF codec. Snapshots in diagnostics must contain synthetic data only.
 
-Run `ruby test/quintable_test.rb` without Quint. The next gate is generating
-fresh version-pinned traces with the real Quint CLI. No automatic network
-installation or model-checking/proof claims. Compare with `quint_driver` before
-expanding beyond replay; do not reimplement its Ruby evaluator or Hegel engine
-without a demonstrated need.
+## Standalone acceptance
+
+Run `ruby test/quintable_test.rb` and `ruby test/lean_audit_test.rb` without
+Quint. With the verified Quint 0.35.0 executable available, run
+`bash script/verify-standalone /absolute/path/to/quint`. It builds the gem,
+installs it in an isolated temporary GEM_HOME, generates fresh traces from a
+non-SCIM counter model, and replays them using only the installed gem. The
+script checks an injected faulty counter as a negative control.
+
+## Lean audit
+
+`require "quintable/lean_audit"` provides an optional auditor for explicitly
+named theorems from a trusted, reviewed Lean source. It requires a separately
+installed Lean executable. It does not prove Ruby code, translate Quint,
+validate arbitrary untrusted proof source, or install external tools.
+
+Keep domain models, toolchain provisioning, and domain-specific evidence
+outside this library. No automatic network installation. Compare with
+`quint_driver` before expanding beyond replay; do not reimplement its Ruby
+evaluator or Hegel engine without a demonstrated need.

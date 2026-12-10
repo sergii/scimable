@@ -1,0 +1,69 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+require "json"
+require "yaml"
+require "fileutils"
+require "tmpdir"
+require "tempfile"
+require "rbconfig"
+
+root = File.expand_path("..", __dir__)
+lean = File.expand_path(ARGV.fetch(0))
+output = File.expand_path(ARGV.fetch(1))
+Dir.chdir(root)
+abort "Report must be outside source directories" if output.start_with?(root + "/") && !output.start_with?(root + "/tmp/")
+FileUtils.rm_f(output)
+quint = IO.popen(["bash", "script/quint-toolchain", "path"], &:read).strip
+abort "Quint unavailable" unless $?.success? && File.executable?(quint)
+ruby = RbConfig.ruby
+
+# Capture the exact local source set; changed source cannot inherit a pass.
+hashes = lambda do
+  paths = Dir.glob(["formal/**/*.{qnt,lean,yml,json}", "lib/**/*.rb", "test/model_based/*.rb", "tools/quintable/**/*", "script/run-quint*", "script/run-lean-proofs", "script/quint-toolchain", "script/run-verification-report"]).select { |path| File.file?(path) }.sort
+  paths.to_h { |path| [path, Digest::SHA256.file(path).hexdigest] }
+end
+source_hashes = hashes.call
+
+def run!(*command, env: {})
+  abort "Failed gate: #{command.join(' ')}" unless system(env, *command)
+end
+
+Dir.mktmpdir("scimable-verification-") do |directory|
+  bounded_path = File.join(directory, "bounded.json")
+  lean_path = File.join(directory, "lean.json")
+  run!("bash", "script/run-quint-mbt")
+  run!(ruby, "script/run-quint-bounded", quint, bounded_path)
+  run!(ruby, "test/model_based/bounded_evidence_test.rb", env: { "SCIMABLE_BMC_EVIDENCE" => bounded_path })
+  run!(ruby, "script/run-lean-proofs", lean, lean_path)
+  run!(ruby, "test/model_based/lean_evidence_test.rb", env: { "SCIMABLE_LEAN_EVIDENCE" => lean_path })
+  run!("bash", "tools/quintable/script/verify-standalone", quint)
+  abort "Source changed during verification" unless hashes.call == source_hashes
+
+  bounded = JSON.parse(File.read(bounded_path))
+  reference = JSON.parse(File.read(lean_path))
+  catalog = YAML.safe_load_file("formal/invariants.yml").fetch("invariants")
+  rows = catalog.map do |row|
+    model = File.basename(row.fetch("model"), ".qnt")
+    result = bounded.fetch("models").fetch(model)
+    { "id" => row.fetch("id"), "name" => row.fetch("name"), "scope" => row.fetch("scope"), "assumption" => row.fetch("assumption"),
+      "model" => row.fetch("model"), "witness" => row.fetch("witness"),
+      "model_suite" => "passed", "bounded_state_properties" => result.fetch("properties"),
+      "bounded_depth" => result.fetch("depth"), "bounded_status" => result.fetch("status"),
+      "quint_model_proof" => "not_evaluated", "ruby_implementation_proof" => "not_evaluated" }
+  end
+  report = { "schema_version" => 1, "mode" => "scimable_verification_coverage",
+             "status" => "evaluated_gates_passed", "coverage_complete" => false,
+             "source_sha256" => source_hashes, "ruby" => RUBY_VERSION,
+             "mbt_suite" => "passed", "standalone_package" => "passed", "invariants" => rows,
+             "bounded_evidence" => bounded, "independent_reference_evidence" => reference,
+             "not_evaluated" => ["Quint model proofs via Veil", "Ruby implementation proofs", "production host persistence and concurrency"] }
+  FileUtils.mkdir_p(File.dirname(output))
+  Tempfile.create([".verification-", ".json"], File.dirname(output)) do |temp|
+    temp.write(JSON.pretty_generate(report) + "\n")
+    temp.flush
+    File.rename(temp.path, output)
+  end
+  puts "Evaluated gates passed; coverage incomplete: #{rows.size} catalog rows"
+end

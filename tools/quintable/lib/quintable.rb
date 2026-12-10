@@ -4,7 +4,7 @@ require "json"
 require "set"
 
 module Quintable
-  VERSION = "0.0.1.alpha1"
+  VERSION = "0.0.1.alpha2"
   class InvalidTrace < StandardError; end
   class UnknownAction < StandardError; end
   class Divergence < StandardError; end

@@ -3,7 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'formal/quint/concurrent_membership.qnt'
+      - 'formal/quint/**'
+      - 'formal/oracles/**'
+      - 'script/apalache-toolchain'
       - 'script/run-quint-tlc-experiment'
       - '.github/workflows/tlc-concurrency-experiment.yml'
 permissions:
@@ -25,7 +27,11 @@ jobs:
         run: ruby -c script/run-quint-tlc-experiment
       - name: Obtain pinned Quint
         run: bash script/quint-toolchain fetch
-      - name: Check finite models and negative control
+      - name: Prepare pinned Apalache for independent trace export
+        run: |
+          bash script/apalache-toolchain fetch
+          bash script/apalache-toolchain prepare
+      - name: Check finite models and negative controls
         run: ruby script/run-quint-tlc-experiment "$(bash script/quint-toolchain path)" "$RUNNER_TEMP/tlc-evidence"
       - name: Upload raw and classified evidence
         if: always()

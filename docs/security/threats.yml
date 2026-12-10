@@ -29,7 +29,7 @@
       "evidence": [
         "test/authentication_test.rb"
       ],
-      "required": "Real credential lifecycle and routed-scope mismatch before dispatch"
+      "required": "Real credential lifecycle and routed-scope mismatch before dispatch; issuer/algorithm/audience/type/key-rotation and ambiguous binding tests for JWT integration"
     },
     {
       "id": "T04",
@@ -43,7 +43,7 @@
       "threat": "Account takeover by identity collision",
       "status": "planned",
       "evidence": [],
-      "required": "Default conflict and explicit ownership/migration policy tests"
+      "required": "No automatic SCIM linking; collision tests and explicit out-of-band ownership-verified migration"
     },
     {
       "id": "T06",
@@ -62,7 +62,7 @@
       "evidence": [
         "experiments/postgresql/acceptance_test.rb"
       ],
-      "required": "Production retry, ambiguous commit and ETag concurrency tests"
+      "required": "Production retry, ambiguous commit and ETag concurrency tests; same-key/different-fingerprint rejection if post-GA replay is enabled"
     },
     {
       "id": "T08",
@@ -87,7 +87,7 @@
       "threat": "Cursor tampering and cross-scope reuse",
       "status": "planned",
       "evidence": [],
-      "required": "RFC 9865 cursor binding, expiry and reauthorization if implemented"
+      "required": "RFC 9865 cursor binding, expiry and reauthorization if implemented; directory/client/query binding, revoked permissions and indistinguishable unauthorized/nonexistent errors"
     },
     {
       "id": "T11",
@@ -101,7 +101,7 @@
       "threat": "Lost or duplicated durable events",
       "status": "planned",
       "evidence": [],
-      "required": "Outbox commit/rollback/crash/retry/deduplication tests"
+      "required": "Outbox commit/rollback/crash/retry/deduplication tests; same-transaction connection and enqueue-failure rollback if using queue alternative"
     },
     {
       "id": "T13",

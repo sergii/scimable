@@ -24,7 +24,9 @@
         "Rollback on invalid serialization and commit failure",
         "Retry semantics",
         "Credential lifecycle",
-        "Dependency/advisory review and private disclosure"
+        "Dependency/advisory review and private disclosure",
+        "Verified issuer/client directory binding; no automatic account linking",
+        "Scoped duplicate prevention distinct from exact response replay"
       ]
     },
     {
@@ -62,17 +64,19 @@
         "ETag concurrency",
         "Metadata audit and optional durable outbox contract",
         "Independent security review",
-        "Documented support/release policy"
+        "Documented support/release policy",
+        "Index pagination GA; atomic ETag checks; optional outbox contract verified where enabled"
       ]
     },
     {
       "id": "G06",
       "batch": 5,
-      "name": "Optional scale and post-GA",
+      "name": "Post-GA scale and ecosystem",
       "status": "open",
       "required": [
-        "RFC 9865 if selected",
-        "Bulk partial outcomes",
+        "RFC 9865 cursor acceptance and discovery",
+        "Bulk partial outcomes, ordering and circular-reference handling",
+        "Optional idempotency-key replay with fingerprint conflict detection",
         "Additional providers and events only after separate acceptance"
       ]
     }

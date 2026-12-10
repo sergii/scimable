@@ -48,13 +48,14 @@
       "rfc": 9865,
       "title": "Cursor-based pagination",
       "status": "planned",
-      "stage": "optional_ga",
+      "stage": "post_ga",
       "sections": [
         "2",
+        "2.1",
         "4",
-        "5"
+        "6"
       ],
-      "notes": "Opaque cursor, scope/query binding, expiry, reauthorization; discovery only when implemented.",
+      "notes": "Optional post-GA. Opaque URL-safe handles or protected tokens; bind tenant/directory, authorized client, resource/query/order and expiry. Reauthorize each request. HMAC alone does not conceal plaintext. Do not advertise until implemented and verified.",
       "url": "https://www.rfc-editor.org/rfc/rfc9865"
     },
     {
@@ -70,6 +71,27 @@
       "status": "research",
       "stage": "post_ga",
       "url": "https://www.rfc-editor.org/rfc/rfc9967"
+    },
+    {
+      "rfc": 8725,
+      "title": "JWT best current practices",
+      "status": "reference",
+      "stage": "optional_host_authentication",
+      "sections": [
+        "3"
+      ],
+      "url": "https://www.rfc-editor.org/rfc/rfc8725"
+    },
+    {
+      "rfc": 9068,
+      "title": "JWT profile for OAuth 2.0 access tokens",
+      "status": "reference",
+      "stage": "optional_host_authentication",
+      "sections": [
+        "2.2",
+        "4"
+      ],
+      "url": "https://www.rfc-editor.org/rfc/rfc9068"
     }
   ]
 }

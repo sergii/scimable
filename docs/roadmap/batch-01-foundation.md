@@ -24,6 +24,10 @@ The five batches remain unchanged in count. The security requirements are refine
 - Batch 2: native schema registry, bounded filter AST, generic atomic PATCH and standards coverage.
 - Batch 3: Rails integration, CRMable, SQL query-count helpers, batch loading and live provider acceptance.
 - Batch 4: pinned provider profiles (design and test before live acceptance), ETags, collision policy, metadata-only audit, durable outbox contract and security verification.
-- Batch 5: optional RFC 9865 cursor pagination; Bulk, additional profiles, RFC 9967, RFC 9944 research and ecosystem tooling post-GA.
+- Batch 5: post-GA RFC 9865 cursor pagination, Bulk, optional idempotency-key replay, additional profiles, RFC 9967, RFC 9944 research and ecosystem tooling.
 
 The first Rack increment passed CI, PostgreSQL reference acceptance and Quint experiment at `b809e77707a257901f39b7de3a5647cd4da4220f`. Those results do not close the new gates. The follow-up commit is specification-only; implementation and verification remain open.
+
+## v3 GA cutline
+
+GA focuses on Users/Groups, native schema resources, declared filter/PATCH capabilities, index pagination, conditional writes, production-like Rails integration, explicit directory-bound provider profiles, no automatic account linking, scoped duplicate prevention, metadata-only audit and an optional durable handoff contract. Require threat-model sign-off, negative tenant/directory tests, rollback/retry evidence and live Okta/Entra acceptance; unavailable external access remains an open gate, not certification. Cursor pagination, Bulk and exact idempotency-key replay are not GA prerequisites. The current alpha does not implement these future capabilities.

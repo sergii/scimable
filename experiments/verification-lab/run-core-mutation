@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+output=$(realpath -m "${1:?Pass an output directory}")
+subject=${2:?Pass auth, principal, provision, or changes}
+export BUNDLE_GEMFILE=${BUNDLE_GEMFILE:-$root/experiments/verification-lab/Gemfile}
+[[ "$BUNDLE_GEMFILE" = /* ]] || { echo 'Use an absolute BUNDLE_GEMFILE' >&2; exit 2; }
+case "$subject" in
+  auth) matcher='Scimable::Authentication*' ;;
+  principal) matcher='Scimable::AuthenticatedPrincipal*' ;;
+  provision) matcher='Scimable::Provisioning*' ;;
+  changes) matcher='Scimable::GroupChanges*' ;;
+  *) echo 'Unknown subject' >&2; exit 2 ;;
+esac
+mkdir -p "$output"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp -a "$root"/{lib,test,tools,experiments,script,formal} "$tmp/"
+cd "$tmp"
+printf '\nAuthenticationTest.cover Scimable::Authentication\nAuthenticationTest.cover Scimable::AuthenticatedPrincipal\n' >> test/authentication_test.rb
+printf '\nProvisioningTest.cover Scimable::Provisioning\n' >> test/provisioning_test.rb
+printf '\nGroupChangesTest.cover Scimable::GroupChanges\n' >> test/group_changes_test.rb
+printf '\nProvisioningBoundariesTest.cover Scimable::Provisioning\n' >> test/property_based/provisioning_boundaries_test.rb
+rc=0
+bundle exec mutant run --usage opensource --include lib --require scimable --require scimable/protocol --integration minitest --jobs 2 -- "$matcher" > "$output/$subject.log" 2>&1 || rc=$?
+ruby - "$output/$subject.log" "$rc" <<'RUBY'
+summary = File.read(ARGV.fetch(0)).split('Mutant environment:').last
+values = %w[Subjects Mutations Results Kills Alive Timeouts].to_h do |key|
+  [key, Integer(summary.match(/^#{key}:\s+(\d+)\s*$/)[1])]
+end
+abort 'Incomplete mutation run' unless values['Subjects'].positive? && values['Mutations'].positive? && values['Results'] == values['Mutations'] && values['Kills'] + values['Alive'] == values['Results'] && values['Timeouts'].zero?
+abort 'Unexpected exit status' unless Integer(ARGV.fetch(1)) == (values['Alive'].zero? ? 0 : 1)
+puts "#{values['Kills']}/#{values['Mutations']} killed; #{values['Alive']} alive"
+RUBY

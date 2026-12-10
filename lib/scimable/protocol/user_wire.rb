@@ -59,7 +59,8 @@ module Scimable
         row
       end
 
-      def patch(body, expected_id: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, reference_root: nil, allow_unassigned_active: false)
+      def patch(body, expected_id: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, reference_root: nil, allow_unassigned_active: false, accept_string_active: true)
+        raise ArgumentError, "Invalid boolean normalization option" unless accept_string_active.equal?(true) || accept_string_active.equal?(false)
         GroupWire.keys(body, %w[schemas Operations])
         ops = body["Operations"]
         fail_wire("Invalid patch document", "invalidSyntax") unless body["schemas"] == [PATCH] && ops.is_a?(Array) && ops.size.between?(1, 100)
@@ -99,7 +100,7 @@ module Scimable
             op.merge("path" => "emails[type eq #{JSON.generate(type)}].value", "value" => value)
           else
             # Accept the narrow Entra-style string representation in PATCH only.
-            if op.fetch("path") == "active" && op.key?("value") && op["value"].is_a?(String)
+            if accept_string_active && op.fetch("path") == "active" && op.key?("value") && op["value"].is_a?(String)
               value = op["value"]
               op = op.merge("value" => value.casecmp?("true")) if value.casecmp?("true") || value.casecmp?("false")
             end

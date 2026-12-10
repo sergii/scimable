@@ -26,8 +26,13 @@ as application permissions.
 The mounted API uses no-store responses and sanitizes host errors. It cannot
 control upstream middleware or host logging. Configure sensitive-data
 filtering, safe error reporting and resource limits before deployment.
-Response serialization can fail after a host write. The host must validate
-snapshots within its transaction and handle retries safely.
+Without the optional unit_of_work callback, response serialization can fail
+after a committed host write. When configured correctly, the callback encloses
+mutation, snapshot validation and eager response serialization in the host's
+outermost transaction. The host must verify that its adapter and mandatory
+audit writes participate in that transaction, propagate failures and handle
+ambiguous commit outcomes and lost responses safely. The library cannot prove
+transaction behavior from a callable.
 
 ## Release gates
 

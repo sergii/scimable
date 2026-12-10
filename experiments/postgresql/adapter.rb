@@ -3,48 +3,28 @@
 require "pg"
 require "securerandom"
 require "scimable/rack"
+require_relative "transaction"
 
 # Disposable reference host for core Users and direct Groups only. No provider
 # credentials, extensions, audit delivery, production pool or migrations.
 class PostgresReferenceAdapter
-  def initialize(connection_factory:, kind:)
+  def initialize(connection_factory: nil, kind:, transaction: nil)
     raise ArgumentError unless %i[users groups].include?(kind)
-    @connect = connection_factory
+    raise ArgumentError unless transaction || connection_factory.respond_to?(:call)
+    @transaction = transaction || PostgresReferenceTransaction.new(connection_factory: connection_factory)
     @kind = kind
   end
 
   def call(scope:, operation:, resource_id:, payload:, query:)
-    raise Scimable::InvalidScope unless scope.instance_of?(Scimable::Scope)
-    db = @connect.call
-    keys = [scope.tenant_key, scope.directory_key]
-    db.exec(%i[list fetch].include?(operation) ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN")
-    db.exec_params("SELECT set_config('scim_lab.tenant', $1, true), set_config('scim_lab.directory', $2, true)", keys)
-    # Serialize mutations within a directory, not the entire database. This
-    # conservative reference design avoids lost updates and membership races.
-    unless %i[list fetch].include?(operation)
-      db.exec_params("SELECT pg_advisory_xact_lock(hashtextextended(jsonb_build_array($1::text, $2::text)::text, 0))", keys)
-    end
-    result = case operation
-    when :list then list(db, keys, query)
-    when :fetch then fetch(db, keys, resource_id)
-    when :create, :replace, :patch then write(db, scope, keys, operation, resource_id, payload)
-    when :remove
-      raise Scimable::NotFound if db.exec_params("DELETE FROM #{table} WHERE tenant=$1 AND directory=$2 AND id=$3", keys + [resource_id]).cmd_tuples.zero?
-      true
-    else raise Scimable::InvalidRequest
-    end
-    db.exec("COMMIT")
-    result
-  rescue PG::UniqueViolation
-    raise Scimable::Conflict, "Scoped resource conflict"
-  rescue PG::ForeignKeyViolation, PG::CharacterNotInRepertoire
-    raise Scimable::InvalidRequest, "Invalid scoped resource"
-  ensure
-    if db && !db.finished?
-      begin
-        db.exec("ROLLBACK") unless db.transaction_status == PG::PQTRANS_IDLE
-      ensure
-        db.close
+    @transaction.with_connection(scope: scope, read_only: %i[list fetch].include?(operation)) do |db, keys|
+      case operation
+      when :list then list(db, keys, query)
+      when :fetch then fetch(db, keys, resource_id)
+      when :create, :replace, :patch then write(db, scope, keys, operation, resource_id, payload)
+      when :remove
+        raise Scimable::NotFound if db.exec_params("DELETE FROM #{table} WHERE tenant=$1 AND directory=$2 AND id=$3", keys + [resource_id]).cmd_tuples.zero?
+        true
+      else raise Scimable::InvalidRequest
       end
     end
   end

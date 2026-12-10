@@ -46,6 +46,8 @@ export_bundle rails experiments/scimitar/Gemfile
 bundler_version="$(bundle --version | awk '{print $NF}')"
 (cd "$out" && gem fetch bundler --version "$bundler_version")
 
+ruby "$root/script/verify-offline-locks" "$out"
+
 {
   printf 'commit=%s\n' "$(git rev-parse HEAD)"
   printf 'ruby=%s\n' "$actual"

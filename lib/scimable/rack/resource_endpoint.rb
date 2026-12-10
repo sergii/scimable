@@ -2,6 +2,7 @@
 
 require_relative "http_endpoint"
 require_relative "../protocol/search_request"
+require_relative "../mutation_transaction"
 
 module Scimable
   module Rack
@@ -10,12 +11,13 @@ module Scimable
     class ResourceEndpoint < HttpEndpoint
       ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil)
         unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
           raise ArgumentError, "Invalid endpoint configuration"
         end
         configure_error_reporter(on_error)
         @authentication = authentication
+        @mutation_transaction = MutationTransaction.new(unit_of_work)
         @gateway = Provisioning.new(authorize: authorize, adapter: adapter)
       end
 
@@ -41,7 +43,7 @@ module Scimable
         dispatch = dispatcher(principal, operation, id)
 
         stage = :resource_operation
-        dispatch_operation(operation, id, query, collection, dispatch, env)
+        dispatch_operation(operation, id, query, collection, dispatch, env, principal)
       rescue Unauthorized
         error(401, "Provisioning authentication required", headers: { "www-authenticate" => 'Bearer realm="scim"' })
       rescue Forbidden
@@ -65,7 +67,8 @@ module Scimable
       def root_search_page(header:, root_principal:, query:, collection:, start:, count:)
         principal = authenticate(header)
         unless principal.scope.tenant_key == root_principal.scope.tenant_key &&
-            principal.scope.directory_key == root_principal.scope.directory_key && principal.actor_ref == root_principal.actor_ref
+            principal.scope.directory_key == root_principal.scope.directory_key && principal.actor_ref == root_principal.actor_ref &&
+            principal.compatibility_profile == root_principal.compatibility_profile
           raise Forbidden
         end
         projection = projection_for(query)
@@ -74,6 +77,11 @@ module Scimable
       end
 
       private
+
+      def mutation_response(principal, operation, id, &work)
+        @mutation_transaction.call(scope: principal.scope, resource_type: resource_type,
+          operation: operation, resource_id: id, &work)
+      end
 
       def dispatcher(principal, operation, id)
         ->(**arguments) { @gateway.call_authenticated(principal: principal, operation: operation, resource_id: id, **arguments) }

@@ -1,0 +1,47 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+
+# Verify imported gem archives against trusted checkout lockfiles, not just
+# the checksum manifest shipped by the same artifact.
+root = File.expand_path("..", __dir__)
+abort "Usage: script/verify-offline-locks ARTIFACT_DIRECTORY" unless ARGV.size == 1
+artifact = File.expand_path(ARGV.fetch(0))
+
+{ "core" => "Gemfile.lock", "rails" => "experiments/scimitar/Gemfile.lock" }.each do |name, relative|
+  lock = File.binread(File.join(root, relative))
+  cached = File.binread(File.join(artifact, name, "Gemfile.lock"))
+  abort "Lockfile mismatch: #{name}" unless lock == cached
+
+  # Platform-specific variants have separate checksums and archives.
+  sections = lock.split(/\n(?=[A-Z][A-Z ]+\n)/)
+  gem_section = sections.find { |section| section.start_with?("GEM\n") }
+  checksum_section = sections.find { |section| section.start_with?("CHECKSUMS\n") }
+  bundler_section = sections.find { |section| section.start_with?("BUNDLED WITH\n") }
+  abort "Incomplete lockfile: #{name}" unless gem_section && checksum_section && bundler_section
+
+  package = /([A-Za-z0-9_.-]+) \(([A-Za-z0-9_.-]+)\)/
+  specs = gem_section.scan(/^    #{package}$/)
+  bundler = bundler_section.lines.last.strip
+  abort "Invalid Bundler version" unless /\A[0-9]+(?:\.[0-9A-Za-z-]+)+\z/.match?(bundler)
+  expected = (specs + [["bundler", bundler]]).uniq
+  checksums = {}
+  checksum_section.scan(/^  #{package} sha256=([a-f0-9]{64})$/).each do |gem, version, digest|
+    key = [gem, version]
+    abort "Duplicate checksum: #{key.join("-")}" if checksums.key?(key)
+    checksums[key] = digest
+  end
+  abort "Incomplete checksum coverage: #{name}" unless !specs.empty? && checksums.keys.sort == expected.sort
+
+  expected.each do |gem, version|
+    filename = "#{gem}-#{version}.gem"
+    path = gem == "bundler" ? File.join(artifact, filename) : File.join(artifact, name, "gems", filename)
+    abort "Missing or unsafe archive: #{filename}" unless File.file?(path) && !File.symlink?(path)
+    abort "Checksum mismatch: #{filename}" unless Digest::SHA256.file(path).hexdigest == checksums.fetch([gem, version])
+  end
+  actual = Dir.glob(File.join(artifact, name, "gems", "*.gem")).map { |path| File.basename(path) }.sort
+  allowed = specs.map { |gem, version| "#{gem}-#{version}.gem" }.uniq.sort
+  abort "Unexpected archives: #{name}" unless actual == allowed
+  puts "#{name}: #{expected.size} locked archives verified"
+end

@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "meaning": "partial = existing bounded evidence, not closed; planned = no cited evidence",
+  "threats": [
+    {
+      "id": "T01",
+      "threat": "Cross-tenant read/write/list",
+      "status": "partial",
+      "evidence": [
+        "test/model_based/tenant_isolation_replay_test.rb",
+        "experiments/postgresql/acceptance_test.rb"
+      ],
+      "required": "CRMable negative reads, writes, lists and colliding IDs"
+    },
+    {
+      "id": "T02",
+      "threat": "Cross-directory access and references",
+      "status": "partial",
+      "evidence": [
+        "test/property_based/scoped_contracts_test.rb",
+        "experiments/postgresql/acceptance_test.rb"
+      ],
+      "required": "Same-tenant different-directory membership and manager references; pooled RLS"
+    },
+    {
+      "id": "T03",
+      "threat": "Credential expiry, revocation and wrong route binding",
+      "status": "partial",
+      "evidence": [
+        "test/authentication_test.rb",
+        "test/scope_binding_test.rb",
+        "test/rack_application_test.rb"
+      ],
+      "required": "Real credential lifecycle and routed-scope mismatch before dispatch; issuer/algorithm/audience/type/key-rotation and ambiguous binding tests for JWT integration; dynamic route resolution and production integration remain open; static binding covered by focused tests."
+    },
+    {
+      "id": "T04",
+      "threat": "Header spoofing and profile downgrade",
+      "status": "partial",
+      "evidence": [
+        "test/compatibility_profile_test.rb",
+        "test/rack_application_test.rb"
+      ],
+      "required": "Pinned directory profile and spoofed-header regression; verify live host directory configuration, full deviation catalog and strict-default migration"
+    },
+    {
+      "id": "T05",
+      "threat": "Account takeover by identity collision",
+      "status": "planned",
+      "evidence": [],
+      "required": "No automatic SCIM linking; collision tests and explicit out-of-band ownership-verified migration"
+    },
+    {
+      "id": "T06",
+      "threat": "Mutation rollback and postcommit serialization failure",
+      "status": "partial",
+      "evidence": [
+        "experiments/postgresql/acceptance_test.rb",
+        "test/model_based/security_lifecycle_replay_test.rb",
+        "test/mutation_transaction_test.rb",
+        "test/rack_mutation_transaction_test.rb",
+        "experiments/postgresql/transaction_test.rb"
+      ],
+      "required": "Production unit of work rollback on snapshot/serialization/commit failure; verify the optional unit_of_work contract against the production-like database, including outermost commit and serialization rollback"
+    },
+    {
+      "id": "T07",
+      "threat": "Duplicate create, lost response and stale writes",
+      "status": "partial",
+      "evidence": [
+        "experiments/postgresql/acceptance_test.rb",
+        "experiments/postgresql/transaction_test.rb"
+      ],
+      "required": "Production retry, ambiguous commit and ETag concurrency tests; same-key/different-fingerprint rejection if post-GA replay is enabled"
+    },
+    {
+      "id": "T08",
+      "threat": "Sensitive error or audit leakage",
+      "status": "partial",
+      "evidence": [
+        "test/error_reporting_test.rb"
+      ],
+      "required": "Metadata-only audit, canonical changed paths and host reporter sanitization"
+    },
+    {
+      "id": "T09",
+      "threat": "Filter/PATCH complexity and malformed input",
+      "status": "partial",
+      "evidence": [
+        "test/property_based/wire_fuzz_test.rb"
+      ],
+      "required": "Full grammar fuzzing with complexity budgets"
+    },
+    {
+      "id": "T10",
+      "threat": "Cursor tampering and cross-scope reuse",
+      "status": "planned",
+      "evidence": [],
+      "required": "RFC 9865 cursor binding, expiry and reauthorization if implemented; directory/client/query binding, revoked permissions and indistinguishable unauthorized/nonexistent errors"
+    },
+    {
+      "id": "T11",
+      "threat": "Mass deprovisioning",
+      "status": "planned",
+      "evidence": [],
+      "required": "Optional host guardrail and administrator exception tests"
+    },
+    {
+      "id": "T12",
+      "threat": "Lost or duplicated durable events",
+      "status": "planned",
+      "evidence": [],
+      "required": "Outbox commit/rollback/crash/retry/deduplication tests; same-transaction connection and enqueue-failure rollback if using queue alternative"
+    },
+    {
+      "id": "T13",
+      "threat": "Authentication/authorization bypass",
+      "status": "partial",
+      "evidence": [
+        "test/authentication_test.rb",
+        "test/rack_application_test.rb",
+        "test/provisioning_test.rb"
+      ],
+      "required": "Live host authorization for all mounted routes and root search"
+    }
+  ]
+}

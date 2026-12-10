@@ -41,6 +41,9 @@ ruby -rscimable -e '
   require "scimable/rails"
   abort "Broken Rails compatibility" unless Scimable::Rails.equal?(Scimable::Rack)
   abort "Unexpected infrastructure dependency" if (%w[rack rails railties activerecord scimitar minitest sqlite3] & Gem.loaded_specs.keys).any?
-  abort "Missing endpoints" unless [Scimable::Rack::UsersEndpoint, Scimable::Rack::GroupsEndpoint, Scimable::Rack::DiscoveryEndpoint].all?
+  abort "Missing endpoints" unless [Scimable::Rack::UsersEndpoint, Scimable::Rack::GroupsEndpoint, Scimable::Rack::DiscoveryEndpoint, Scimable::Rack::Application].all?
+  abort "Missing mutation transaction" unless Scimable::MutationTransaction.instance_methods(false).include?(:call)
+  abort "Missing scope binding" unless Scimable::Authentication.instance_methods(false).include?(:bound_to)
+  abort "Missing compatibility profile" unless Scimable::AuthenticatedPrincipal.instance_methods(false).include?(:compatibility_profile)
   puts "Package verified: #{spec.full_name}, #{package_files.size} files, #{spec.licenses.join(", ")}"
 '

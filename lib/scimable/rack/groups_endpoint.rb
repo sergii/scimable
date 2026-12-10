@@ -8,9 +8,9 @@ module Scimable
     # Collaborators must be thread-safe and enforce scoped persistence.
     class GroupsEndpoint < ResourceEndpoint
       Wire = Protocol::GroupWire
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, external_ids: false)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false)
         raise ArgumentError, "Invalid Groups endpoint configuration" unless external_ids.equal?(true) || external_ids.equal?(false)
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work)
         @external_ids = external_ids
       end
 
@@ -22,7 +22,7 @@ module Scimable
 
       def resource_type = :group
 
-      def dispatch_operation(operation, id, query, collection, dispatch, env)
+      def dispatch_operation(operation, id, query, collection, dispatch, env, principal)
         projection = projection_for(query)
         query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
         case operation
@@ -42,13 +42,17 @@ module Scimable
             Wire.replacement(body, external_ids: @external_ids, expected_id: id)
           end
           validate_payload(payload)
-          document = resource(dispatch.call(payload: payload), collection, expected_id: id)
-          headers = operation == :create ? { "location" => document.fetch(:meta).fetch(:location) } : {}
-          json(operation == :create ? 201 : 200, projection.call(document), headers)
+          mutation_response(principal, operation, id) do
+            document = resource(dispatch.call(payload: payload), collection, expected_id: id)
+            headers = operation == :create ? { "location" => document.fetch(:meta).fetch(:location) } : {}
+            json(operation == :create ? 201 : 200, projection.call(document), headers)
+          end
         when :remove
           Wire.keys(query, [])
-          dispatch.call
-          [204, { "cache-control" => "no-store" }, []]
+          mutation_response(principal, operation, id) do
+            dispatch.call
+            [204, { "cache-control" => "no-store" }, []]
+          end
         end
       end
 

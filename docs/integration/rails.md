@@ -28,6 +28,26 @@ Rails.application.routes.draw do
 end
 ```
 
+
+### Single-root mounting
+
+Alternatively, compose the same resource endpoints and discovery at one mount point. This does not change the host contracts below.
+
+```ruby
+application = Scimable::Rack::Application.new(
+  authentication: authentication,
+  authorize_discovery: discovery_policy,
+  users: { authorize: user_policy, adapter: user_adapter },
+  groups: { authorize: group_policy, adapter: group_adapter }
+)
+
+Rails.application.routes.draw do
+  mount application, at: "/scim/v2"
+end
+```
+
+Use either mounting approach, not both. At least one resource configuration is required. Resource hashes accept the same resource-specific options as the standalone endpoints; authentication and error reporting are configured on the application. If enabled, `groups_path` must equal the actual mount prefix followed by `/Groups`. A mismatched mount fails closed. The application also works as a direct Rack endpoint; no Rails dependency is added.
+
 ## Host contracts
 
 | Callable | Arguments | Return |
@@ -102,3 +122,32 @@ Enforce TLS, limits, credential lifecycle, scoped database constraints, transact
 Equality filters only (`userName`, `displayName`, optional `externalId`); bounded PATCH, including supported Entra-style active strings and filtered email replacement; attribute projection and POST search. Root search supports resource type equality only. Discovery is authenticated and advertises conservative capabilities. References are relative. Body limit 128 KiB, query/credential 8 KiB, 100 PATCH operations, 1,000 members per wire array. No full filter/PATCH grammar, bulk, nested groups, ETags or password sync.
 
 Verify the intended real provider and production host before deployment. The [PostgreSQL experiment](../../experiments/postgresql/README.md) covers core Users and Groups in a disposable database, not a complete production adapter.
+
+### Optional static directory binding
+
+For a SCIM mount dedicated to one directory, pass a trusted configured `Scimable::Scope` as `route_scope:` to `Scimable::Rack::Application.new`. For standalone endpoints, use `authentication.bound_to(scope)`. The verifier checks both keys after credential authentication; an authenticated mismatched credential receives 403. The host must map the route to the correct configured binding; headers and payload fields cannot override it. Leave the option unset for a shared endpoint whose verifier determines scope from each credential. This does not enforce database scoping or implement dynamic route resolution.
+
+### Trusted provider profile (alpha)
+
+The host verifier may construct an AuthenticatedPrincipal with compatibility_profile: :strict_rfc (recommended for new integrations), :entra_id, :okta or :legacy (default for existing alpha integrations). Choose it only from trusted directory configuration. The current profile affects only whether the narrow existing string-boolean active PATCH normalization is permitted. No profile can be selected using User-Agent or request fields. A profile label is not proof of vendor interoperability or full RFC coverage. Existing adapters require no changes.
+
+### Optional mutation unit of work (alpha)
+
+To prepare the complete SCIM response before a database commit, pass a trusted callable as unit_of_work to either resource endpoint, or inside the users and groups configuration hashes of the unified Rack Application. The callback receives scope:, resource_type:, operation: and resource_id:, and must synchronously yield once and return the exact response after the outermost commit succeeds. Request parsing occurs before this boundary; the policy, mutation and response preparation occur inside it. Reads and discovery do not invoke it.
+
+Illustrative ActiveRecord integration (verify against your host and database configuration):
+
+```ruby
+unit_of_work = ->(scope:, resource_type:, operation:, resource_id:, &work) do
+  ApplicationRecord.connection_pool.with_connection do |connection|
+    raise "Unexpected ambient transaction" if connection.transaction_open?
+
+    connection.transaction(&work)
+  end
+end
+
+users = { authorize: user_policy, adapter: user_adapter, unit_of_work: unit_of_work }
+groups = { authorize: group_policy, adapter: group_adapter, unit_of_work: unit_of_work }
+```
+
+The example assumes both adapters and any mandatory audit/outbox writes use that same database connection and transaction, with no independent commits. Propagate failures rather than rescuing them into success. Never run asynchronous work inside this callback or repeat its block. A host can use the successful block completion to insert durable metadata before commit; do not persist arbitrary response contents. Scimable detects certain broken invocation contracts but cannot attest transaction behavior, rollback or isolation from a callable. Omitting unit_of_work preserves legacy behavior, including the risk of a serialization error after a committed host mutation. Lost responses after commit still require scoped duplicate prevention and retry handling.

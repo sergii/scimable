@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "policy": "No green without coverage. Close with commit, environment, test result and limitations; unavailable is not passed. No release authorization implied.",
+  "gates": [
+    {
+      "id": "G01",
+      "batch": 1,
+      "name": "Rack and host boundaries",
+      "status": "partial",
+      "required": [
+        "Unified Rack application CI",
+        "Explicit package/namespace migration decision",
+        "Stable public contract review"
+      ]
+    },
+    {
+      "id": "G02",
+      "batch": 1,
+      "name": "Security and transaction foundations",
+      "status": "open",
+      "required": [
+        "Threat model review",
+        "Scoped repository and route binding acceptance",
+        "Rollback on invalid serialization and commit failure",
+        "Retry semantics",
+        "Credential lifecycle",
+        "Dependency/advisory review and private disclosure",
+        "Verified issuer/client directory binding; no automatic account linking",
+        "Scoped duplicate prevention distinct from exact response replay",
+        "Verify imported gem archives against trusted checkout lockfiles; retain exact CI and advisory database evidence",
+        "Complete fresh dependency advisory scan and triage; verify release and private disclosure configuration"
+      ],
+      "evidence": [
+        {
+          "commit": "545b1b4a1494a95094c82928ecae6a40ef7cb410",
+          "ci_run": 48620414906,
+          "postgresql_run": 48620414963,
+          "quint_run": 48620415086,
+          "scope": "Synthetic and reference acceptance; not production certification",
+          "artifact": 16440922973,
+          "lock_checksum_entries": 110,
+          "manifest_entries": 114
+        },
+        {
+          "commit": "3c3b0ede142d5d5e12886c316822f25fb183f1e1",
+          "ci_run": 48626709034,
+          "postgresql_run": 48626709045,
+          "quint_run": 48626709040,
+          "scope": "CI and reference evidence; fresh advisory scan not yet confirmed"
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "batch": 2,
+      "name": "Protocol completeness for declared capabilities",
+      "status": "open",
+      "required": [
+        "Native schema resources",
+        "Full filter and PATCH acceptance/fuzzing",
+        "Computed discovery",
+        "Independent coverage report"
+      ]
+    },
+    {
+      "id": "G04",
+      "batch": 3,
+      "name": "Rails and live providers",
+      "status": "open",
+      "required": [
+        "CRMable production-like integration",
+        "Rails Engine and generators",
+        "Scoped ActiveRecord persistence",
+        "Live Entra and Okta acceptance; report unavailable access explicitly"
+      ]
+    },
+    {
+      "id": "G05",
+      "batch": 4,
+      "name": "GA enterprise requirements",
+      "status": "open",
+      "required": [
+        "Pinned directory profiles",
+        "Collision policy",
+        "ETag concurrency",
+        "Metadata audit and optional durable outbox contract",
+        "Independent security review",
+        "Documented support/release policy",
+        "Index pagination GA; atomic ETag checks; optional outbox contract verified where enabled"
+      ]
+    },
+    {
+      "id": "G06",
+      "batch": 5,
+      "name": "Post-GA scale and ecosystem",
+      "status": "open",
+      "required": [
+        "RFC 9865 cursor acceptance and discovery",
+        "Bulk partial outcomes, ordering and circular-reference handling",
+        "Optional idempotency-key replay with fingerprint conflict detection",
+        "Additional providers and events only after separate acceptance"
+      ]
+    }
+  ]
+}

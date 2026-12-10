@@ -1,0 +1,88 @@
+name: Reconcile Scimable v39
+
+on:
+  push:
+    branches: [tools/integrate-v39]
+    paths: ['.github/workflows/reconcile-v39.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify patch and reconcile full original tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp integration/v39.patch "$RUNNER_TEMP/v39.patch"
+          echo 'f25adc4ee05edd155b60482592570f9a3fcae9633fb3e47df6164b63d38ff191  '"$RUNNER_TEMP/v39.patch" | sha256sum -c -
+          git switch --detach fa43e060c895bb7d82c16010501b453170859acb
+          git apply --check --index "$RUNNER_TEMP/v39.patch"
+          git apply --index "$RUNNER_TEMP/v39.patch"
+          git diff --cached --check
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'feat: complete Scimable alpha provisioning and acceptance infrastructure'
+          git apply --check --reverse "$RUNNER_TEMP/v39.patch"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD
+      - uses: actions/download-artifact@v4
+        with:
+          name: scimable-offline-gems-ruby-4.0.10-linux-x64
+          run-id: '48376485202'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-offline
+      - name: Pin previously verified CI dependency resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          offline="$RUNNER_TEMP/verified-offline"
+          (
+            cd "$offline"
+            echo 'c9b82d4a0b2d1343b8e175652546b24083accc27280814fd0408f2f6c43da64c  core/Gemfile.lock' | sha256sum -c -
+            echo '1d382b57703c68d0b58df8e3bdb062c3bfcf360f4ea95e944ca5e7e1eaf494f7  rails/Gemfile.lock' | sha256sum -c -
+          )
+          cmp Gemfile "$offline/core/Gemfile"
+          cmp experiments/scimitar/Gemfile "$offline/rails/Gemfile"
+          cp "$offline/core/Gemfile.lock" Gemfile.lock
+          cp "$offline/rails/Gemfile.lock" experiments/scimitar/Gemfile.lock
+          # Track development locks; the published gem remains dependency-neutral.
+          sed -i '\|^/Gemfile.lock$|d' .gitignore
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ('ci.yml', 'protocol-spike.yml', 'external-acceptance.yml'):
+              p = Path('.github/workflows') / name
+              s = p.read_text()
+              assert 'permissions:\n  contents: read\n' in s
+              s = s.replace('permissions:\n  contents: read\n', 'permissions:\n  contents: read\n\nenv:\n  BUNDLE_FROZEN: "true"\n', 1)
+              s = s.replace('          bundler-cache:', '          bundler: "4.0.20"\n          bundler-cache:')
+              p.write_text(s)
+          p = Path('script/export-offline-bundle')
+          s = p.read_text()
+          assert '    bundle lock --add-platform ruby\n' in s
+          s = s.replace('    bundle lock --add-platform ruby\n', '    export BUNDLE_FROZEN=true\n')
+          p.write_text(s)
+          PY
+          git add .gitignore .github/workflows/ci.yml .github/workflows/protocol-spike.yml .github/workflows/external-acceptance.yml script/export-offline-bundle
+          git add -f Gemfile.lock experiments/scimitar/Gemfile.lock
+          git diff --cached --check
+          git commit -m 'ci: freeze verified Ruby development dependency locks'
+          git diff --check fa43e060c895bb7d82c16010501b453170859acb HEAD
+          test -z "$(git status --porcelain)"
+          git log --oneline -2
+          git diff --stat fa43e060c895bb7d82c16010501b453170859acb HEAD
+          git rev-parse HEAD
+      - name: Publish verified commits to isolated branch only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git push origin HEAD:refs/heads/tools/v39-verified
+          echo "Verified candidate: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

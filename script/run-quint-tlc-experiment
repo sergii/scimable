@@ -8,7 +8,7 @@ require "open3"
 
 ROOT = File.expand_path("..", __dir__)
 MODELS = {
-  "dispatch" => ["Dispatch", %w[authorizedDispatch]],
+  "dispatch_finite" => ["DispatchFinite", %w[authorizedDispatch]],
   "group_plan" => ["GroupPlan", %w[validMembers disjointDelta]],
   "authentication" => ["Authentication", %w[failClosed validPrincipal]],
   "active_lifecycle" => ["ActiveLifecycle", %w[assignedBoolean optionalDomain]],
@@ -27,32 +27,37 @@ abort "Unexpected Quint version" unless version_status.success? && version.strip
 FileUtils.mkdir_p(out)
 report = { "schema_version" => 1, "mode" => "explicit_state_experiment",
            "quint" => version.strip, "quint_sha256" => Digest::SHA256.file(quint).hexdigest,
-           "models" => {}, "production_proof" => "not_attempted" }
+           "models" => {}, "production_proof" => "not_attempted",
+           "excluded" => { "dispatch" => { "status" => "not_evaluated", "reason" => "unbounded write counters" } } }
 
 def check(quint, model, main, properties, out, name, limit)
   result_path = File.join(out, "#{name}.json")
   log_path = File.join(out, "#{name}.log")
+  trace_path = File.join(out, "#{name}.itf.json")
   command = [quint, "verify", model, "--main", main, "--backend", "tlc",
-             "--invariants", *properties, "--out", result_path]
+             "--invariants", *properties, "--out", result_path, "--out-itf", trace_path]
   start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   system("timeout", "--kill-after=5s", "#{limit}s", *command, out: log_path, err: [:child, :out])
   status = $?
   elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
   result = File.file?(result_path) ? JSON.parse(File.read(result_path)) : {}
-  matched = result["main"] == main && Array(result["invariants"]).sort == properties.sort
+  trace = File.file?(trace_path) ? JSON.parse(File.read(trace_path)) : {}
+  trace_states = trace.is_a?(Hash) ? trace["states"] : nil
+  matched = result["stage"] == "verifying" && result["main"] == main &&
+    Array(result["invariants"]).sort == properties.sort && result["errors"] == []
   outcome = if [124, 137].include?(status&.exitstatus)
     "not_evaluated"
   elsif matched && status&.success? && result["status"] == "ok" && result["errors"] == []
     "passed"
   elsif matched && status&.exitstatus == 1 && result["status"] == "violation" &&
-        result["trace"].is_a?(Array) && !result["trace"].empty?
+        trace_states.is_a?(Array) && trace_states.size >= 2
     "violation"
   else
     "not_evaluated"
   end
   { "status" => outcome, "exit_code" => status&.exitstatus,
     "properties" => properties, "model_sha256" => Digest::SHA256.file(model).hexdigest,
-    "elapsed_ms" => elapsed, "command" => command, "counterexample_states" => Array(result["trace"]).size }
+    "elapsed_ms" => elapsed, "command" => command, "counterexample_states" => Array(trace_states).size }
 rescue JSON::ParserError, SystemCallError => error
   { "status" => "not_evaluated", "error" => error.message, "properties" => properties }
 end

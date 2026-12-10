@@ -26,7 +26,21 @@
         "Credential lifecycle",
         "Dependency/advisory review and private disclosure",
         "Verified issuer/client directory binding; no automatic account linking",
-        "Scoped duplicate prevention distinct from exact response replay"
+        "Scoped duplicate prevention distinct from exact response replay",
+        "Verify imported gem archives against trusted checkout lockfiles; retain exact CI and advisory database evidence",
+        "Complete fresh dependency advisory scan and triage; verify release and private disclosure configuration"
+      ],
+      "evidence": [
+        {
+          "commit": "545b1b4a1494a95094c82928ecae6a40ef7cb410",
+          "ci_run": 48620414906,
+          "postgresql_run": 48620414963,
+          "quint_run": 48620415086,
+          "scope": "Synthetic and reference acceptance; not production certification",
+          "artifact": 16440922973,
+          "lock_checksum_entries": 110,
+          "manifest_entries": 114
+        }
       ]
     },
     {

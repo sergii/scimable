@@ -45,3 +45,5 @@ bundle exec rake test
 ```
 
 [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+
+For imported development bundles, verify the artifact manifest and run `ruby script/verify-offline-locks ARTIFACT_DIRECTORY` against the trusted checkout before installing gems. See the [release preparation checklist](docs/security/release-preparation.md) for advisory checks and remaining publication gates.

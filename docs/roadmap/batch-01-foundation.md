@@ -15,3 +15,15 @@ Base: `f021cb7758369881a14cc364d496a9314f33ad82`. This is the first increment of
 ## Current increment
 
 Add a unified Rack application and routing/security regression coverage; establish the proposed Rack-first decision. Full CI must pass before merge. Real provider tests, production storage, and security review are not replaced by synthetic evidence.
+
+## SCIM One v2 follow-up
+
+The five batches remain unchanged in count. The security requirements are refined in ADRs 0017-0021, the [threat model](../security/threat-model.md), [threat catalog](../security/threats.yml), [standards registry](../standards/registry.yml) and [release gates](release-gates.yml).
+
+- Batch 1: design and verify trusted context, route binding, scope, transaction and retry contracts.
+- Batch 2: native schema registry, bounded filter AST, generic atomic PATCH and standards coverage.
+- Batch 3: Rails integration, CRMable, SQL query-count helpers, batch loading and live provider acceptance.
+- Batch 4: pinned provider profiles (design and test before live acceptance), ETags, collision policy, metadata-only audit, durable outbox contract and security verification.
+- Batch 5: optional RFC 9865 cursor pagination; Bulk, additional profiles, RFC 9967, RFC 9944 research and ecosystem tooling post-GA.
+
+The first Rack increment passed CI, PostgreSQL reference acceptance and Quint experiment at `b809e77707a257901f39b7de3a5647cd4da4220f`. Those results do not close the new gates. The follow-up commit is specification-only; implementation and verification remain open.

@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "policy": "No green without coverage. Close with commit, environment, test result and limitations; unavailable is not passed. No release authorization implied.",
+  "gates": [
+    {
+      "id": "G01",
+      "batch": 1,
+      "name": "Rack and host boundaries",
+      "status": "partial",
+      "required": [
+        "Unified Rack application CI",
+        "Explicit package/namespace migration decision",
+        "Stable public contract review"
+      ]
+    },
+    {
+      "id": "G02",
+      "batch": 1,
+      "name": "Security and transaction foundations",
+      "status": "open",
+      "required": [
+        "Threat model review",
+        "Scoped repository and route binding acceptance",
+        "Rollback on invalid serialization and commit failure",
+        "Retry semantics",
+        "Credential lifecycle",
+        "Dependency/advisory review and private disclosure"
+      ]
+    },
+    {
+      "id": "G03",
+      "batch": 2,
+      "name": "Protocol completeness for declared capabilities",
+      "status": "open",
+      "required": [
+        "Native schema resources",
+        "Full filter and PATCH acceptance/fuzzing",
+        "Computed discovery",
+        "Independent coverage report"
+      ]
+    },
+    {
+      "id": "G04",
+      "batch": 3,
+      "name": "Rails and live providers",
+      "status": "open",
+      "required": [
+        "CRMable production-like integration",
+        "Rails Engine and generators",
+        "Scoped ActiveRecord persistence",
+        "Live Entra and Okta acceptance; report unavailable access explicitly"
+      ]
+    },
+    {
+      "id": "G05",
+      "batch": 4,
+      "name": "GA enterprise requirements",
+      "status": "open",
+      "required": [
+        "Pinned directory profiles",
+        "Collision policy",
+        "ETag concurrency",
+        "Metadata audit and optional durable outbox contract",
+        "Independent security review",
+        "Documented support/release policy"
+      ]
+    },
+    {
+      "id": "G06",
+      "batch": 5,
+      "name": "Optional scale and post-GA",
+      "status": "open",
+      "required": [
+        "RFC 9865 if selected",
+        "Bulk partial outcomes",
+        "Additional providers and events only after separate acceptance"
+      ]
+    }
+  ]
+}

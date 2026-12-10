@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "meaning": "Capability inventory, not certification; evidence paths are implementation or test references, not proof of full RFC coverage.",
+  "standards": [
+    {
+      "rfc": 7642,
+      "title": "SCIM definitions and overview",
+      "status": "reference",
+      "stage": "foundation",
+      "url": "https://www.rfc-editor.org/rfc/rfc7642"
+    },
+    {
+      "rfc": 7643,
+      "title": "Core schema",
+      "status": "partial",
+      "stage": "beta",
+      "sections": [
+        "3",
+        "7",
+        "8.7"
+      ],
+      "evidence": [
+        "lib/scimable/rack/discovery_endpoint.rb",
+        "lib/scimable/protocol/user_wire.rb",
+        "lib/scimable/protocol/group_wire.rb"
+      ],
+      "url": "https://www.rfc-editor.org/rfc/rfc7643"
+    },
+    {
+      "rfc": 7644,
+      "title": "SCIM protocol",
+      "status": "partial",
+      "stage": "beta",
+      "sections": [
+        "3.4",
+        "3.5",
+        "3.7",
+        "4"
+      ],
+      "evidence": [
+        "test/rack_endpoints_test.rb",
+        "test/rack_application_test.rb"
+      ],
+      "notes": "Bounded filters/PATCH; bulk deferred; no full compliance claim.",
+      "url": "https://www.rfc-editor.org/rfc/rfc7644"
+    },
+    {
+      "rfc": 9865,
+      "title": "Cursor-based pagination",
+      "status": "planned",
+      "stage": "optional_ga",
+      "sections": [
+        "2",
+        "4",
+        "5"
+      ],
+      "notes": "Opaque cursor, scope/query binding, expiry, reauthorization; discovery only when implemented.",
+      "url": "https://www.rfc-editor.org/rfc/rfc9865"
+    },
+    {
+      "rfc": 9944,
+      "title": "Device schema extensions",
+      "status": "research",
+      "stage": "post_ga",
+      "url": "https://www.rfc-editor.org/rfc/rfc9944"
+    },
+    {
+      "rfc": 9967,
+      "title": "SCIM profile for Security Event Tokens",
+      "status": "research",
+      "stage": "post_ga",
+      "url": "https://www.rfc-editor.org/rfc/rfc9967"
+    }
+  ]
+}

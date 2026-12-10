@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "meaning": "partial = existing bounded evidence, not closed; planned = no cited evidence",
+  "threats": [
+    {
+      "id": "T01",
+      "threat": "Cross-tenant read/write/list",
+      "status": "partial",
+      "evidence": [
+        "test/model_based/tenant_isolation_replay_test.rb",
+        "experiments/postgresql/acceptance_test.rb"
+      ],
+      "required": "CRMable negative reads, writes, lists and colliding IDs"
+    },
+    {
+      "id": "T02",
+      "threat": "Cross-directory access and references",
+      "status": "partial",
+      "evidence": [
+        "test/property_based/scoped_contracts_test.rb",
+        "experiments/postgresql/acceptance_test.rb"
+      ],
+      "required": "Same-tenant different-directory membership and manager references; pooled RLS"
+    },
+    {
+      "id": "T03",
+      "threat": "Credential expiry, revocation and wrong route binding",
+      "status": "partial",
+      "evidence": [
+        "test/authentication_test.rb"
+      ],
+      "required": "Real credential lifecycle and routed-scope mismatch before dispatch"
+    },
+    {
+      "id": "T04",
+      "threat": "Header spoofing and profile downgrade",
+      "status": "planned",
+      "evidence": [],
+      "required": "Pinned directory profile and spoofed-header regression"
+    },
+    {
+      "id": "T05",
+      "threat": "Account takeover by identity collision",
+      "status": "planned",
+      "evidence": [],
+      "required": "Default conflict and explicit ownership/migration policy tests"
+    },
+    {
+      "id": "T06",
+      "threat": "Mutation rollback and postcommit serialization failure",
+      "status": "partial",
+      "evidence": [
+        "experiments/postgresql/acceptance_test.rb",
+        "test/model_based/security_lifecycle_replay_test.rb"
+      ],
+      "required": "Production unit of work rollback on snapshot/serialization/commit failure"
+    },
+    {
+      "id": "T07",
+      "threat": "Duplicate create, lost response and stale writes",
+      "status": "partial",
+      "evidence": [
+        "experiments/postgresql/acceptance_test.rb"
+      ],
+      "required": "Production retry, ambiguous commit and ETag concurrency tests"
+    },
+    {
+      "id": "T08",
+      "threat": "Sensitive error or audit leakage",
+      "status": "partial",
+      "evidence": [
+        "test/error_reporting_test.rb"
+      ],
+      "required": "Metadata-only audit, canonical changed paths and host reporter sanitization"
+    },
+    {
+      "id": "T09",
+      "threat": "Filter/PATCH complexity and malformed input",
+      "status": "partial",
+      "evidence": [
+        "test/property_based/wire_fuzz_test.rb"
+      ],
+      "required": "Full grammar fuzzing with complexity budgets"
+    },
+    {
+      "id": "T10",
+      "threat": "Cursor tampering and cross-scope reuse",
+      "status": "planned",
+      "evidence": [],
+      "required": "RFC 9865 cursor binding, expiry and reauthorization if implemented"
+    },
+    {
+      "id": "T11",
+      "threat": "Mass deprovisioning",
+      "status": "planned",
+      "evidence": [],
+      "required": "Optional host guardrail and administrator exception tests"
+    },
+    {
+      "id": "T12",
+      "threat": "Lost or duplicated durable events",
+      "status": "planned",
+      "evidence": [],
+      "required": "Outbox commit/rollback/crash/retry/deduplication tests"
+    },
+    {
+      "id": "T13",
+      "threat": "Authentication/authorization bypass",
+      "status": "partial",
+      "evidence": [
+        "test/authentication_test.rb",
+        "test/rack_application_test.rb",
+        "test/provisioning_test.rb"
+      ],
+      "required": "Live host authorization for all mounted routes and root search"
+    }
+  ]
+}

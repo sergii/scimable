@@ -28,6 +28,7 @@ module Scimable
           raise ArgumentError, "Invalid attribute path"
         end
         attributes = @registry.schemas.fetch(schema_id).fetch(:attributes)
+        attributes = attributes + @registry.common_attributes(resource_type: resource_type) if schema_id == core
         descriptors = parts.map do |name|
           descriptor = attributes.find { |candidate| candidate.fetch(:name).casecmp?(name) }
           raise ArgumentError, "Unknown attribute path" unless descriptor

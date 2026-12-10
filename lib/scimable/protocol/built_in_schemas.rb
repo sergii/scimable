@@ -19,7 +19,8 @@ module Scimable
       end
 
       def registry
-        SchemaRegistry.new(schemas: schemas.values, resource_types: resource_types.values)
+        SchemaRegistry.new(schemas: schemas.values, resource_types: resource_types.values,
+          external_id_resources: { "User" => @users, "Group" => @groups }.select { |_, options| options && options.fetch(:external_ids) }.keys)
       end
 
       private

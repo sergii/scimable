@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "attribute_resolver"
+require_relative "common_attributes"
 
 module Scimable
   module Protocol
@@ -10,14 +11,24 @@ module Scimable
       TYPES = %w[string boolean decimal integer dateTime reference complex binary].freeze
       attr_reader :schemas, :resource_types
 
-      def initialize(schemas:, resource_types:)
+      def initialize(schemas:, resource_types:, external_id_resources: [])
         @schemas = index(schemas, 'Schema')
         @resource_types = index(resource_types, 'ResourceType')
         @schemas.each_value { |schema| validate_attributes(schema.fetch(:attributes)) }
+        unless external_id_resources.is_a?(Array) && external_id_resources.all? { |id| @resource_types.key?(id) }
+          raise ArgumentError, "Unknown externalId resource type"
+        end
+        @common_attributes = @resource_types.transform_values do |resource|
+          immutable_copy(CommonAttributes.descriptors(external_id: external_id_resources.include?(resource.fetch(:id))))
+        end.freeze
         @resource_types.each_value do |resource|
           references = [resource.fetch(:schema)] + resource.fetch(:schemaExtensions, []).map { |extension| extension.fetch(:schema) }
           unless references.uniq.size == references.size && references.all? { |id| @schemas.key?(id) }
             raise ArgumentError, 'Unknown or duplicate resource schema'
+          end
+          names = @schemas.fetch(resource.fetch(:schema)).fetch(:attributes).map { |attribute| attribute.fetch(:name).downcase }
+          if (names & %w[id externalid schemas meta]).any?
+            raise ArgumentError, 'Core schema redefines implicit common attribute'
           end
         end
         freeze
@@ -29,6 +40,10 @@ module Scimable
 
       def resource_type_documents(root:)
         documents(@resource_types, root, 'ResourceType', 'ResourceTypes')
+      end
+
+      def common_attributes(resource_type:)
+        @common_attributes.fetch(resource_type)
       end
 
       def resolve_attribute(resource_type:, path:)

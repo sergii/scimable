@@ -42,3 +42,15 @@ end
 ```
 
 RFC reference: https://www.rfc-editor.org/rfc/rfc7644.html#section-3.10
+
+## Increment 2A.3: implicit common attributes and bounded value validation
+
+Prior head b69feca416c738b52638f78f8f02860b24beb4dd passed CI 48636552175, PostgreSQL reference acceptance 48636552011, dependency audit 48636551999 and Quint 48636551944. CommonAttributes defines implicit id, schemas, meta (resourceType, created, lastModified, location, version), and externalId only for explicitly enabled resource types. The resolver includes these in the base resource namespace without duplicating them in discovery documents or exposing them through unrelated extension namespaces. Newly registered core schemas cannot redefine implicit common attributes; older schema import compatibility is not implemented. Metadata resolution is not a claim that timestamps, ETags, global ID uniqueness or all filter operators are implemented by existing endpoints.
+
+ValueValidator checks decoded JSON values against trusted descriptors: bounded Unicode strings, literal booleans, integers, finite Float decimals, a bounded xsd:dateTime subset, URI syntax only, standard Base64 (optional omitted padding), and complex objects. It checks cardinality, required assignment, unknown/duplicate subattributes and at most one primary value. Null and empty multi-valued arrays are unassigned; scalar false is assigned. Decimal lexical precision/exponent semantics, alternate base64url encoding, full xsd:dateTime lexical coverage, canonicalValues/referenceTypes enforcement and whole-resource schema membership are not implemented here. It performs no reference fetching, persistence, coercion, uniqueness or host authorization. Bounds are per string/collection, not an aggregate request limit; the existing transport limits remain unchanged.
+
+The separate leaf assignment guard accepts a resolved single-valued primitive and actual current value supplied by trusted code under the mutation transaction. It rejects readOnly ancestors, immutable changes after assignment and unsupported whole-complex/multi-valued operations. Full operation semantics (ignored read-only input on replace, inherited immutable state, required siblings, filtered changesets and rollback) must be handled by the future operation-aware engine; the guard is not connected to Rack endpoints. Existing wire validators and capability flags remain authoritative. No new runtime gem dependencies; Date and URI are Ruby 4.0.10 default gems, standard Base64 uses core pack/unpack.
+
+Local Ruby 4.0.10 with retained MCP runtime and Minitest 6.1.0: 20 focused registry/DSL/value tests, 173 assertions, zero failures/errors/skips. Seven edited/new files matched local Git blob SHA before upload. Full current-tree CI remains pending; the local fixture is a focused protocol subset, not the full current checkout.
+
+References: RFC 7643 sections 2.2-2.5, 3, 3.1 and 3.3 (https://www.rfc-editor.org/rfc/rfc7643.html). Next: bounded Filter Lexer and Parser, with explicit schema and operator semantics before any integration or discovery capability changes.

@@ -1,0 +1,36 @@
+name: TLC concurrency experiment
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'formal/quint/concurrent_membership.qnt'
+      - 'script/run-quint-tlc-experiment'
+      - '.github/workflows/tlc-concurrency-experiment.yml'
+permissions:
+  contents: read
+jobs:
+  tlc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Syntax check
+        run: ruby -c script/run-quint-tlc-experiment
+      - name: Obtain pinned Quint
+        run: bash script/quint-toolchain fetch
+      - name: Check finite models and negative control
+        run: ruby script/run-quint-tlc-experiment "$(bash script/quint-toolchain path)" "$RUNNER_TEMP/tlc-evidence"
+      - name: Upload raw and classified evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tlc-concurrency-evidence
+          path: ${{ runner.temp }}/tlc-evidence
+          if-no-files-found: warn

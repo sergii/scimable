@@ -17,3 +17,5 @@ SCIMABLE_DISPATCH_TRACE_DIR="$out/dispatch" ruby -I "$root/lib" "$root/test/mode
 "$quint" typecheck "$root/formal/quint/group_plan.qnt"
 "$quint" run "$root/formal/quint/group_plan.qnt" --main GroupPlan --backend typescript --mbt --seed=45 --max-steps=30 --max-samples=64 --n-traces=32 --invariants validMembers disjointDelta --verbosity=1 --out-itf="$out/group-plan/trace_{seq}.itf.json"
 SCIMABLE_GROUP_PLAN_TRACE_DIR="$out/group-plan" ruby -I "$root/lib" "$root/test/model_based/group_plan_replay_test.rb"
+
+bash "$root/script/run-quint-security-mbt" "$quint"

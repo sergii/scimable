@@ -2,15 +2,19 @@ name: Quint experiment
 
 on:
   push:
-    branches: [experiment/formal-verification]
+    branches: [main, experiment/formal-verification]
   pull_request:
     paths:
+      - 'lib/**'
+      - 'Gemfile*'
+      - 'scimable.gemspec'
       - 'formal/**'
       - 'tools/quintable/**'
       - 'test/model_based/**'
       - 'script/quint-toolchain'
       - 'script/run-quint-mbt'
       - 'script/run-quint-isolation-mbt'
+      - 'script/run-quint-security-mbt'
       - 'script/apalache-toolchain'
       - 'script/run-quint-bounded'
       - '.github/workflows/quint-experiment.yml'

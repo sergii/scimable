@@ -42,6 +42,10 @@ jobs:
           # Validate independent files in bounded parallel processes.
           { find lib test experiments examples -name '*.rb' -print0; printf '%s\0' scimable.gemspec Rakefile Gemfile experiments/scimitar/Gemfile; } |
             xargs -0 -n1 -P2 ruby -c
+      - name: RuboCop correctness baseline
+        run: |
+          gem install rubocop -v 1.93.0 --no-document
+          rubocop --only Lint/Syntax,Lint/DuplicateMethods,Lint/DuplicateHashKey,Lint/UnreachableCode lib scimable.gemspec
       - name: Shell syntax
         run: bash -n script/verify-package && bash -n script/test-rails && bash -n script/test-external
 

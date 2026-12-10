@@ -1,0 +1,70 @@
+name: Export mock IdP test tool
+
+on:
+  push:
+    branches: [tools/export-mock-idp]
+    paths: ['.github/workflows/export-test-tools.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      MOCK_IDP_MODULE: github.com/ssojet/mock-idp
+      MOCK_IDP_VERSION: v0.1.0
+      CGO_ENABLED: '0'
+      GOOS: linux
+      GOARCH: amd64
+      GOTOOLCHAIN: local
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.1'
+          cache: false
+      - name: Build pinned upstream module
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/mock-idp-export"
+          mkdir -p "$out"
+          export GOBIN="$out"
+          go install -trimpath -ldflags="-s -w" "$MOCK_IDP_MODULE@$MOCK_IDP_VERSION"
+          go mod download -json "$MOCK_IDP_MODULE@$MOCK_IDP_VERSION" > "$RUNNER_TEMP/mock-idp-module.json"
+          src="$(jq -er '.Dir' "$RUNNER_TEMP/mock-idp-module.json")"
+          cp "$src/LICENSE" "$out/LICENSE"
+          jq '{Path,Version,Sum,GoModSum,Origin}' "$RUNNER_TEMP/mock-idp-module.json" > "$out/module.json"
+          go version -m "$out/mock-idp" > "$out/build-info.txt"
+          cat "$out/build-info.txt"
+          grep -F "$MOCK_IDP_VERSION" "$out/build-info.txt"
+          file "$out/mock-idp"
+          (
+            cd "$out"
+            sha256sum mock-idp LICENSE module.json build-info.txt > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+      - name: Loopback smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/mock-idp-export/mock-idp" -addr 127.0.0.1:7070 -data "" > "$RUNNER_TEMP/mock-idp.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/mock-idp.log"' EXIT
+          for i in {1..30}; do
+            if curl --fail --silent --max-time 2 http://127.0.0.1:7070/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mock-idp-v0.1.0-linux-amd64
+          path: ${{ runner.temp }}/mock-idp-export/
+          if-no-files-found: error
+          retention-days: 7

@@ -52,8 +52,12 @@
       "sections": [
         "2",
         "2.1",
+        "2.2",
+        "2.4",
+        "3",
         "4",
-        "6"
+        "5.2",
+        "5.3"
       ],
       "notes": "Optional post-GA. Opaque URL-safe handles or protected tokens; bind tenant/directory, authorized client, resource/query/order and expiry. Reauthorize each request. HMAC alone does not conceal plaintext. Do not advertise until implemented and verified.",
       "url": "https://www.rfc-editor.org/rfc/rfc9865"

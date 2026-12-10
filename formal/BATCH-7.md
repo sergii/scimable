@@ -15,8 +15,10 @@ unconfirmed.
 
 The unified report now validates the complete set of source hashes and
 includes hidden standalone CI files and toolchain scripts. The seven-model
-local MBT suite passed after the parser changes. A combined run hit the
-local tool execution timeout before report publication. Remote unified CI
+local MBT suite passed after the parser changes. The first combined run hit the
+local tool execution timeout before report publication. A repeat finished with
+all evaluated gates passing, 54 source hashes, and 45 validation assertions.
+Removing one source hash from the report failed the validator (exit 1). Remote unified CI
 48469307941 failed because the runner used Java 17, while Apalache requires
 Java 21 (class version 65). The earlier Lean checks passed in that run.
 Configure Java 21 explicitly in both verification workflows; latest remote

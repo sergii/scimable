@@ -16,7 +16,7 @@ In that application's Gemfile, declare the candidate version:
 gem "scimable", "0.0.1.alpha1"
 ```
 
-Run `bundle install --local` if all application dependencies are already installed. The alpha has not been published by this work. Do not assume that RubyGems has this version. The gem requires Ruby >= 4.0 and declares no runtime gem dependencies; the optional Rails mounting layer is tested with Rails 8.1.4.1 provided by the host. Core-only applications may `require "scimable"`; the Rails transport is loaded explicitly using `require "scimable/rails"`.
+Run `bundle install --local` if all application dependencies are already installed. The alpha has not been published by this work. Do not assume that RubyGems has this version. The gem requires Ruby >= 4.0 and declares JSON `~> 3.2` as its only runtime gem dependency. The optional Rack mounting layer is tested with Rails 8.1.4.1 provided by the host. Core-only applications may `require "scimable"`; the canonical transport entry point is `require "scimable/rack"`. The existing `require "scimable/rails"` and `Scimable::Rails` names remain aliases for compatibility.
 
 ## 2. Implement the host boundary
 

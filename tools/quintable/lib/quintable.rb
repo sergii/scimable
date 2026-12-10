@@ -22,7 +22,8 @@ module Quintable
     end
 
     def parse(text)
-      JSON.parse(text, object_class: UniqueObject, create_additions: false, allow_duplicate_key: false)
+      # JSON.parse does not instantiate additions by default; JSON 3 removed the option.
+      JSON.parse(text, object_class: UniqueObject, allow_duplicate_key: false)
     rescue JSON::ParserError => error
       raise InvalidTrace, error.message
     end

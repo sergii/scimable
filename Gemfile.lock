@@ -2,11 +2,13 @@ PATH
   remote: .
   specs:
     scimable (0.0.1.alpha1)
+      json (~> 3.2)
 
 GEM
   remote: https://rubygems.org/
   specs:
     drb (2.3.0)
+    json (3.2.0)
     minitest (6.1.0)
       drb (~> 2.0)
       prism (>= 1.5, < 3)
@@ -19,6 +21,7 @@ GEM
     prism (2.2.0-x86_64-darwin)
     prism (2.2.0-x86_64-linux-gnu)
     prism (2.2.0-x86_64-linux-musl)
+    rack (3.2.9)
     rake (13.4.2)
 
 PLATFORMS
@@ -34,12 +37,14 @@ PLATFORMS
 
 DEPENDENCIES
   minitest (= 6.1.0)
+  rack (~> 3.2, >= 3.2.9)
   rake (~> 13.0)
   scimable!
 
 CHECKSUMS
   bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
   drb (2.3.0) sha256=f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118
+  json (3.2.0) sha256=4a4e222a9ee6ffb296ab3171b6b39d85fec83afc4e7b57eee17edf68c74aec87
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
   prism (2.2.0) sha256=34e8bfae4d247e14d24e21b3db8486745d3e6683582d5103ceff6372f674d1c1
   prism (2.2.0-aarch64-linux-gnu) sha256=8b39a2c36d3bf2b377eddf9668bedbb814a40a7b753cc7f1eb2d59aa4dd23bfb
@@ -50,6 +55,7 @@ CHECKSUMS
   prism (2.2.0-x86_64-darwin) sha256=18459993aac1540c74ccc1972e59b8208fb0bda2b9f4e31b836b4d3c0527be17
   prism (2.2.0-x86_64-linux-gnu) sha256=be8d63b7769a6c0fe78a17768f42ac9d1a747cb138dc1ea2440c7216e7969eaf
   prism (2.2.0-x86_64-linux-musl) sha256=36883d2b8d9f17500fb4fa61b46f07982123b07d0b2cd61b37157a5ac3095b47
+  rack (3.2.9) sha256=8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
   scimable (0.0.1.alpha1)
 

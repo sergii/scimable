@@ -54,6 +54,11 @@ class QuintableTest < Minitest::Test
     assert_raises(Quintable::InvalidTrace) { runner.run(input) }
     assert_nil @balance
   end
+
+  def test_json_class_is_plain_data
+    assert_equal({ "json_class" => "Object" }, Quintable::ITF.parse('{"json_class":"Object"}'))
+  end
+
   def test_rejects_duplicate_json_keys_even_in_nested_objects
     ['{"states":[],"states":[]}', '{"nested":{"a":1,"a":2}}'].each do |json|
       assert_raises(Quintable::InvalidTrace) { Quintable::ITF.parse(json) }

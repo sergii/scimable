@@ -1,0 +1,109 @@
+# frozen_string_literal: true
+
+require_relative "resource_endpoint"
+
+module Scimable
+  module Rack
+    # Explicitly mounted Rack endpoint. No engine, global configuration or storage.
+    # Collaborators must be thread-safe and enforce scoped persistence.
+    class GroupsEndpoint < ResourceEndpoint
+      Wire = Protocol::GroupWire
+      def initialize(authentication:, authorize:, adapter:, external_ids: false)
+        raise ArgumentError, "Invalid Groups endpoint configuration" unless external_ids.equal?(true) || external_ids.equal?(false)
+        super(authentication: authentication, authorize: authorize, adapter: adapter)
+        @external_ids = external_ids
+      end
+
+      def discovery_options
+        { external_ids: @external_ids }.freeze
+      end
+
+      private
+
+      def dispatch_operation(operation, id, query, collection, dispatch, env)
+        projection = projection_for(query)
+        query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
+        case operation
+        when :list
+          rows, start, count = collection_rows(query, collection, dispatch)
+          list_response(rows, start, count) { |row| projection.call(row) }
+        when :fetch
+          Wire.keys(query, [])
+          json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
+        when :create, :replace, :patch
+          Wire.keys(query, [])
+          body = read_body(env)
+          payload = if operation == :patch
+            Wire.patch(body, external_ids: @external_ids, expected_id: id)
+          else
+            Wire.replacement(body, external_ids: @external_ids, expected_id: id)
+          end
+          validate_payload(payload)
+          document = resource(dispatch.call(payload: payload), collection, expected_id: id)
+          headers = operation == :create ? { "location" => document.fetch(:meta).fetch(:location) } : {}
+          json(operation == :create ? 201 : 200, projection.call(document), headers)
+        when :remove
+          Wire.keys(query, [])
+          dispatch.call
+          [204, { "cache-control" => "no-store" }, []]
+        end
+      end
+
+      def projection_for(query)
+        Protocol::AttributeProjection.new(query, core_schema: Wire::GROUP)
+      end
+
+      def collection_rows(query, collection, dispatch)
+        start, count, filter = Wire.list_query(query, external_ids: @external_ids)
+        rows = dispatch.call
+        raise TypeError, "Invalid adapter collection" unless rows.is_a?(Array)
+        rows.each { |row| validate_row(row) }
+        if filter
+          field, value = filter
+          rows = rows.select { |row| field == "externalid" ? row[:external_id] == value : row.fetch(:display_name).casecmp?(value) }
+        end
+        [rows.map { |row| resource(row, collection) }, start, count]
+      end
+
+      def valid_id?(value)
+        value.is_a?(String) && value.ascii_only? && ID.match?(value)
+      end
+
+      def valid_label?(value)
+        value.is_a?(String) && value.encoding.ascii_compatible? && value.valid_encoding? &&
+          value.bytesize <= 1024 && !value.strip.empty? && !value.match?(/[[:cntrl:]]/)
+      end
+
+      def valid_change?(change)
+        (!change.key?(:display_name) || valid_label?(change[:display_name])) &&
+          (!change.key?(:external_id) || change[:external_id].nil? || valid_label?(change[:external_id])) &&
+          %i[member_ids add remove].all? do |key|
+            !change.key?(key) || (change[key].is_a?(Array) && change[key].all? { |id| valid_id?(id) })
+          end
+      end
+
+      def validate_payload(payload)
+        changes = payload.fetch(:operations, [payload])
+        unless changes.all? { |change| valid_change?(change) }
+          Wire.fail_wire("Invalid group attributes", "invalidValue")
+        end
+      end
+
+      def validate_row(row, expected_id: nil)
+        unless row.is_a?(Hash) && valid_id?(row[:id]) && (!expected_id || expected_id == row[:id]) &&
+            valid_label?(row[:display_name]) && row[:member_ids].is_a?(Array) &&
+            row[:member_ids].all? { |id| valid_id?(id) } && row[:member_ids].uniq.size == row[:member_ids].size &&
+            (!@external_ids || row[:external_id].nil? || valid_label?(row[:external_id]))
+          raise TypeError, "Invalid adapter snapshot"
+        end
+      end
+
+      def resource(row, collection, expected_id: nil, exclude: false)
+        validate_row(row, expected_id: expected_id)
+        row = row.except(:external_id) unless @external_ids
+        Wire.resource(row, exclude_members: exclude, collection_path: collection)
+      end
+
+    end
+  end
+end

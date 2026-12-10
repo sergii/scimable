@@ -24,5 +24,8 @@ No public release has been made by this work.
 
 - Reject malformed UTF-8 JSON bytes, including binary-tagged Rack input, before protocol normalization.
 
+- Canonical `Scimable::Rack` transport with Rails namespace and require-path aliases.
+- Declare JSON `~> 3.2` as the only runtime dependency, retaining Ruby 4.0 as the minimum. Standalone Rack contract tests run in the default suite.
+
 Real provider acceptance, production database behavior, broader protocol
 conformance and final security review remain open.

@@ -10,16 +10,19 @@ module Scimable
     class ResourceEndpoint < HttpEndpoint
       ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
 
-      def initialize(authentication:, authorize:, adapter:)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil)
         unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
           raise ArgumentError, "Invalid endpoint configuration"
         end
+        configure_error_reporter(on_error)
         @authentication = authentication
         @gateway = Provisioning.new(authorize: authorize, adapter: adapter)
       end
 
       def call(env)
+        stage = :authentication
         principal = authenticate(env["HTTP_AUTHORIZATION"])
+        stage = :routing
         path = env.fetch("PATH_INFO", "")
         search = path == "/.search"
         if search
@@ -37,6 +40,7 @@ module Scimable
         collection = env.fetch("SCRIPT_NAME", "").delete_suffix("/")
         dispatch = dispatcher(principal, operation, id)
 
+        stage = :resource_operation
         dispatch_operation(operation, id, query, collection, dispatch, env)
       rescue Unauthorized
         error(401, "Provisioning authentication required", headers: { "www-authenticate" => 'Bearer realm="scim"' })
@@ -50,7 +54,8 @@ module Scimable
         error(400, "Invalid provisioning request", type: exception.scim_type)
       rescue InvalidRequest
         error(400, "Invalid provisioning request", type: "invalidValue")
-      rescue StandardError
+      rescue StandardError => exception
+        report_error(exception, resource_type: resource_type, operation: operation, stage: stage)
         # Never expose host exceptions or credentials in protocol responses.
         error(500, "Internal provisioning error")
       end

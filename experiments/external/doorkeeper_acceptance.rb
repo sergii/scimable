@@ -58,7 +58,7 @@ USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH,
   adapter: ->(scope:, operation:, query:, **) {
     CALLS << [scope.tenant_key, scope.directory_key, operation]
     raise Scimable::InvalidRequest unless operation == :list
-    Scimable::Testing::ListPage.users(query, [{"id" => "user-#{scope.tenant_key}-#{scope.directory_key}", "userName" => "#{scope.tenant_key}@example.invalid", "active" => true}])
+    Scimable::Testing::ListPage.groups(query, [{id: "user-#{scope.tenant_key}-#{scope.directory_key}", user_name: "#{scope.tenant_key}@example.invalid", active: true}])
   })
 OAuthAcceptanceApp.routes.draw do
   use_doorkeeper

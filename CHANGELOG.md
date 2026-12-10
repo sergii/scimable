@@ -37,3 +37,6 @@ conformance and final security review remain open.
 - Root search counts selected resource types and fetches bounded pages only.
 - Rack dispatch reuses a principal-aware `Provisioning` instance. The existing
   scope-resolver entry point remains available for direct core integrations.
+
+- Mounted User adapters now use native symbol keys, including nested profile and Enterprise attributes and PATCH operation keys. Wire paths and verbs remain strings.
+- Optional structured `on_error` callbacks report unexpected endpoint failures without forwarding Rack request data.

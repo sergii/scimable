@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "uri"
+require "securerandom"
 
 module Scimable
   module Rack
@@ -11,6 +12,26 @@ module Scimable
       MAX_CREDENTIAL = 8192
 
       private
+
+      def configure_error_reporter(on_error)
+        unless on_error.nil? || on_error.respond_to?(:call)
+          raise ArgumentError, "Invalid error reporter"
+        end
+        @on_error = on_error
+      end
+
+      # Never forward the Rack environment, principal, credentials or request data.
+      # The trusted callback receives the original exception, which may itself
+      # contain sensitive host data and must be sanitized before external export.
+      def report_error(exception, resource_type:, operation:, stage:)
+        return unless @on_error
+        context = { correlation_id: SecureRandom.uuid.freeze, resource_type: resource_type,
+          operation: operation, stage: stage }.freeze
+        @on_error.call(exception, context)
+      rescue StandardError
+        # Reporting failures must not change the sanitized SCIM response.
+        nil
+      end
 
       def authenticate(header)
         match = header.is_a?(String) && header.bytesize <= MAX_CREDENTIAL && /\ABearer ([^\s,]+)\z/i.match(header)

@@ -12,11 +12,12 @@ module Scimable
       CORE = "urn:ietf:params:scim:schemas:core:2.0"
       LIST = Protocol::GroupWire::LIST
 
-      def initialize(authentication:, authorize:, users: nil, groups: nil)
+      def initialize(authentication:, authorize:, users: nil, groups: nil, on_error: nil)
         unless authentication.instance_of?(Authentication) && authorize.respond_to?(:call) &&
             (users.nil? || users.instance_of?(UsersEndpoint)) && (groups.nil? || groups.instance_of?(GroupsEndpoint)) && (users || groups)
           raise ArgumentError, "Invalid discovery configuration"
         end
+        configure_error_reporter(on_error)
         @authentication = authentication
         @authorize = authorize
         @resource_endpoints = { "User" => users, "Group" => groups }.compact.freeze
@@ -28,8 +29,11 @@ module Scimable
       end
 
       def call(env)
+        stage = :authentication
         principal = authenticate(env["HTTP_AUTHORIZATION"])
+        stage = :authorization
         raise Forbidden unless @authorize.call(principal: principal).equal?(true)
+        stage = :discovery
         root = env.fetch("SCRIPT_NAME", "").delete_suffix("/")
         if @users && @users[:groups_path] && @users[:groups_path] != "#{root}/Groups"
           raise ArgumentError, "Group projection path differs from discovery mount"
@@ -37,6 +41,7 @@ module Scimable
         path = env.fetch("PATH_INFO", "")
         if path == "/.search"
           return error(405, "Method not allowed", headers: { "allow" => "POST" }) unless env["REQUEST_METHOD"] == "POST"
+          stage = :root_search
           return root_search(env, principal, root)
         end
         return error(405, "Method not allowed", headers: { "allow" => "GET" }) unless env["REQUEST_METHOD"] == "GET"
@@ -59,7 +64,8 @@ module Scimable
         error(403, "Discovery operation denied")
       rescue Protocol::WireError => exception
         error(400, "Invalid discovery request", type: exception.scim_type)
-      rescue StandardError
+      rescue StandardError => exception
+        report_error(exception, resource_type: :discovery, operation: nil, stage: stage)
         error(500, "Internal provisioning error")
       end
 

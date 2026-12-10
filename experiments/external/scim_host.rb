@@ -9,6 +9,7 @@ require "securerandom"
 require "monitor"
 require "scimable/rails"
 require "scimable/testing/list_page"
+require "scimable/testing/wire_user_adapter"
 
 # Synthetic host, not a production persistence adapter. Every mutation stages a
 # scoped snapshot and publishes it only after all resource changes succeed.
@@ -139,7 +140,7 @@ end
 UnifiedMountApplication.initialize!
 HOST = UnifiedMountHost.new
 AUTH = Scimable::Authentication.new(verify: HOST.method(:verify))
-USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: HOST.method(:users), external_ids: true, profile_attributes: true, enterprise_attributes: true, groups_path: "/identity/scim/Groups", allow_unassigned_active: ENV["SCIMABLE_TEST_OPTIONAL_ACTIVE"] == "1")
+USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(HOST.method(:users)), external_ids: true, profile_attributes: true, enterprise_attributes: true, groups_path: "/identity/scim/Groups", allow_unassigned_active: ENV["SCIMABLE_TEST_OPTIONAL_ACTIVE"] == "1")
 GROUPS = Scimable::Rails::GroupsEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: HOST.method(:groups), external_ids: true)
 # Diagnostic only: exercise upstream checkers without changing published discovery.
 class PatchProbeDiscovery < Scimable::Rails::DiscoveryEndpoint

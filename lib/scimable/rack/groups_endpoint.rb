@@ -8,9 +8,9 @@ module Scimable
     # Collaborators must be thread-safe and enforce scoped persistence.
     class GroupsEndpoint < ResourceEndpoint
       Wire = Protocol::GroupWire
-      def initialize(authentication:, authorize:, adapter:, external_ids: false)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, external_ids: false)
         raise ArgumentError, "Invalid Groups endpoint configuration" unless external_ids.equal?(true) || external_ids.equal?(false)
-        super(authentication: authentication, authorize: authorize, adapter: adapter)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error)
         @external_ids = external_ids
       end
 
@@ -19,6 +19,8 @@ module Scimable
       end
 
       private
+
+      def resource_type = :group
 
       def dispatch_operation(operation, id, query, collection, dispatch, env)
         projection = projection_for(query)

@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "resource_endpoint"
-require_relative "../protocol/user_wire"
+require_relative "../user_data"
 
 module Scimable
   module Rack
-    # Host snapshots use string keys; only explicitly enabled attributes are exposed.
+    # Host snapshots use native symbol keys; only enabled attributes are exposed.
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false)
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -17,7 +17,7 @@ module Scimable
             groups_path.bytesize <= 2048 && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(groups_path))
           raise ArgumentError, "Invalid Groups collection path"
         end
-        super(authentication: authentication, authorize: authorize, adapter: adapter)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error)
         @groups_path = groups_path&.dup&.freeze
         @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
       end
@@ -27,6 +27,8 @@ module Scimable
       end
 
       private
+
+      def resource_type = :user
 
       def dispatch_operation(operation, id, query, collection, dispatch, env)
         projection = projection_for(query)
@@ -45,7 +47,8 @@ module Scimable
           body = without_read_only_groups(body) if @groups_path && operation != :patch
           reject_group_patch(body) if @groups_path && operation == :patch
           payload = operation == :patch ? Wire.patch(body, expected_id: id, reference_root: collection, **@options) : Wire.replacement(body, expected_id: id, reference_root: collection, **@options)
-          document = resource(dispatch.call(payload: payload), collection, expected_id: id)
+          native_payload = operation == :patch ? UserData.patch_from_wire(payload) : UserData.from_wire(payload)
+          document = resource(dispatch.call(payload: native_payload), collection, expected_id: id)
           headers = operation == :create ? { "location" => document.fetch("meta").fetch("location") } : {}
           json(operation == :create ? 201 : 200, projection.call(document), headers)
         when :remove
@@ -100,6 +103,7 @@ module Scimable
       end
 
       def resource(row, collection, expected_id: nil)
+        row = UserData.to_wire(row)
         unless row.is_a?(Hash) && row["id"].is_a?(String) && row["id"].ascii_only? && ID.match?(row["id"]) &&
             (!expected_id || expected_id == row["id"]) && row.key?("userName") && (row.key?("active") ? (row["active"].equal?(true) || row["active"].equal?(false)) : @options.fetch(:allow_unassigned_active))
           raise TypeError, "Invalid adapter snapshot"

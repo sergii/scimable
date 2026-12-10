@@ -131,20 +131,20 @@ snapshot or a guarantee against concurrent changes.
 
 Never return unscoped rows. Persist each mutation atomically, check uniqueness and references inside that transaction, and ensure the returned snapshot is valid before committing. A malformed success snapshot can produce an HTTP 500 after a host commit; the endpoint cannot roll that transaction back.
 
-### Users: string-keyed snapshots
+### Users: symbol-keyed snapshots
 
 ```ruby
 {
-  "id" => "user-42",
-  "userName" => "ada@example.invalid",
-  "active" => true,
-  "externalId" => "EMP-42",
-  "name" => { "givenName" => "Ada" },
-  "group_ids" => ["group-7"]
+  id: "user-42",
+  user_name: "ada@example.invalid",
+  active: true,
+  external_id: "EMP-42",
+  name: { given_name: "Ada" },
+  group_ids: ["group-7"]
 }
 ```
 
-`id` and `userName` are mandatory in every returned User snapshot; `active` must be an actual boolean unless the explicit unassigned-status option below is enabled. Optional keys must match enabled capabilities. `group_ids` is required (even if empty) only when `groups_path:` is configured. Return independent snapshots, not mutable model-owned structures. IDs must be immutable and satisfy the mounted endpoint's ASCII URI-segment grammar (1–256 bytes, first character alphanumeric, underscore or hyphen; subsequent characters may also include dot or tilde). Do not recycle deleted IDs. POST defaults omitted `active` to true in the default profile. PUT clears other omitted writable fields but preserves an omitted `active`: the normalized replacement payload deliberately omits that key. Apply `Scimable::Protocol::UserWire.apply_replacement(previous_snapshot, payload)` inside the host transaction; never merge a PUT with a fresh create default. This is an adapter contract change from earlier alpha candidates. PATCH provides `{ operations: [...] }` with string-keyed operations; use `Scimable::Protocol::UserWire.apply_patch(previous_snapshot, payload)` within the host transaction, validate final state, persist the whole result or none. Exclude derived group data from writes. No automatic email verification, login change or permission grant follows a SCIM attribute update.
+`:id` and `:user_name` are mandatory in every returned User snapshot; `active` must be an actual boolean unless the explicit unassigned-status option below is enabled. Optional keys must match enabled capabilities. `group_ids` is required (even if empty) only when `groups_path:` is configured. Return independent snapshots, not mutable model-owned structures. IDs must be immutable and satisfy the mounted endpoint's ASCII URI-segment grammar (1–256 bytes, first character alphanumeric, underscore or hyphen; subsequent characters may also include dot or tilde). Do not recycle deleted IDs. POST defaults omitted `active` to true in the default profile. PUT clears other omitted writable fields but preserves an omitted `active`: the normalized replacement payload deliberately omits that key. Apply `Scimable::UserData.apply_replacement(previous_snapshot, payload)` inside the host transaction; never merge a PUT with a fresh create default. This is an adapter contract change from earlier alpha candidates. PATCH provides `{ operations: [...] }` with symbol-keyed operations (`:op`, `:path`, optional `:value`); verbs and SCIM paths remain protocol strings. Nested values use native keys; use `Scimable::UserData.apply_patch(previous_snapshot, payload)` within the host transaction, validate final state, persist the whole result or none. Exclude derived group data from writes. No automatic email verification, login change or permission grant follows a SCIM attribute update.
 
 ### Groups: symbol-keyed snapshots
 
@@ -164,8 +164,8 @@ Group replacement payloads use `:display_name`, `:member_ids` and optional `:ext
 | Option | Host requirement |
 | --- | --- |
 | `external_ids: true` (Users/Groups separately) | Store client-owned externalId within scope; case-sensitive matching. No global uniqueness requirement; define a matching policy and reject unsafe ambiguous account linking. |
-| `profile_attributes: true` (Users) | Retain `name`, `displayName`, `title`, `locale`, `emails`, `phoneNumbers` with bounded validation and replacement/PATCH semantics. |
-| `enterprise_attributes: true` (Users) | Retain Enterprise URN-keyed employeeNumber, costCenter, organization, division, department and optional manager value. Validate manager exists in scope and hierarchy policy inside the transaction. |
+| `profile_attributes: true` (Users) | Retain `:name`, `:display_name`, `:title`, `:locale`, `:emails`, `:phone_numbers` with bounded validation and replacement/PATCH semantics. |
+| `enterprise_attributes: true` (Users) | Retain `:enterprise` with `:employee_number`, `:cost_center`, `:organization`, `:division`, `:department` and optional `manager: { value: id }`. Validate manager exists in scope and hierarchy policy inside the transaction. |
 | `groups_path: ...` (Users) | Derive `group_ids` from authoritative direct memberships on every successful User snapshot. Read-only projection; never accept client group assignments via Users. |
 
 All are off by default. A manager reference is stored as an internal User ID; the endpoint emits the reference using its mount path. Neither manager nor group assignment automatically grants application roles. The host defines how deactivation affects organization membership, sessions and access tokens; deactivation must not globally disable unrelated organization accounts. `externalId` and `userName` are not substitutes for the immutable server ID.
@@ -185,7 +185,7 @@ Mounted Group labels and enabled external IDs must be nonblank valid strings of 
 
 Use 404 for absent or inaccessible resource IDs where hiding existence is required. Never expose SQL errors, request bodies or credentials. A 500 may represent an uncertain outcome: reconcile against current scoped state before retrying. Resource and discovery policies are independent.
 
-Scimable supplies a versioned `Scimable::Event` vocabulary, not automatic audit emission, durable storage or delivery. Record actual committed outcomes at the host transaction boundary; retain denied/failed attempts separately. PaperTrail and Audited may cover model changes but do not automatically supply a complete provisioning audit trail. Use an outbox only when the host needs reliable external delivery. Classify opaque references as sensitive where appropriate. The current mounted endpoint sanitizes unexpected exceptions but has no production error-reporting hook; arrange host-side monitoring, credential redaction and incident response before deploying. Enforce TLS, request-size limits before buffering, rate limits, and safe Rails middleware behavior. Use scoped database constraints and concurrency tests, not merely application-level checks.
+Scimable supplies a versioned `Scimable::Event` vocabulary, not automatic audit emission, durable storage or delivery. Record actual committed outcomes at the host transaction boundary; retain denied/failed attempts separately. PaperTrail and Audited may cover model changes but do not automatically supply a complete provisioning audit trail. Use an outbox only when the host needs reliable external delivery. Classify opaque references as sensitive where appropriate. Configure the optional `on_error: ->(exception, context) { ... }` on Users, Groups and Discovery endpoints. Only unexpected exceptions handled as 500 are reported. The immutable context includes a generated correlation ID, resource type, operation (when known) and coarse stage; it never contains the Rack environment, credential, principal, resource ID, body or query. The original exception may itself contain sensitive data: sanitize before exporting to external telemetry. The callback must be thread-safe; its StandardError failures do not affect the response. Root search failures are reported by Discovery, not by each underlying resource. Arrange host-side monitoring, credential redaction and incident response before deploying. Enforce TLS, request-size limits before buffering, rate limits, and safe Rails middleware behavior. Use scoped database constraints and concurrency tests, not merely application-level checks.
 
 ## 6. Smoke test the host
 
@@ -241,7 +241,7 @@ By default, `active` must stay assigned; PATCH remove returns `mutability`
 and explicit null is invalid. This is a known bounded-profile deviation.
 Hosts that can represent an unassigned administrative status may explicitly
 set `allow_unassigned_active: true` on UsersEndpoint. The adapter must pass
-that same option to `UserWire.apply_patch` and `UserWire.apply_replacement`,
+that same option to `UserData.apply_patch` and `UserData.apply_replacement`,
 persist absence distinctly from true, and enforce authorization and lifecycle
 policy in the same host transaction. An unassigned SCIM status must never
 implicitly grant access or reactivate an account. In this mode omitted POST

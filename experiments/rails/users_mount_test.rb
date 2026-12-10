@@ -9,6 +9,7 @@ require "securerandom"
 require "monitor"
 require "scimable/rails"
 require "scimable/testing/list_page"
+require "scimable/testing/wire_user_adapter"
 
 # Synthetic host only. Production adapters own scoped storage and transactions.
 module MountedUsersHost
@@ -75,7 +76,7 @@ end
 MountedUsersApplication.initialize!
 MountedUsersApplication.routes.draw do
   mount Scimable::Rails::UsersEndpoint.new(authentication: Scimable::Authentication.new(verify: MountedUsersHost.method(:verify)),
-    authorize: MountedUsersHost.method(:authorize), adapter: MountedUsersHost.method(:dispatch), external_ids: true, profile_attributes: true), at: "/identity/scim/Users"
+    authorize: MountedUsersHost.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(MountedUsersHost.method(:dispatch)), external_ids: true, profile_attributes: true), at: "/identity/scim/Users"
   get "/health", to: ->(_) { [200, { "content-type" => "text/plain" }, ["ok"]] }
 end
 
@@ -241,7 +242,7 @@ class UsersMountTest < Minitest::Test
 
   def test_options_are_explicit_and_no_scimitar_loading
     endpoint = Scimable::Rails::UsersEndpoint.new(authentication: Scimable::Authentication.new(verify: MountedUsersHost.method(:verify)),
-      authorize: MountedUsersHost.method(:authorize), adapter: MountedUsersHost.method(:dispatch))
+      authorize: MountedUsersHost.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(MountedUsersHost.method(:dispatch)))
     create(externalId: "EXT", title: "Engineer")
     mock = Rack::MockRequest.new(endpoint)
     headers = { "HTTP_AUTHORIZATION" => "Bearer a", "SCRIPT_NAME" => PATH }
@@ -268,7 +269,7 @@ class UsersMountTest < Minitest::Test
 
   def test_optional_active_requires_explicit_host_opt_in_and_preserves_absence
     endpoint = Scimable::Rails::UsersEndpoint.new(authentication: Scimable::Authentication.new(verify: MountedUsersHost.method(:verify)),
-      authorize: MountedUsersHost.method(:authorize), adapter: ->(**args) { MountedUsersHost.dispatch(**args, allow_unassigned_active: true) },
+      authorize: MountedUsersHost.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(->(**args) { MountedUsersHost.dispatch(**args, allow_unassigned_active: true) }),
       allow_unassigned_active: true)
     mock = Rack::MockRequest.new(endpoint)
     headers = { "HTTP_AUTHORIZATION" => "Bearer a", "SCRIPT_NAME" => PATH, "CONTENT_TYPE" => "application/scim+json" }

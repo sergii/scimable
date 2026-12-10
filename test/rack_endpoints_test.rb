@@ -29,8 +29,8 @@ class RackEndpointsTest < Minitest::Test
       principal.actor_ref != "readonly" || %i[list fetch].include?(args.fetch(:operation))
     end
     @rows = {
-      user: { @scope => [{ "id" => "shared", "userName" => "Alice", "active" => false }, { "id" => "second", "userName" => "Bob", "active" => true }],
-              @other => [{ "id" => "shared", "userName" => "Other", "active" => true }] },
+      user: { @scope => [{ id: "shared", user_name: "Alice", active: false }, { id: "second", user_name: "Bob", active: true }],
+              @other => [{ id: "shared", user_name: "Other", active: true }] },
       group: { @scope => [{ id: "shared", display_name: "Engineering", member_ids: ["shared"] }],
                @other => [{ id: "shared", display_name: "Other group", member_ids: [] }] }
     }
@@ -43,11 +43,11 @@ class RackEndpointsTest < Minitest::Test
     lambda do |scope:, operation:, resource_id:, payload:, query:|
       @calls << [type, scope, operation, resource_id, payload, query]
       raise IOError, "private adapter failure" if resource_id == "outage"
-      id_key = type == :user ? "id" : :id
+      id_key = :id
       rows = @rows.fetch(type).fetch(scope)
       row = rows.find { |item| item.fetch(id_key) == resource_id }
       case operation
-      when :list then Scimable::Testing::ListPage.public_send(type == :user ? :users : :groups, query, rows)
+      when :list then Scimable::Testing::ListPage.groups(query, rows)
       when :fetch then row || raise(Scimable::NotFound)
       when :create
         created = payload.merge(id_key => "created")
@@ -56,7 +56,7 @@ class RackEndpointsTest < Minitest::Test
       when :replace, :patch
         raise Scimable::NotFound unless row
         changed = if type == :user
-          operation == :patch ? User.apply_patch(row, payload) : User.apply_replacement(row, payload)
+          operation == :patch ? Scimable::UserData.apply_patch(row, payload) : Scimable::UserData.apply_replacement(row, payload)
         else
           planner = Scimable::GroupChanges.new(resolve_member: ->(**) { true })
           planner.public_send(operation, scope: scope, original: row, payload: payload)
@@ -182,7 +182,7 @@ class RackEndpointsTest < Minitest::Test
       if query.attribute
         assert_equal :user_name, query.attribute
         assert_equal "alice", query.value
-        Scimable::ListResult.new(rows: [{ "id" => "only", "userName" => "Alice", "active" => true }], total_results: 1)
+        Scimable::ListResult.new(rows: [{ id: "only", user_name: "Alice", active: true }], total_results: 1)
       else
         assert_equal 0, query.count
         Scimable::ListResult.new(rows: [], total_results: total)
@@ -209,8 +209,8 @@ class RackEndpointsTest < Minitest::Test
 
   def test_malformed_adapter_pages_fail_closed
     auth = Scimable::Authentication.new(verify: ->(_) { Scimable::AuthenticatedPrincipal.new(scope: @scope, actor_ref: "a") })
-    row = { "id" => "shared", "userName" => "Alice", "active" => true }
-    [[], Scimable::ListResult.new(rows: [], total_results: 1), Scimable::ListResult.new(rows: [row, row], total_results: 2), Scimable::ListResult.new(rows: [row.merge("userName" => "Other")], total_results: 1)].each do |bad|
+    row = { id: "shared", user_name: "Alice", active: true }
+    [[], Scimable::ListResult.new(rows: [], total_results: 1), Scimable::ListResult.new(rows: [row, row], total_results: 2), Scimable::ListResult.new(rows: [row.merge(user_name: "Other")], total_results: 1)].each do |bad|
       endpoint = Scimable::Rack::UsersEndpoint.new(authentication: auth, authorize: ->(**) { true }, adapter: ->(**) { bad })
       assert_equal 500, request(endpoint, "GET", '/?filter=userName%20eq%20%22alice%22').status
     end

@@ -76,7 +76,7 @@ class PatchApplicationTest < Minitest::Test
   def test_atomic_failure_and_identity_invariants
     reject("mutability", op("replace", "active", false), op("remove", "id"))
     reject("mutability", op("remove", "userName"))
-    reject("mutability", op("replace", "schemas", [USER]))
+    reject("mutability", op("replace", "schemas", [EXT]))
     reject("mutability", op("replace", "meta.version", "new"))
     reject("invalidValue", op("replace", "active", "false"))
     reject("noTarget", op("replace", 'emails[type eq "missing"].value', "x"))
@@ -86,13 +86,16 @@ class PatchApplicationTest < Minitest::Test
     reject("invalidValue", op("replace", "name", { "unknown" => "x" }))
   end
 
-  def test_namespace_and_fixed_schema_membership
+  def test_namespace_and_implicit_schema_activation
     result = apply(op("replace", "#{EXT.upcase}:DEPARTMENT", "Research"))
     assert_equal "Research", result.snapshot.fetch(EXT)["department"]
     assert_equal [USER, EXT], result.snapshot["schemas"]
     without_extension = @row.reject { |key, _| key == EXT }.merge("schemas" => [USER])
-    error = assert_raises(P::WireError) { apply(op("add", "#{EXT}:department", "Research"), snapshot: without_extension) }
-    assert_equal "invalidPath", error.scim_type
+    result = apply(op("add", "#{EXT}:department", "Research"), op("replace", "#{EXT}:department", "Development"), snapshot: without_extension)
+    assert_equal [USER, EXT], result.snapshot["schemas"]
+    assert_equal "Development", result.snapshot.fetch(EXT)["department"]
+    refute without_extension.key?(EXT)
+    assert_equal [USER], without_extension["schemas"]
   end
 
   def test_group_member_immutable_leaf_and_element_removal
@@ -173,6 +176,46 @@ class PatchApplicationTest < Minitest::Test
     result = apply(op("replace", "members", [{ "value" => "u2" }, { "VALUE" => "u2" }]), snapshot: row, engine: engine)
     assert_equal [{ "value" => "u2" }], result.snapshot["members"]
     assert_equal [{ "value" => "u1" }], row["members"]
+  end
+
+  def test_explicit_schema_transition_and_pathless_extension
+    result = apply(op("replace", "schemas", [USER]), op("add", "schemas", [EXT.upcase]),
+      { "op" => "add", "value" => { EXT.upcase => { "DEPARTMENT" => "New" } } })
+    assert_equal [USER, EXT], result.snapshot["schemas"]
+    assert_equal({ "department" => "New" }, result.snapshot.fetch(EXT))
+    result = apply(op("replace", "schemas", [USER]))
+    refute result.snapshot.key?(EXT)
+    assert_equal [USER], result.snapshot["schemas"]
+    reject("invalidValue", op("add", "schemas", ["urn:unknown:extension"]))
+    reject("invalidValue", op("add", "schemas", [EXT, EXT.upcase]))
+    reject("invalidValue", { "op" => "add", "value" => { "schemas" => [EXT], "title" => "Ambiguous" } })
+  end
+
+  def test_required_extension_fields_and_atomic_activation
+    id = "urn:example:required:2.0:User"
+    ext = P::SchemaDefinition.define(id: id, name: "Custom") do |schema|
+      schema.attribute("code", required: true)
+      schema.attribute("label")
+      schema.attribute("serverCode", mutability: "immutable")
+    end
+    user = @registry.resource_types.fetch("User").merge(schemaExtensions: [{ schema: id, required: false }])
+    registry = P::SchemaRegistry.new(schemas: @registry.schemas.values + [ext], resource_types: [user])
+    engine = PATCH::Application.new(registry: registry, resource_type: "User")
+    row = { "schemas" => [USER], "id" => "u1", "userName" => "Ada" }
+    error = assert_raises(P::WireError) { apply(op("add", "#{id}:label", "Missing code"), snapshot: row, engine: engine) }
+    assert_equal "invalidValue", error.scim_type
+    result = apply({ "op" => "add", "value" => { id => { "label" => "New", "code" => "x", "serverCode" => "fixed" } } }, snapshot: row, engine: engine)
+    assert_equal [USER, id], result.snapshot["schemas"]
+    assert_equal "x", result.snapshot[id]["code"]
+    assert_equal [USER], row["schemas"]
+    error = assert_raises(P::WireError) { apply(op("replace", "schemas", [USER]), snapshot: result.snapshot, engine: engine) }
+    assert_equal "mutability", error.scim_type
+    assert_equal "fixed", result.snapshot[id]["serverCode"]
+    error = assert_raises(P::WireError) do
+      apply(op("add", "#{id}:code", "x"), op("remove", "id"), snapshot: row, engine: engine)
+    end
+    assert_equal "mutability", error.scim_type
+    assert_equal [USER], row["schemas"]
   end
 
 end

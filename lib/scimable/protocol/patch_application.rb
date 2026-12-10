@@ -2,6 +2,7 @@
 
 require_relative "patch"
 require_relative "record_replacement"
+require_relative "schema_membership"
 
 module Scimable
   module Protocol
@@ -44,6 +45,7 @@ module Scimable
             @original = snapshot
             @membership = @root.is_a?(Hash) ? @root["schemas"] : nil
             validate_snapshot!
+            @schema_membership = SchemaMembership.new(registry: @registry, resource: @resource, snapshot: @root)
           rescue WireError
             raise TypeError, "Invalid original PATCH snapshot"
           end
@@ -53,11 +55,7 @@ module Scimable
               if operation.path
                 mutate(operation.verb, operation.path, operation.value)
               else
-                operation.value.each do |key, value|
-                  fail!("invalidPath") unless AttributeResolver::NAME.match?(key)
-                  mutate(operation.verb, @paths.parse(key), value)
-                  check_budget!
-                end
+                apply_object(operation.verb, operation.value)
               end
               check_budget!
               validate_snapshot!
@@ -66,6 +64,26 @@ module Scimable
           end
 
           private
+
+          def apply_object(verb, object)
+            # Keep explicit membership changes in a separate operation, avoiding
+            # ambiguity about the order of members in a JSON object.
+            fail!("invalidValue") if object.size > 1 && object.keys.any? { |key| key.casecmp?("schemas") }
+            object.each do |key, value|
+              if (id = @schema_membership.extension_id(key))
+                fail!("invalidValue") unless value.is_a?(Hash) && !value.empty?
+                value.each do |name, child|
+                  fail!("invalidPath") unless AttributeResolver::NAME.match?(name)
+                  mutate(verb, @paths.parse("#{id}:#{name}"), child)
+                  check_budget!
+                end
+              else
+                fail!("invalidPath") unless AttributeResolver::NAME.match?(key)
+                mutate(verb, @paths.parse(key), value)
+                check_budget!
+              end
+            end
+          end
 
           def fail!(type)
             raise WireError.new("Invalid PATCH mutation", scim_type: type)
@@ -144,12 +162,22 @@ module Scimable
             resolution = path.resolution
             descriptors = resolution.descriptors
             key, child = resolution.segments
-            fail!("mutability") if resolution.schema_id == @core && key == "schemas"
+            if resolution.schema_id == @core && key == "schemas"
+              @schema_membership.transition!(verb, input)
+              @membership = @root.fetch("schemas")
+              return
+            end
             fail!("mutability") if descriptors.any? { |d| d[:mutability] == "readOnly" }
             fail!("mutability") if child && descriptors.first[:mutability] == "immutable"
             object = @root
             unless resolution.schema_id == @core
-              fail!("invalidPath") unless @membership.include?(resolution.schema_id)
+              unless @membership.include?(resolution.schema_id)
+                return if verb == :remove
+                fail!("noTarget") if path.selector
+                return if input.nil?
+                @schema_membership.activate!(resolution.schema_id)
+                @membership = @root.fetch("schemas")
+              end
               return if verb == :remove && !@root.key?(resolution.schema_id)
               object = (@root[resolution.schema_id] ||= {})
             end

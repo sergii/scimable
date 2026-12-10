@@ -1,0 +1,76 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+require "json"
+require "open3"
+
+ROOT = File.expand_path("..", __dir__)
+MODELS = {
+  "dispatch" => ["Dispatch", %w[authorizedDispatch]],
+  "group_plan" => ["GroupPlan", %w[validMembers disjointDelta]],
+  "authentication" => ["Authentication", %w[failClosed validPrincipal]],
+  "active_lifecycle" => ["ActiveLifecycle", %w[assignedBoolean optionalDomain]],
+  "patch_atomicity" => ["PatchAtomicity", %w[validMembers userValuesPaired]],
+  "tenant_isolation" => ["TenantIsolation", %w[otherScopesUnchanged readMatchesScope rejectedPreservesState]],
+  "concurrent_membership" => ["ConcurrentMembership", %w[noLostUpdate validMembers commitMatchesPhase]]
+}.freeze
+
+quint = File.expand_path(ARGV.fetch(0))
+out = File.expand_path(ARGV.fetch(1))
+abort "Use a new evidence directory" if File.exist?(out)
+limit = Integer(ENV.fetch("SCIMABLE_TLC_TIMEOUT", "180"))
+abort "Timeout must be positive" unless limit.positive?
+version, version_status = Open3.capture2e(quint, "--version")
+abort "Unexpected Quint version" unless version_status.success? && version.strip == "0.35.0"
+FileUtils.mkdir_p(out)
+report = { "schema_version" => 1, "mode" => "explicit_state_experiment",
+           "quint" => version.strip, "quint_sha256" => Digest::SHA256.file(quint).hexdigest,
+           "models" => {}, "production_proof" => "not_attempted" }
+
+def check(quint, model, main, properties, out, name, limit)
+  result_path = File.join(out, "#{name}.json")
+  log_path = File.join(out, "#{name}.log")
+  command = [quint, "verify", model, "--main", main, "--backend", "tlc",
+             "--invariants", *properties, "--out", result_path]
+  start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  system("timeout", "--kill-after=5s", "#{limit}s", *command, out: log_path, err: [:child, :out])
+  status = $?
+  elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+  result = File.file?(result_path) ? JSON.parse(File.read(result_path)) : {}
+  matched = result["main"] == main && Array(result["invariants"]).sort == properties.sort
+  outcome = if [124, 137].include?(status&.exitstatus)
+    "not_evaluated"
+  elsif matched && status&.success? && result["status"] == "ok" && result["errors"] == []
+    "passed"
+  elsif matched && status&.exitstatus == 1 && result["status"] == "violation" &&
+        result["trace"].is_a?(Array) && !result["trace"].empty?
+    "violation"
+  else
+    "not_evaluated"
+  end
+  { "status" => outcome, "exit_code" => status&.exitstatus,
+    "properties" => properties, "model_sha256" => Digest::SHA256.file(model).hexdigest,
+    "elapsed_ms" => elapsed, "command" => command, "counterexample_states" => Array(result["trace"]).size }
+rescue JSON::ParserError, SystemCallError => error
+  { "status" => "not_evaluated", "error" => error.message, "properties" => properties }
+end
+
+MODELS.each do |name, (main, properties)|
+  model = File.join(ROOT, "formal/quint/#{name}.qnt")
+  report["models"][name] = check(quint, model, main, properties, out, name, limit)
+  puts "#{name}: #{report['models'][name]['status']}"
+end
+
+source = File.read(File.join(ROOT, "formal/quint/concurrent_membership.qnt"))
+target = "members: state.members.union(Set(a))"
+abort "Negative control target changed" unless source.scan(target).size == 1
+mutant = File.join(out, "stale_write.qnt")
+File.write(mutant, source.sub(target, "members: state.reads.get(a).union(Set(a))"))
+report["negative_control"] = check(quint, mutant, "ConcurrentMembership", ["noLostUpdate"], out, "stale_write", limit)
+report["status"] = report["models"].values.all? { |entry| entry["status"] == "passed" } &&
+  report.dig("negative_control", "status") == "violation" ? "passed" : "incomplete_or_failed"
+File.write(File.join(out, "report.json.tmp"), JSON.pretty_generate(report) + "\n")
+File.rename(File.join(out, "report.json.tmp"), File.join(out, "report.json"))
+exit(report["status"] == "passed" ? 0 : 1)

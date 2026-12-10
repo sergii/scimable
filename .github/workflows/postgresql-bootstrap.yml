@@ -3,6 +3,8 @@ on:
   push:
     branches: [production-readiness/postgresql]
     paths: ['.github/workflows/postgresql-bootstrap.yml']
+  pull_request:
+    paths: ['.github/workflows/postgresql-bootstrap.yml']
   workflow_dispatch:
 permissions:
   contents: read

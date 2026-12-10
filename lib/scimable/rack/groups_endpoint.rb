@@ -25,8 +25,9 @@ module Scimable
         query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
         case operation
         when :list
-          rows, start, count = collection_rows(query, collection, dispatch)
-          list_response(rows, start, count) { |row| projection.call(row) }
+          list_query = parse_list_query(query)
+          rows, total = collection_page(list_query, collection, dispatch)
+          list_response(rows, list_query.start_index, total) { |row| projection.call(row) }
         when :fetch
           Wire.keys(query, [])
           json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
@@ -53,16 +54,14 @@ module Scimable
         Protocol::AttributeProjection.new(query, core_schema: Wire::GROUP)
       end
 
-      def collection_rows(query, collection, dispatch)
+      def parse_list_query(query)
         start, count, filter = Wire.list_query(query, external_ids: @external_ids)
-        rows = dispatch.call
-        raise TypeError, "Invalid adapter collection" unless rows.is_a?(Array)
-        rows.each { |row| validate_row(row) }
-        if filter
-          field, value = filter
-          rows = rows.select { |row| field == "externalid" ? row[:external_id] == value : row.fetch(:display_name).casecmp?(value) }
-        end
-        [rows.map { |row| resource(row, collection) }, start, count]
+        attribute, value = filter if filter
+        ListQuery.new(start_index: start, count: count, attribute: attribute && { "displayname" => :display_name, "externalid" => :external_id }.fetch(attribute), value: value)
+      end
+
+      def filter_value(row, attribute)
+        row[{ display_name: :displayName, external_id: :externalId }.fetch(attribute)]
       end
 
       def valid_id?(value)

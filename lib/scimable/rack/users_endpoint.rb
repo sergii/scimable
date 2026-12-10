@@ -33,8 +33,9 @@ module Scimable
         query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
         case operation
         when :list
-          rows, start, count = collection_rows(query, collection, dispatch)
-          list_response(rows, start, count) { |row| projection.call(row) }
+          list_query = parse_list_query(query)
+          rows, total = collection_page(list_query, collection, dispatch)
+          list_response(rows, list_query.start_index, total) { |row| projection.call(row) }
         when :fetch
           Protocol::GroupWire.keys(query, [])
           json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
@@ -59,16 +60,14 @@ module Scimable
           extensions: @options.fetch(:enterprise_attributes) ? [Protocol::EnterpriseUserAttributes::URN] : [])
       end
 
-      def collection_rows(query, collection, dispatch)
+      def parse_list_query(query)
         start, count, filter = Wire.list_query(query, external_ids: @options.fetch(:external_ids))
-        rows = dispatch.call
-        raise TypeError, "Invalid adapter collection" unless rows.is_a?(Array)
-        rows = rows.map { |row| resource(row, collection) }
-        if filter
-          key, value = filter
-          rows = rows.select { |row| key == "externalId" ? row[key] == value : row.fetch(key).casecmp?(value) }
-        end
-        [rows, start, count]
+        attribute, value = filter if filter
+        ListQuery.new(start_index: start, count: count, attribute: attribute && { "userName" => :user_name, "externalId" => :external_id }.fetch(attribute), value: value)
+      end
+
+      def filter_value(row, attribute)
+        row[{ user_name: "userName", external_id: "externalId" }.fetch(attribute)]
       end
 
       # RFC 7644 ignores read-only attributes in replacement documents.

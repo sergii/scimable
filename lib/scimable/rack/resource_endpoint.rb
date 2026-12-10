@@ -15,8 +15,7 @@ module Scimable
           raise ArgumentError, "Invalid endpoint configuration"
         end
         @authentication = authentication
-        @authorize = authorize
-        @adapter = adapter
+        @gateway = Provisioning.new(authorize: authorize, adapter: adapter)
       end
 
       def call(env)
@@ -58,24 +57,34 @@ module Scimable
 
       # Internal root-search seam. Re-authenticate with this resource's verifier
       # and require the same identity plus its ordinary list authorization.
-      def root_search_documents(header:, root_principal:, query:, collection:)
+      def root_search_page(header:, root_principal:, query:, collection:, start:, count:)
         principal = authenticate(header)
         unless principal.scope.tenant_key == root_principal.scope.tenant_key &&
             principal.scope.directory_key == root_principal.scope.directory_key && principal.actor_ref == root_principal.actor_ref
           raise Forbidden
         end
         projection = projection_for(query)
-        rows, = collection_rows(query.except(*Protocol::AttributeProjection::PARAMETERS), collection,
-          dispatcher(principal, :list, nil))
-        rows.map { |row| projection.call(row) }
+        rows, total = collection_page(ListQuery.new(start_index: start, count: count), collection, dispatcher(principal, :list, nil))
+        [rows.map { |row| projection.call(row) }, total]
       end
 
       private
 
       def dispatcher(principal, operation, id)
-        gateway = Provisioning.new(resolve_scope: ->(credential) { principal.scope if credential.equal?(principal) },
-          authorize: ->(**arguments) { @authorize.call(principal: principal, **arguments) }, adapter: @adapter)
-        ->(**arguments) { gateway.call(credential: principal, operation: operation, resource_id: id, **arguments) }
+        ->(**arguments) { @gateway.call_authenticated(principal: principal, operation: operation, resource_id: id, **arguments) }
+      end
+
+      def collection_page(query, collection, dispatch)
+        result = dispatch.call(query: query)
+        raise TypeError, "Invalid adapter collection" unless result.instance_of?(ListResult)
+        result.validate_for!(query)
+        rows = result.rows.map { |row| resource(row, collection) }
+        ids = rows.map { |row| row.fetch(row.key?("id") ? "id" : :id) }
+        raise TypeError, "Duplicate adapter resource" unless ids.uniq.size == ids.size
+        if query.attribute && !rows.all? { |row| query.matches?(filter_value(row, query.attribute)) }
+          raise TypeError, "Adapter returned nonmatching resource"
+        end
+        [rows, result.total_results]
       end
 
       def route(method, id)

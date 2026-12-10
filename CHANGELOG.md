@@ -29,3 +29,11 @@ No public release has been made by this work.
 
 Real provider acceptance, production database behavior, broader protocol
 conformance and final security review remain open.
+
+### Adapter contract changes (unreleased)
+
+- Mounted list operations now require a validated `ListQuery` and a `ListResult`
+  containing the filtered total and the requested page. No full-array fallback.
+- Root search counts selected resource types and fetches bounded pages only.
+- Rack dispatch reuses a principal-aware `Provisioning` instance. The existing
+  scope-resolver entry point remains available for direct core integrations.

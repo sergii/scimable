@@ -8,6 +8,7 @@ require "rack/mock"
 require "securerandom"
 require "monitor"
 require "scimable/rails"
+require "scimable/testing/list_page"
 
 # Synthetic host only. Production adapters own scoped storage and transactions.
 module MountedUsersHost
@@ -44,7 +45,7 @@ module MountedUsersHost
       @lock.synchronize do
         rows = (@rows[[scope.tenant_key, scope.directory_key]] ||= {})
         case operation
-        when :list then rows.values.map(&:deep_dup)
+        when :list then Scimable::Testing::ListPage.users(query, rows.values).then { |page| Scimable::ListResult.new(rows: page.rows.map(&:deep_dup), total_results: page.total_results) }
         when :fetch then rows.fetch(resource_id) { raise Scimable::NotFound }.deep_dup
         when :remove then rows.delete(resource_id) { raise Scimable::NotFound }; true
         when :create, :replace, :patch

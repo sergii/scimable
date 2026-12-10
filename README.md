@@ -30,7 +30,7 @@ smoke tests. Do not expose provisioning routes before verifying host security.
 ## Scope
 
 - Scoped authentication and explicit authorization, delegated credential verification.
-- Users and direct group membership operations, bounded filtering and pagination.
+- Users and direct group membership operations, bounded adapter-side filtering and pagination.
 - Opt-in external identifiers, profiles, Enterprise attributes and read-only group projection.
 - Configuration-derived discovery and reusable group adapter contract tests.
 - Versioned event vocabulary, with persistence and delivery left to the host.

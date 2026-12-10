@@ -41,10 +41,9 @@ module Scimable
         Protocol::SearchRequest.normalize(read_body(env))
       end
 
-      def list_response(rows, start, count)
-        page = rows.drop(start - 1).take(count)
-        page = page.map { |row| yield(row) } if block_given?
-        json(200, { schemas: [Protocol::GroupWire::LIST], totalResults: rows.size,
+      def list_response(rows, start, total)
+        page = block_given? ? rows.map { |row| yield(row) } : rows
+        json(200, { schemas: [Protocol::GroupWire::LIST], totalResults: total,
           startIndex: start, itemsPerPage: page.size, Resources: page })
       end
 

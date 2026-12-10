@@ -81,11 +81,31 @@ module Scimable
         # Validate even when the selected resource type is not configured.
         Protocol::AttributeProjection.new(projection_query, core_schema: Protocol::UserWire::USER,
           extensions: [Protocol::EnterpriseUserAttributes::URN])
-        rows = endpoints.flat_map do |name, endpoint|
-          endpoint.root_search_documents(header: env["HTTP_AUTHORIZATION"], root_principal: principal,
-            query: projection_query, collection: "#{root}/#{name}s")
+        # Authorize and count every selected resource type before fetching any page.
+        totals = endpoints.to_h do |name, endpoint|
+          _, total = endpoint.root_search_page(header: env["HTTP_AUTHORIZATION"], root_principal: principal,
+            query: projection_query, collection: "#{root}/#{name}s", start: 1, count: 0)
+          [name, total]
         end
-        list_response(rows, start, count)
+        offset = start - 1
+        remaining = count
+        rows = []
+        endpoints.each do |name, endpoint|
+          total = totals.fetch(name)
+          if offset >= total
+            offset -= total
+            next
+          end
+          break if remaining.zero?
+          take = [remaining, total - offset].min
+          page, observed_total = endpoint.root_search_page(header: env["HTTP_AUTHORIZATION"], root_principal: principal,
+            query: projection_query, collection: "#{root}/#{name}s", start: offset + 1, count: take)
+          raise TypeError, "Collection changed during root search" unless observed_total == total
+          rows.concat(page)
+          remaining -= page.size
+          offset = 0
+        end
+        list_response(rows, start, totals.values.sum)
       end
 
       def metadata(root, type, path)

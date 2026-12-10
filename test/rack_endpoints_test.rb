@@ -4,6 +4,7 @@ require "minitest/autorun"
 require "rack/mock"
 require "rack/lint"
 require "scimable/rack"
+require "scimable/testing/list_page"
 require "scimable/rails"
 
 class RackEndpointsTest < Minitest::Test
@@ -46,7 +47,7 @@ class RackEndpointsTest < Minitest::Test
       rows = @rows.fetch(type).fetch(scope)
       row = rows.find { |item| item.fetch(id_key) == resource_id }
       case operation
-      when :list then rows
+      when :list then Scimable::Testing::ListPage.public_send(type == :user ? :users : :groups, query, rows)
       when :fetch then row || raise(Scimable::NotFound)
       when :create
         created = payload.merge(id_key => "created")
@@ -169,4 +170,50 @@ class RackEndpointsTest < Minitest::Test
       refute_match(/private|outage/, response.body)
     end
   end
+
+  def test_large_directory_only_returns_requested_page
+    queries = []
+    total = 100_000
+    auth = Scimable::Authentication.new(verify: ->(_) { Scimable::AuthenticatedPrincipal.new(scope: @scope, actor_ref: "a") })
+    endpoint = Scimable::Rack::UsersEndpoint.new(authentication: auth, authorize: ->(**) { true }, adapter: lambda do |scope:, query:, **|
+      assert_same @scope, scope
+      assert_instance_of Scimable::ListQuery, query
+      queries << query
+      if query.attribute
+        assert_equal :user_name, query.attribute
+        assert_equal "alice", query.value
+        Scimable::ListResult.new(rows: [{ "id" => "only", "userName" => "Alice", "active" => true }], total_results: 1)
+      else
+        assert_equal 0, query.count
+        Scimable::ListResult.new(rows: [], total_results: total)
+      end
+    end)
+    response = document(request(endpoint, "GET", '/?filter=userName%20eq%20%22alice%22'), 200)
+    assert_equal ["only"], response.fetch("Resources").map { |row| row.fetch("id") }
+    response = document(request(endpoint, "GET", "/?count=0"), 200)
+    assert_equal total, response.fetch("totalResults")
+    assert_empty response.fetch("Resources")
+    assert_equal 2, queries.size
+  end
+
+  def test_root_search_counts_all_types_and_fetches_only_requested_pages
+    response = document(request(@discovery, "POST", "/.search", body: { schemas: ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"], startIndex: 2, count: 2 }), 200)
+    assert_equal 3, response.fetch("totalResults")
+    assert_equal ["User", "Group"], response.fetch("Resources").map { |row| row.dig("meta", "resourceType") }
+    assert_equal [[:user, 1, 0], [:group, 1, 0], [:user, 2, 1], [:group, 1, 1]], @calls.map { |type, _, _, _, _, query| [type, query.start_index, query.count] }
+    @calls.clear
+    response = document(request(@discovery, "POST", "/.search", body: { schemas: ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"], startIndex: 3, count: 1 }), 200)
+    assert_equal ["Group"], response.fetch("Resources").map { |row| row.dig("meta", "resourceType") }
+    assert_equal [[:user, 1, 0], [:group, 1, 0], [:group, 1, 1]], @calls.map { |type, _, _, _, _, query| [type, query.start_index, query.count] }
+  end
+
+  def test_malformed_adapter_pages_fail_closed
+    auth = Scimable::Authentication.new(verify: ->(_) { Scimable::AuthenticatedPrincipal.new(scope: @scope, actor_ref: "a") })
+    row = { "id" => "shared", "userName" => "Alice", "active" => true }
+    [[], Scimable::ListResult.new(rows: [], total_results: 1), Scimable::ListResult.new(rows: [row, row], total_results: 2), Scimable::ListResult.new(rows: [row.merge("userName" => "Other")], total_results: 1)].each do |bad|
+      endpoint = Scimable::Rack::UsersEndpoint.new(authentication: auth, authorize: ->(**) { true }, adapter: ->(**) { bad })
+      assert_equal 500, request(endpoint, "GET", '/?filter=userName%20eq%20%22alice%22').status
+    end
+  end
+
 end

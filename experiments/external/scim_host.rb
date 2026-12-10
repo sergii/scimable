@@ -8,6 +8,7 @@ require "json"
 require "securerandom"
 require "monitor"
 require "scimable/rails"
+require "scimable/testing/list_page"
 
 # Synthetic host, not a production persistence adapter. Every mutation stages a
 # scoped snapshot and publishes it only after all resource changes succeed.
@@ -54,12 +55,15 @@ class UnifiedMountHost
   private
 
   def dispatch(kind, scope:, operation:, resource_id:, payload:, query:)
-    raise Scimable::InvalidRequest unless query.nil? || query == {}
+    raise Scimable::InvalidRequest unless query.nil? || query.instance_of?(Scimable::ListQuery)
     @lock.synchronize do
       key = [scope.tenant_key, scope.directory_key]
       staged = (@state[key] || { users: {}, groups: {} }).deep_dup
       rows = staged.fetch(kind)
-      return rows.values.map { |row| snapshot(kind, row, staged) } if operation == :list
+      if operation == :list
+        page = Scimable::Testing::ListPage.public_send(kind, query, rows.values)
+        return Scimable::ListResult.new(rows: page.rows.map { |row| snapshot(kind, row, staged) }, total_results: page.total_results)
+      end
       return snapshot(kind, rows.fetch(resource_id) { raise Scimable::NotFound }, staged) if operation == :fetch
       id = operation == :create ? SecureRandom.uuid : resource_id
       old = rows.fetch(id) { raise Scimable::NotFound } unless operation == :create

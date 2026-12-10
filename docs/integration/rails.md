@@ -94,14 +94,42 @@ The host adapter gets normalized operations, not raw JSON or bearer tokens. The 
 
 | Operation | Input | Return |
 | --- | --- | --- |
-| `:list` | scope; other inputs nil in the current mounted layer | Array of scoped, detached snapshots in stable order |
+| `:list` | scope and validated `Scimable::ListQuery` | `Scimable::ListResult` with a bounded page and filtered total |
 | `:fetch` | scope and resource_id | One scoped snapshot or `Scimable::NotFound` |
 | `:create` | scope and normalized payload | Persisted snapshot with new server-assigned ID |
 | `:replace` | scope, resource_id and normalized replacement | Persisted snapshot, same ID |
 | `:patch` | scope, resource_id and ordered normalized operations | Persisted snapshot, same ID |
 | `:remove` | scope and resource_id | Successful removal, or raise an error |
 
-All calls include the five adapter keywords. The current mounted layer materializes an entire scoped list before filtering and pagination; it does not pass parsed list filters to the adapter. Never return unscoped rows. Persist each mutation atomically, check uniqueness and references inside that transaction, and ensure the returned snapshot is valid before committing. A malformed success snapshot can produce an HTTP 500 after a host commit; the endpoint cannot roll that transaction back.
+All calls include the five adapter keywords. For a mounted list request, the
+policy and adapter receive the same immutable `Scimable::ListQuery`. Its
+`start_index` is one-based, `count` is 0..100, and the optional `attribute`
+is `:user_name`, `:display_name`, or `:external_id` with a string `value`.
+Only equality is supported. User/group names use Ruby `casecmp?` semantics;
+external IDs are case-sensitive. The host must implement equivalent matching,
+not assume an arbitrary database collation is equivalent.
+
+Apply the authenticated tenant/directory scope before any filter or count.
+Count all matching records before pagination, choose a stable order, and
+materialize only the requested page. Return detached snapshots:
+
+```ruby
+Scimable::ListResult.new(rows: page, total_results: filtered_count)
+```
+
+For `count: 0`, return no rows and the filtered total. The page must contain
+exactly `min(count, max(total_results - start_index + 1, 0))` rows. Do not
+return a raw Array: the mounted layer rejects it instead of silently falling
+back to full collection materialization. It validates each returned snapshot,
+page length, duplicate IDs and filter membership, but cannot verify that the
+host counted or scoped the relation correctly. `Scimable::Testing::ListPage`
+is an in-memory reference for synthetic fixtures only, not a production DB
+adapter. Root search counts each selected type, then fetches only the necessary
+User/Group pages in that order. If a fetched total differs from its earlier
+count, the endpoint fails closed. This is not a multi-resource database
+snapshot or a guarantee against concurrent changes.
+
+Never return unscoped rows. Persist each mutation atomically, check uniqueness and references inside that transaction, and ensure the returned snapshot is valid before committing. A malformed success snapshot can produce an HTTP 500 after a host commit; the endpoint cannot roll that transaction back.
 
 ### Users: string-keyed snapshots
 
@@ -193,7 +221,7 @@ Verify the created ID is stable and that another tenant/directory cannot find or
 | Group equality filter | `displayName` (case-insensitive), optional `externalId` (case-sensitive) |
 | Projection | Users and Groups `attributes` / `excludedAttributes` on GET and mutation responses; comma-separated attribute paths, nested subattributes, core and enabled Enterprise URNs; `id` and `schemas` retained. Also available in POST search bodies as arrays; no filtered projection paths. |
 | POST search | `/Users/.search`, `/Groups/.search`, and `/.search` under the SCIM root. SearchRequest schema, JSON integer pagination and projection arrays. Root search supports no filter or `meta.resourceType eq "User"` / `"Group"`; requires discovery policy plus each selected resource list policy and matching authenticated identity. No partial response on denial. |
-| Pagination | Stable host ordering, maximum 100 resources per page; full scoped list materialized |
+| Pagination | Host-filtered total and stable bounded pages; maximum 100 rows; count-only requests supported |
 | Memberships | Direct User membership only; no nested/indirect groups |
 | Discovery | Authenticated, configuration-derived; general PATCH/filter/bulk/sort/password/ETag flags false |
 | Resource references | Relative paths, no absolute canonical URL policy |

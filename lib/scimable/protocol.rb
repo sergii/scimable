@@ -1,0 +1,12 @@
+# frozen_string_literal: true
+
+# Optional protocol helpers. No Rails, Scimitar or host models are loaded here.
+require_relative "protocol/group_wire"
+require_relative "protocol/user_profile_attributes"
+require_relative "protocol/enterprise_user_attributes"
+
+require_relative "protocol/user_wire"
+
+require_relative "protocol/attribute_projection"
+
+require_relative "protocol/search_request"

@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_FROZEN: "true"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: "01 - Static checks"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: false
+      - name: Whitespace lint
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            git diff --check "$BASE_SHA" HEAD
+          else
+            git diff --check "$(git hash-object -t tree /dev/null)" HEAD
+          fi
+      - name: Ruby syntax
+        run: |
+          # Validate independent files in bounded parallel processes.
+          { find lib test experiments examples -name '*.rb' -print0; printf '%s\0' scimable.gemspec Rakefile Gemfile experiments/scimitar/Gemfile; } |
+            xargs -0 -n1 -P2 ruby -c
+      - name: Shell syntax
+        run: bash -n script/verify-package && bash -n script/test-rails && bash -n script/test-external
+
+  unit:
+    name: "02 - Unit tests"
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - name: Unit tests (2 workers)
+        env:
+          MT_CPU: '2'
+        run: bundle exec rake test
+
+  package:
+    name: "03 - Package smoke"
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: false
+      - name: Verify isolated package
+        run: bash script/verify-package
+
+  protocol:
+    name: "04 - Rails protocol and HTTP tests"
+    needs: package
+    uses: ./.github/workflows/protocol-spike.yml
+
+  external:
+    name: "05 - Independent external acceptance"
+    needs: protocol
+    uses: ./.github/workflows/external-acceptance.yml
+
+  offline_bundle:
+    name: "06 - Export offline development dependencies"
+    needs: external
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/offline-bundle.yml

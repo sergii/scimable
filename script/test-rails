@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+export RAILS_ENV=test MT_CPU=2
+export BUNDLE_GEMFILE="${BUNDLE_GEMFILE:-$root/experiments/scimitar/Gemfile}"
+case "${1:-source}" in
+  source)
+    for suite in experiments/scimitar/{group_store_test,probe,users_http_test,groups_http_test,unified_http_test}.rb \
+      experiments/rails/*_mount_test.rb examples/crmable/experiments/*_test.rb examples/crmable/identity/*_test.rb; do
+      echo "=== $suite ==="
+      bundle exec ruby -Ilib "$suite"
+    done
+    ;;
+  installed)
+    # The Rails bundle deliberately excludes Scimable. Reuse its installed gems
+    # while resolving Scimable exclusively from a fresh package installation.
+    rails_paths="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    gem build scimable.gemspec --output "$work/scimable.gem"
+    mkdir -p "$work/host/experiments/rails" "$work/host/experiments/scimitar"
+    cp experiments/rails/*_mount_test.rb "$work/host/experiments/rails/"
+    cp experiments/scimitar/group_store.rb "$work/host/experiments/scimitar/"
+    # Do not inherit Bundler injection or source-tree load paths.
+    unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+    export GEM_HOME="$work/installed" GEM_PATH="$work/installed:$rails_paths"
+    gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+    cd "$work/host"
+    cat > verify-installed.rb <<'RUBY'
+require "scimable/rails"
+installed = File.realpath(Gem.loaded_specs.fetch("scimable").full_gem_path)
+abort "Scimable not loaded from private installation" unless installed.start_with?(File.realpath(ENV.fetch("GEM_HOME")) + "/gems/")
+puts "Installed gem: #{installed}"
+RUBY
+    for suite in experiments/rails/*_mount_test.rb; do
+      echo "=== $suite ==="
+      ruby -r ./verify-installed.rb "$suite"
+    done
+    ;;
+  *) echo "Usage: $0 [source|installed]" >&2; exit 2 ;;
+esac

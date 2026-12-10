@@ -1,0 +1,3132 @@
+{
+  "default": {
+    "access_invalid_resource_type": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_invalid_schema": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][active]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "check_remove_attribute[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_resource_types": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_schemas": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "random_url": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schemas_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ]
+  },
+  "entra-emulator": {
+    "emulator health": true,
+    "enabled directory users match target": true,
+    "externalId correlation": true,
+    "full sync executed without errors": true,
+    "group names synchronized": true,
+    "incremental deactivation": true,
+    "incremental update keeps SCIM id and updates name": true,
+    "provisioning trail records probes and creates": true,
+    "seeded enabled users available": true,
+    "source user disabled": true,
+    "source user update": true,
+    "target registration": true
+  },
+  "mock-entra": {
+    "404 uses the SCIM Error schema": "pass",
+    "Add member (PATCH)": "pass",
+    "Content-Type": "pass",
+    "Create echoes userName": "pass",
+    "Create group": "pass",
+    "Create user": "pass",
+    "Deactivate (PATCH active)": "pass",
+    "Deactivation persisted": "pass",
+    "Delete group": "pass",
+    "Delete user": "pass",
+    "Deleted user is 404": "pass",
+    "Duplicate userName is 409": "pass",
+    "Filter by userName": "pass",
+    "Filter with no match": "pass",
+    "GET /ServiceProviderConfig": "pass",
+    "Get user by id": "pass",
+    "Member persisted": "pass",
+    "Pagination (count=1)": "pass",
+    "Removal persisted": "pass",
+    "Remove member (PATCH, value-array)": "pass",
+    "Unknown user is 404": "pass",
+    "Update persisted": "pass",
+    "Update user (PATCH)": "pass",
+    "userName filter ignores case": "pass"
+  },
+  "mock-okta": {
+    "404 uses the SCIM Error schema": "pass",
+    "Add member (PATCH)": "pass",
+    "Content-Type": "pass",
+    "Create echoes userName": "pass",
+    "Create group": "pass",
+    "Create user": "pass",
+    "Deactivate (PATCH active)": "pass",
+    "Deactivation persisted": "pass",
+    "Delete group": "pass",
+    "Delete user": "pass",
+    "Deleted user is 404": "pass",
+    "Duplicate userName is 409": "pass",
+    "Filter by userName": "pass",
+    "Filter with no match": "pass",
+    "GET /ServiceProviderConfig": "pass",
+    "Get user by id": "pass",
+    "Member persisted": "pass",
+    "Pagination (count=1)": "pass",
+    "Removal persisted": "pass",
+    "Remove member (PATCH, filter-path)": "pass",
+    "Unknown user is 404": "pass",
+    "Update persisted": "pass",
+    "Update user (PUT)": "pass",
+    "userName filter ignores case": "pass"
+  },
+  "normal": {
+    "access_invalid_resource_type": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_invalid_schema": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_add_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_required_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_required_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_replace_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_replace_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "object_creation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_resource_types": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_schemas": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "random_url": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schemas_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ]
+  },
+  "optional": {
+    "access_invalid_resource_type": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_invalid_schema": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_remove_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_replace_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_resource_types": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_schemas": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "random_url": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schemas_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group][members]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ]
+  },
+  "raw": {
+    "access_invalid_resource_type": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_invalid_schema": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "access_schema_by_id[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "check_add_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_add_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_required_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_remove_required_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_replace_attribute[Group]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "check_replace_attribute[User]": [
+      "SKIPPED",
+      "SKIPPED"
+    ],
+    "object_creation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_creation_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_deletion[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[Group]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "object_list_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[Group]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "object_list_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_list_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[Group]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "object_query_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[Group]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "object_query_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_query_without_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[Group]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "object_replacement[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_with_invalid_syntax[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[Group][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "object_replacement_without_required_attribute[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_resource_types": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_all_schemas": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "query_resource_type_by_id[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "random_url": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_type_by_id_methods[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "resource_types_schema_validation[User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:Group]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:core:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schema_by_id_methods[][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "schemas_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[Group]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "search_with_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[Group]": [
+      "FAILED",
+      "ERROR"
+    ],
+    "search_with_excluded_attributes[User][active]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][displayName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][emails]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][externalId]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][locale]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][name]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][phoneNumbers]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][title]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCenter]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:division]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:organization]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "search_with_excluded_attributes[User][userName]": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint": [
+      "PASSED",
+      "SUCCESS"
+    ],
+    "service_provider_config_endpoint_methods": [
+      "PASSED",
+      "SUCCESS"
+    ]
+  }
+}

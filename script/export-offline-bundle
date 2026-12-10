@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Export only gem packages and resolution metadata, never installed state or secrets.
+out="$(realpath -m "${1:?Output directory required}")"
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+expected="$(tr -d '[:space:]' < .ruby-version)"
+actual="$(ruby -e 'print RUBY_VERSION')"
+[[ "$actual" == "$expected" ]] || { echo "Expected Ruby $expected, got $actual" >&2; exit 1; }
+[[ ! -e "$out" ]] || { echo "Output directory already exists" >&2; exit 1; }
+mkdir -p "$out"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+export_bundle() {
+  local name="$1" gemfile="$2"
+  local target="$out/$name"
+  mkdir -p "$target/gems"
+  (
+    export BUNDLE_GEMFILE="$root/$gemfile"
+    export BUNDLE_APP_CONFIG="$scratch/$name/config"
+    export BUNDLE_CACHE_PATH="$target/gems"
+    export BUNDLE_PATH="$scratch/$name/installed"
+    export BUNDLE_FROZEN=true
+    bundle cache --all-platforms --no-install
+    cp "$BUNDLE_GEMFILE.lock" "$target/Gemfile.lock"
+    cp "$BUNDLE_GEMFILE" "$target/Gemfile"
+    # Check the exported cache can actually install the selected host platform.
+    export BUNDLE_FROZEN=true
+    bundle install --local --jobs 4
+    bundle check
+    bundle exec ruby -rminitest -e 'abort "Unexpected Minitest" unless Minitest::VERSION == "6.1.0"'
+    if [[ "$name" == "core" ]]; then
+      MT_CPU=2 bundle exec rake test
+    else
+      RAILS_ENV=test bundle exec ruby experiments/scimitar/probe.rb
+      RAILS_ENV=test bundle exec ruby experiments/scimitar/users_http_test.rb
+    fi
+  )
+}
+
+export_bundle core Gemfile
+export_bundle rails experiments/scimitar/Gemfile
+# Include the precise Bundler version used to resolve both lockfiles.
+bundler_version="$(bundle --version | awk '{print $NF}')"
+(cd "$out" && gem fetch bundler --version "$bundler_version")
+
+{
+  printf 'commit=%s\n' "$(git rev-parse HEAD)"
+  printf 'ruby=%s\n' "$actual"
+  printf 'bundler=%s\n' "$bundler_version"
+  printf 'platform=%s\n' "$(ruby -e 'print Gem::Platform.local')"
+} > "$out/manifest.txt"
+
+(
+  cd "$out"
+  find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+  sha256sum -c SHA256SUMS
+)

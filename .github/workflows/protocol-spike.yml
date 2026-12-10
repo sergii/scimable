@@ -1,0 +1,30 @@
+name: Protocol spike
+
+# Called only after the core quality gates have passed.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_FROZEN: "true"
+
+jobs:
+  scimitar:
+    name: "Scimitar / HTTP"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/experiments/scimitar/Gemfile
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - name: Source protocol, mounted endpoints and host contract suites
+        run: bash script/test-rails source
+      - name: Installed gem acceptance
+        run: bash script/test-rails installed

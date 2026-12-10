@@ -1,0 +1,86 @@
+name: Independent external acceptance
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_FROZEN: "true"
+
+jobs:
+  external:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/experiments/scimitar/Gemfile
+      RAILS_ENV: test
+      CGO_ENABLED: '0'
+      GOOS: linux
+      GOARCH: amd64
+      GOTOOLCHAIN: local
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned RFC checker and verify wheel hashes
+        run: |
+          python -m venv "$RUNNER_TEMP/scim-rfc-venv"
+          "$RUNNER_TEMP/scim-rfc-venv/bin/python" -m pip install --only-binary=:all: --require-hashes -r experiments/external/requirements-linux-py313.txt
+          "$RUNNER_TEMP/scim-rfc-venv/bin/python" -m pip check
+          echo "SCIMABLE_PYTHON=$RUNNER_TEMP/scim-rfc-venv/bin/python" >> "$GITHUB_ENV"
+      - name: Verify fail-closed gate unit tests
+        run: python -B experiments/external/check_results_test.py
+      - name: Fetch pinned OAuth fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/scim-external-tools"
+          cd "$RUNNER_TEMP/scim-external-tools"
+          gem fetch doorkeeper --version 5.9.10 --platform ruby --clear-sources --source https://rubygems.org
+          echo '6345423418223edb196d1609dc31165315e40b96945ab2c77850b98eea3f1375  doorkeeper-5.9.10.gem' | sha256sum -c -
+          echo "SCIMABLE_DOORKEEPER_GEM=$PWD/doorkeeper-5.9.10.gem" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.1'
+          cache: false
+      - name: Build pinned SSOJet mock-idp
+        run: |
+          export GOBIN="$RUNNER_TEMP/scim-external-tools"
+          go mod download -json github.com/ssojet/mock-idp@v0.1.0 > "$GOBIN/mock-module.json"
+          jq -e '.Sum == "h1:g9AEEB/L+sgUUhRXa5eV/V2mgTgI4vmJFVrArZqgW7w=" and .GoModSum == "h1:NNAYVH5u1wXNgFhyhjF1ikF4mB0fZ4HuLpUzVHS4eE4="' "$GOBIN/mock-module.json"
+          go install -trimpath -ldflags='-s -w' github.com/ssojet/mock-idp@v0.1.0
+          go version -m "$GOBIN/mock-idp"
+          echo "SCIMABLE_MOCK_IDP=$GOBIN/mock-idp" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.6'
+          cache: false
+      - name: Build pinned independent Entra emulator
+        run: |
+          export GOBIN="$RUNNER_TEMP/scim-external-tools"
+          go mod download -json github.com/calvinchengx/entra-emulator@v0.9.0 > "$GOBIN/entra-module.json"
+          jq -e '.Sum == "h1:/tKWxdJUzpY6nsqJNqecgSZfb/PqQDKE99KE+lyequ0=" and .GoModSum == "h1:9JU9vZy+FzJM31Px+rBu32K9uxdAygw1d9igoCTQEX8="' "$GOBIN/entra-module.json"
+          go install -trimpath -ldflags='-s -w' github.com/calvinchengx/entra-emulator/cmd/entra-emulator@v0.9.0
+          go version -m "$GOBIN/entra-emulator"
+          echo "SCIMABLE_ENTRA_EMULATOR=$GOBIN/entra-emulator" >> "$GITHUB_ENV"
+      - name: Test fresh installed gem with independent witnesses
+        env:
+          SCIMABLE_EXTERNAL_OUTPUT: ${{ runner.temp }}/scim-external-results
+        run: bash script/test-external
+      - name: Retain synthetic evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: external-acceptance-evidence
+          path: ${{ runner.temp }}/scim-external-results/
+          if-no-files-found: warn
+          retention-days: 7

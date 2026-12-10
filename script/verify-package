@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cd "$root"
+gem build scimable.gemspec --output "$work/scimable.gem"
+# Install into an isolated directory and load from outside the source tree.
+cd "$work"
+unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+export GEM_HOME="$work/installed" GEM_PATH="$work/installed"
+gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+ruby -rscimable -e '
+  spec = Gem.loaded_specs.fetch("scimable")
+  abort "Unexpected installation" unless spec.full_gem_path.start_with?(ENV.fetch("GEM_HOME") + "/gems/")
+  abort "Wrong license" unless spec.licenses == ["MIT"]
+  abort "Unexpected runtime dependencies" unless spec.runtime_dependencies.empty?
+  require "rubygems/package"
+  package_files = Gem::Package.new("scimable.gem").spec.files
+  abort "Missing installed files" unless package_files.all? { |f| File.file?(File.join(spec.full_gem_path, f)) }
+  expected_docs = %w[LICENSE README.md CHANGELOG.md SECURITY.md docs/integration/rails.md]
+  abort "Missing documentation" unless (expected_docs - package_files).empty?
+  abort "Unexpected packaged file" unless (package_files - expected_docs).all? { |f| f.start_with?("lib/") && f.end_with?(".rb") }
+  require "scimable/protocol"
+  require "scimable/rails"
+  abort "Unexpected infrastructure dependency" if (%w[rails railties activerecord scimitar minitest sqlite3] & Gem.loaded_specs.keys).any?
+  abort "Missing endpoints" unless [Scimable::Rails::UsersEndpoint, Scimable::Rails::GroupsEndpoint, Scimable::Rails::DiscoveryEndpoint].all?
+  puts "Package verified: #{spec.full_name}, #{package_files.size} files, #{spec.licenses.join(", ")}"
+'

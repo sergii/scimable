@@ -1,0 +1,87 @@
+# frozen_string_literal: true
+
+require_relative "http_endpoint"
+require_relative "../protocol/search_request"
+
+module Scimable
+  module Rails
+    # Explicitly mounted Rack endpoint. No engine, global configuration or storage.
+    # Collaborators must be thread-safe and enforce scoped persistence.
+    class ResourceEndpoint < HttpEndpoint
+      ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
+
+      def initialize(authentication:, authorize:, adapter:)
+        unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
+          raise ArgumentError, "Invalid endpoint configuration"
+        end
+        @authentication = authentication
+        @authorize = authorize
+        @adapter = adapter
+      end
+
+      def call(env)
+        principal = authenticate(env["HTTP_AUTHORIZATION"])
+        path = env.fetch("PATH_INFO", "")
+        search = path == "/.search"
+        if search
+          return error(405, "Method not allowed", headers: { "allow" => "POST" }) unless env["REQUEST_METHOD"] == "POST"
+          id = nil
+          operation = :list
+          query = search_query(env)
+        else
+          id = path.delete_prefix("/") unless ["", "/"].include?(path)
+          return error(404, "Resource not found") if id && (!id.ascii_only? || !ID.match?(id))
+          operation = route(env["REQUEST_METHOD"], id)
+          return error(405, "Method not allowed", headers: { "allow" => id ? "GET, PUT, PATCH, DELETE" : "GET, POST" }) unless operation
+          query = parse_query(env.fetch("QUERY_STRING", ""))
+        end
+        collection = env.fetch("SCRIPT_NAME", "").delete_suffix("/")
+        dispatch = dispatcher(principal, operation, id)
+
+        dispatch_operation(operation, id, query, collection, dispatch, env)
+      rescue Unauthorized
+        error(401, "Provisioning authentication required", headers: { "www-authenticate" => 'Bearer realm="scim"' })
+      rescue Forbidden
+        error(403, "Provisioning operation denied")
+      rescue Conflict
+        error(409, "Resource conflicts with existing resource", type: "uniqueness")
+      rescue NotFound
+        error(404, "Resource not found")
+      rescue Protocol::WireError => exception
+        error(400, "Invalid provisioning request", type: exception.scim_type)
+      rescue InvalidRequest
+        error(400, "Invalid provisioning request", type: "invalidValue")
+      rescue StandardError
+        # Never expose host exceptions or credentials in protocol responses.
+        error(500, "Internal provisioning error")
+      end
+
+      # Internal root-search seam. Re-authenticate with this resource's verifier
+      # and require the same identity plus its ordinary list authorization.
+      def root_search_documents(header:, root_principal:, query:, collection:)
+        principal = authenticate(header)
+        unless principal.scope.tenant_key == root_principal.scope.tenant_key &&
+            principal.scope.directory_key == root_principal.scope.directory_key && principal.actor_ref == root_principal.actor_ref
+          raise Forbidden
+        end
+        projection = projection_for(query)
+        rows, = collection_rows(query.except(*Protocol::AttributeProjection::PARAMETERS), collection,
+          dispatcher(principal, :list, nil))
+        rows.map { |row| projection.call(row) }
+      end
+
+      private
+
+      def dispatcher(principal, operation, id)
+        gateway = Provisioning.new(resolve_scope: ->(credential) { principal.scope if credential.equal?(principal) },
+          authorize: ->(**arguments) { @authorize.call(principal: principal, **arguments) }, adapter: @adapter)
+        ->(**arguments) { gateway.call(credential: principal, operation: operation, resource_id: id, **arguments) }
+      end
+
+      def route(method, id)
+        (id ? { "GET" => :fetch, "PUT" => :replace, "PATCH" => :patch, "DELETE" => :remove } :
+          { "GET" => :list, "POST" => :create })[method]
+      end
+    end
+  end
+end

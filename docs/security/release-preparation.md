@@ -53,3 +53,7 @@ RubyGems Trusted Publishing reference: https://guides.rubygems.org/trusted-publi
 ## Public contract review (initial)
 
 Core remains Ruby/Rack-first, with no mandatory Rails engine or ORM. Existing endpoint and adapter signatures are preserved; the optional unit_of_work contract requires the host's actual outermost transaction. The compatibility alias Scimable::Rails still points to Scimable::Rack. The profile default is legacy only for alpha compatibility; explicitly configure strict_rfc for new integrations. These are documented experimental APIs, not a frozen 1.0 interface. Production storage, dynamic route binding, actual credential expiry/revocation, complete provider profiles, and live Okta/Entra remain open.
+
+## Automated audit runner
+
+A separate Dependency advisory audit workflow now scans both lockfiles with bundler-audit 0.9.3 on a fresh RubySec checkout. It records the checkout and advisory DB revisions, UTC time, lockfile hashes and reports. No advisory ignore exemptions are applied. A failed or missing report fails the job. This covers locked gem advisories, not Ruby runtime, OS, CI dependencies or independent experiments. Current results must be verified separately before publication. The workflow has read-only permissions and no publishing credentials. See [Trusted Publishing runbook](trusted-publishing.md).

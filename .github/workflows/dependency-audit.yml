@@ -1,0 +1,58 @@
+name: Dependency advisory audit
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - name: Audit both locked bundles without exemptions
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/scim-audit"
+          mkdir -p "$out"
+          gem install bundler-audit -v 0.9.3 --no-document
+          git clone --depth 1 https://github.com/rubysec/ruby-advisory-db.git "$RUNNER_TEMP/ruby-advisory-db"
+          db="$RUNNER_TEMP/ruby-advisory-db"
+          test -d "$db/gems"
+          {
+            date -u +%FT%TZ
+            git rev-parse HEAD
+            git -C "$db" log -1 --format='%H %cI'
+            ruby -v
+            bundle-audit version
+            sha256sum Gemfile.lock experiments/scimitar/Gemfile.lock
+          } | tee "$out/provenance.txt"
+          # Explicitly disable repository-local ignore configuration.
+          printf 'ignore: []\n' > "$RUNNER_TEMP/scim-audit-config.yml"
+          status=0
+          for entry in core:Gemfile.lock rails:experiments/scimitar/Gemfile.lock; do
+            name="${entry%%:*}"
+            lock="${entry#*:}"
+            if bundle-audit check --database "$db" --no-update --config "$RUNNER_TEMP/scim-audit-config.yml" --gemfile-lock "$lock" --format json --output "$out/$name.json"; then
+              echo "$name: passed" | tee -a "$out/status.txt"
+            else
+              echo "$name: failed (findings or scanner error)" | tee -a "$out/status.txt"
+              status=1
+            fi
+            test -s "$out/$name.json" || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: dependency-advisory-evidence
+          path: ${{ runner.temp }}/scim-audit/
+          if-no-files-found: error
+          retention-days: 14

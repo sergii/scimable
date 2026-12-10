@@ -40,6 +40,13 @@
           "artifact": 16440922973,
           "lock_checksum_entries": 110,
           "manifest_entries": 114
+        },
+        {
+          "commit": "3c3b0ede142d5d5e12886c316822f25fb183f1e1",
+          "ci_run": 48626709034,
+          "postgresql_run": 48626709045,
+          "quint_run": 48626709040,
+          "scope": "CI and reference evidence; fresh advisory scan not yet confirmed"
         }
       ]
     },

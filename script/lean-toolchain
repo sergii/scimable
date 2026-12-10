@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Digest of the derived archive from the reviewed bootstrap run, not upstream tar.zst.
+sha=89cc75b5bd07f9e0bc749ddc77f4a6f165d2e6078fc4912e70035a510110ed62
+root="${QUINTABLE_LEAN_HOME:-$HOME/.cache/scimable/lean/4.35.0}"
+verify_dir() {
+  (cd "$1" && sha256sum --check --quiet SHA256SUMS && grep -Fxq 'source_sha256=7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d' PROVENANCE && test -x bin/lean)
+}
+case "${1:-}" in
+  import)
+    [[ $# == 2 ]] || { echo 'Usage: lean-toolchain import FILE' >&2; exit 2; }
+    printf '%s  %s\n' "$sha" "$2" | sha256sum --check --status || { echo 'Lean archive SHA256 mismatch' >&2; exit 1; }
+    mkdir -p "$root"
+    tmp=$(mktemp -d "$root/.lean.XXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    tar --no-same-owner --zstd -xf "$2" -C "$tmp"
+    verify_dir "$tmp/lean-minimal"
+    "$tmp/lean-minimal/bin/lean" --version | grep -F 'Lean (version 4.35.0,'
+    if [[ -e "$root/lean-minimal" ]]; then
+      verify_dir "$root/lean-minimal" || { echo 'Existing toolchain invalid; remove it before importing' >&2; exit 1; }
+    else
+      mv -- "$tmp/lean-minimal" "$root/lean-minimal"
+    fi
+    ;;
+  path)
+    verify_dir "$root/lean-minimal" || { echo 'Verified Lean toolchain missing or invalid' >&2; exit 1; }
+    printf '%s\n' "$root/lean-minimal/bin/lean"
+    ;;
+  *) echo 'Usage: lean-toolchain {import FILE|path}' >&2; exit 2 ;;
+esac

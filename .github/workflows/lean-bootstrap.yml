@@ -3,7 +3,13 @@ name: Lean offline bootstrap
 on:
   push:
     branches: [experiment/formal-verification]
-    paths: ['.github/workflows/lean-bootstrap.yml']
+    paths:
+      - '.github/workflows/lean-bootstrap.yml'
+      - 'formal/lean/**'
+      - 'script/run-lean-proofs'
+      - 'script/lean-toolchain'
+      - 'tools/quintable/lib/quintable/lean_audit.rb'
+      - 'test/model_based/lean_*_test.rb'
   workflow_dispatch:
 
 permissions:
@@ -14,6 +20,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
       - name: Fetch pinned official Lean distribution
         run: |
           set -euo pipefail
@@ -47,3 +58,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
+      - name: Independently audit reference proofs
+        run: |
+          bundle exec ruby script/run-lean-proofs "$RUNNER_TEMP/lean-minimal/bin/lean" "$RUNNER_TEMP/lean-evidence.json"
+          bundle exec ruby test/model_based/lean_audit_test.rb
+          SCIMABLE_LEAN_EVIDENCE="$RUNNER_TEMP/lean-evidence.json" bundle exec ruby test/model_based/lean_evidence_test.rb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-lean-proof-evidence
+          path: ${{ runner.temp }}/lean-evidence.json
+          if-no-files-found: error

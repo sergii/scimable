@@ -29,7 +29,7 @@ The benchmark includes connection establishment and uses warm sequential
 samples of synthetic users. It does not model production latency, concurrency,
 query plans under all distributions, or large group membership payloads.
 
-Status: candidate code syntax checked only. Local PostgreSQL runtime export
-was requested but no artifact was available at the time of this change.
-Do not claim acceptance, isolation, throughput or latency until a real run
-completes. The independent PostgreSQL workflow is the additional gate.
+Status: limited acceptance passed on PostgreSQL 17.12 and Ruby 4.0.10
+locally and on the independent PostgreSQL service runner. See [RESULTS.md](RESULTS.md)
+for measured results, provenance, and coverage limitations. This is not a
+production-ready database adapter.

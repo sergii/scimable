@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "benchmark"
 require_relative "adapter"
 
 admin = PG.connect(ENV.fetch("SCIM_LAB_ADMIN_URL"))
@@ -18,8 +17,13 @@ puts JSON.generate(postgresql: admin.exec("SHOW server_version")[0].fetch("serve
   queries.each do |kind, query|
     run = -> { adapter.call(scope: scope, operation: :list, resource_id: nil, payload: nil, query: query) }
     3.times { run.call }
-    samples = Array.new(30) { Benchmark.realtime { result = run.call; raise "Invalid benchmark result" unless result.total_results == (kind == :indexed_lookup ? 1 : size) && result.rows.size == (kind == :indexed_lookup ? 1 : kind == :count_only ? 0 : 100) } * 1000 }.sort
-    puts JSON.generate(size: size, query: kind, median_ms: samples[14].round(3), p95_ms: samples[28].round(3))
+    samples = Array.new(30) do
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = run.call
+      raise "Invalid benchmark result" unless result.total_results == (kind == :indexed_lookup ? 1 : size) && result.rows.size == (kind == :indexed_lookup ? 1 : kind == :count_only ? 0 : 100)
+      (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000
+    end.sort
+    puts JSON.generate(size: size, query: kind, median_ms: ((samples[14] + samples[15]) / 2).round(3), p95_ms: samples[28].round(3))
   end
 end
 admin.close

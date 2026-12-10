@@ -10,6 +10,9 @@ on:
       - 'test/model_based/**'
       - 'script/quint-toolchain'
       - 'script/run-quint-mbt'
+      - 'script/run-quint-isolation-mbt'
+      - 'script/apalache-toolchain'
+      - 'script/run-quint-bounded'
       - '.github/workflows/quint-experiment.yml'
 
 permissions:
@@ -52,3 +55,20 @@ jobs:
           compression-level: 0
       - name: Generate and replay fresh traces
         run: bundle exec bash script/run-quint-mbt
+      - name: Prepare verified offline Apalache
+        run: |
+          export QUINT_HOME="$RUNNER_TEMP/quint-home"
+          bash script/apalache-toolchain import "$RUNNER_TEMP/apalache.tgz"
+          bash script/apalache-toolchain prepare
+      - name: Bounded model checking and evidence validation
+        run: |
+          export QUINT_HOME="$RUNNER_TEMP/quint-home"
+          quint=$(bash script/quint-toolchain path)
+          bundle exec ruby script/run-quint-bounded "$quint" "$RUNNER_TEMP/bounded-evidence.json"
+          SCIMABLE_BMC_EVIDENCE="$RUNNER_TEMP/bounded-evidence.json" bundle exec ruby test/model_based/bounded_evidence_test.rb
+      - name: Upload bounded verification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: bounded-verification-evidence
+          path: ${{ runner.temp }}/bounded-evidence.json
+          if-no-files-found: error

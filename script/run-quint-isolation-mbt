@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+quint=${1:?Pass the verified Quint executable}
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+model="$root/formal/quint/tenant_isolation.qnt"
+"$quint" typecheck "$model"
+"$quint" run "$model" --main TenantIsolation --backend typescript --mbt --seed=49 --max-steps=30 --max-samples=64 --n-traces=32 --invariants otherScopesUnchanged readMatchesScope rejectedPreservesState --verbosity=1 --out-itf="$out/trace_{seq}.itf.json"
+SCIMABLE_ISOLATION_TRACE_DIR="$out" ruby -I "$root/lib" "$root/test/model_based/tenant_isolation_replay_test.rb"

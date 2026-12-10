@@ -55,3 +55,14 @@ invariants:
     simulation: passed
     replay: passed
     proof: not_attempted
+  - id: SCIM-INV-006
+    name: Tenant and directory isolation in reference host
+    source: docs/adr/0015-scimable-host-boundary.md
+    model: formal/quint/tenant_isolation.qnt
+    witness: test/model_based/tenant_isolation_replay_test.rb
+    property: otherScopesUnchanged, readMatchesScope, rejectedPreservesState
+    scope: Three synthetic partitions with colliding IDs and scoped dispatcher
+    assumption: Host persistence enforces actual partition keys and transactions
+    simulation: passed
+    replay: passed
+    proof: not_attempted

@@ -1,0 +1,80 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+require "json"
+require "open3"
+require "tmpdir"
+require "fileutils"
+
+ROOT = File.expand_path("..", __dir__)
+MODELS = {
+  "dispatch" => ["Dispatch", %w[authorizedDispatch]],
+  "group_plan" => ["GroupPlan", %w[validMembers disjointDelta]],
+  "authentication" => ["Authentication", %w[failClosed validPrincipal]],
+  "active_lifecycle" => ["ActiveLifecycle", %w[assignedBoolean optionalDomain]],
+  "patch_atomicity" => ["PatchAtomicity", %w[validMembers userValuesPaired]],
+  "tenant_isolation" => ["TenantIsolation", %w[otherScopesUnchanged readMatchesScope rejectedPreservesState]]
+}.freeze
+quint = File.expand_path(ARGV.fetch(0))
+output = File.expand_path(ARGV.fetch(1))
+steps = Integer(ENV.fetch("SCIMABLE_BMC_STEPS", "5"))
+abort "Depth must be positive" unless steps.positive?
+version, status = Open3.capture2e(quint, "--version")
+abort "Unexpected Quint version: #{version}" unless status.success? && version.strip == "0.35.0"
+
+# Require a successful exit and the checker's structured result; never infer
+# success from missing output or a stale report.
+def check(quint, model, name, properties, depth, directory)
+  result_path = File.join(directory, "result.json")
+  FileUtils.rm_f(result_path)
+  command = [quint, "verify", model, "--main", name, "--backend", "apalache", "--apalache-version", "0.62.4", "--max-steps", depth.to_s, "--invariants", *properties, "--verbosity", "1", "--out", result_path]
+  start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  log_path = File.join(directory, "checker.log")
+  system("timeout", "--kill-after=5s", "30s", *command, out: log_path, err: [:child, :out])
+  status = $?
+  log = File.read(log_path)
+  elapsed = (1000 * (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start)).round
+  data = File.file?(result_path) ? JSON.parse(File.read(result_path)) : {}
+  matched = status && data["main"] == name && data["invariants"].is_a?(Array) && data["invariants"].sort == properties.sort
+  outcome = if matched && status.success? && data["status"] == "ok" && data["errors"] == []
+    "passed"
+  elsif matched && status.exitstatus == 1 && data["status"] == "violation" && data["trace"].is_a?(Array) && !data["trace"].empty?
+    "violation"
+  else
+    warn log unless log.empty?
+    "error"
+  end
+  { "status" => outcome, "depth" => depth, "properties" => properties,
+    "model_sha256" => Digest::SHA256.file(model).hexdigest, "elapsed_ms" => elapsed,
+    "exit_code" => status&.exitstatus, "counterexample_states" => Array(data["trace"]).size }
+rescue JSON::ParserError, SystemCallError => error
+  warn error.message
+  { "status" => "error", "depth" => depth, "properties" => properties }
+end
+
+FileUtils.mkdir_p(File.dirname(output))
+FileUtils.rm_f(output)
+report = { "schema_version" => 1, "quint" => version.strip, "apalache" => "0.62.4", "mode" => "bounded_model_check", "models" => {}, "proof" => "not_attempted" }
+Dir.mktmpdir("scimable-bmc-") do |directory|
+  MODELS.each do |file, (name, properties)|
+    model = File.join(ROOT, "formal/quint/#{file}.qnt")
+    entry = check(quint, model, name, properties, steps, directory)
+    report["models"][file] = entry
+    puts "#{file}: #{entry['status']} (depth #{steps}, #{entry['elapsed_ms']}ms)"
+    $stdout.flush
+  end
+  original = File.read(File.join(ROOT, "formal/quint/tenant_isolation.qnt"))
+  target = 'action patchAOne = patch("a/one")'
+  abort "Negative control target changed" unless original.scan(target).size == 1
+  mutant = original.sub(target, %q[action patchAOne = state' = { ...state, rows: state.rows.set("b/one", "changed"), before: state.rows, scope: "a/one", outcome: "ok", result: "" }])
+  mutant_path = File.join(directory, "isolation_mutant.qnt")
+  File.write(mutant_path, mutant)
+  report["negative_control"] = check(quint, mutant_path, "TenantIsolation", ["otherScopesUnchanged"], 2, directory)
+  puts "scope-confusion negative control: #{report['negative_control']['status']}"
+end
+report["status"] = report["models"].values.all? { |entry| entry["status"] == "passed" } && report.dig("negative_control", "status") == "violation" ? "passed" : "failed"
+# Atomic publication prevents incomplete data from looking like a valid report.
+File.write("#{output}.tmp", JSON.pretty_generate(report) + "\n")
+File.rename("#{output}.tmp", output)
+exit(report["status"] == "passed" ? 0 : 1)

@@ -19,3 +19,5 @@ SCIMABLE_DISPATCH_TRACE_DIR="$out/dispatch" ruby -I "$root/lib" "$root/test/mode
 SCIMABLE_GROUP_PLAN_TRACE_DIR="$out/group-plan" ruby -I "$root/lib" "$root/test/model_based/group_plan_replay_test.rb"
 
 bash "$root/script/run-quint-security-mbt" "$quint"
+
+bash "$root/script/run-quint-isolation-mbt" "$quint"

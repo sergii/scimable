@@ -1,0 +1,71 @@
+from contextlib import nullcontext
+import argparse
+import collections, http.client, json, os, pathlib, subprocess, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import quote
+from scim2_client.engines.wsgi import WSGISCIMClient
+from scim2_tester import iter_check_server
+from scim2_tester_fixtures import valid_group_members
+
+parser = argparse.ArgumentParser(description="Run pinned RFC tester against a disposable installed-gem host")
+parser.add_argument("--mode", choices=("raw", "adapted"), required=True)
+parser.add_argument("--output", type=pathlib.Path, required=True)
+parser.add_argument("--ruby", default="ruby")
+parser.add_argument("--probe-patch", action="store_true", help="Diagnostic only: advertise PATCH in the disposable host")
+parser.add_argument("--optional-active", action="store_true", help="Opt-in host contract with unassigned active; missing status never grants access")
+parser.add_argument("--gem-home", required=True, type=pathlib.Path)
+parser.add_argument("--gem-path", required=True)
+args = parser.parse_args()
+w = args.output.resolve()
+w.mkdir(parents=True, exist_ok=False)
+source = pathlib.Path(__file__).resolve().parent
+runtime = args.ruby
+env = dict(os.environ, RAILS_ENV='test', GEM_HOME=str(args.gem_home.resolve()), GEM_PATH=args.gem_path)
+env['SCIMABLE_TEST_PROBE_PATCH'] = '1' if args.probe_patch else '0'
+env['SCIMABLE_TEST_OPTIONAL_ACTIVE'] = '1' if args.optional_active else '0'
+for key in ('RUBYLIB','RUBYOPT','BUNDLE_GEMFILE','BUNDLE_BIN_PATH'): env.pop(key,None)
+log = (w/'rfc-host.log').open('w')
+host = subprocess.Popen([runtime,str(source/'scim_host.rb')], cwd=w, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True,bufsize=1)
+trace=[]
+class Handler(BaseHTTPRequestHandler):
+ def handle_request(self):
+  body=self.rfile.read(int(self.headers.get('Content-Length','0'))).decode()
+  req={'url':f'http://127.0.0.1:{self.server.server_port}'+self.path,'method':self.command,'body':body,'headers':dict(self.headers)}
+  host.stdin.write(json.dumps(req)+'\n');host.stdin.flush()
+  result=json.loads(host.stdout.readline());response=result['body'].encode()
+  trace.append({'method':self.command,'path':self.path,'status':result['status'],'body':body,'response':result['body']})
+  self.send_response(result['status'])
+  for k,v in result['headers'].items():
+   if k.lower() not in ('content-length','transfer-encoding','connection') and isinstance(v,str): self.send_header(k,v)
+  self.send_header('Content-Length',str(len(response)));self.end_headers();self.wfile.write(response)
+ do_GET=do_POST=do_PUT=do_PATCH=do_DELETE=do_OPTIONS=do_HEAD=handle_request
+ def log_message(self,*args): pass
+server=HTTPServer(('127.0.0.1',0),Handler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+# The official WSGI client prepares the requests; this adapter forwards them
+# unmodified to the loopback HTTP bridge (no redirects or external network).
+def forward(environ,start_response):
+ path=quote(environ['PATH_INFO'].encode('latin-1'),safe='/:@!$&\'()*+,;=-._~')
+ if environ['QUERY_STRING']: path += '?'+environ['QUERY_STRING']
+ headers={k[5:].replace('_','-'):v for k,v in environ.items() if k.startswith('HTTP_')}
+ for k in ('CONTENT_TYPE','CONTENT_LENGTH'):
+  if k in environ: headers[k.replace('_','-')]=environ[k]
+ body=environ['wsgi.input'].read()
+ conn=http.client.HTTPConnection('127.0.0.1',server.server_port,timeout=15)
+ try:
+  conn.request(environ['REQUEST_METHOD'],path,body=body,headers=headers)
+  resp=conn.getresponse(); data=resp.read(); start_response(f'{resp.status} {resp.reason}',resp.getheaders());return [data]
+ finally: conn.close()
+results=[]
+fixture_events=[]
+try:
+ client=WSGISCIMClient(forward,base_url=f'http://127.0.0.1:{server.server_port}/identity/scim',headers={'Authorization':'Bearer a'})
+ with (valid_group_members(fixture_events) if args.mode == "adapted" else nullcontext()):
+  for r in iter_check_server(client, seed=7644):
+   item={'id':r.id,'status':r.status.name,'outcome':r.status.outcome.name,'reason':str(r.reason),'data':str(r.data)}
+   results.append(item); print(item['status'],item['id'],item['reason'],flush=True)
+ print('SUMMARY',dict(collections.Counter(r['outcome'] for r in results)),flush=True)
+finally:
+ (w/'rfc-results.json').write_text(json.dumps(results,indent=2));(w/'rfc-http-trace.json').write_text(json.dumps(trace,indent=2))
+ (w/'fixture-events.json').write_text(json.dumps(fixture_events,indent=2))
+ server.shutdown();server.server_close();host.terminate();host.wait(timeout=5);log.close()

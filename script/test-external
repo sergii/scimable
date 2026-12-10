@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+: "${SCIMABLE_EXTERNAL_OUTPUT:?New output directory required}"
+: "${SCIMABLE_MOCK_IDP:?Pinned mock-idp executable required}"
+: "${SCIMABLE_ENTRA_EMULATOR:?Pinned Entra executable required}"
+: "${SCIMABLE_DOORKEEPER_GEM:?Pinned Doorkeeper gem archive required}"
+python="$(command -v "${SCIMABLE_PYTHON:-python3}")"
+ruby="$(command -v ruby)"
+export PYTHONDONTWRITEBYTECODE=1 RAILS_ENV=test MT_CPU=2
+"$python" -c 'from importlib.metadata import version; assert version("scim2-tester") == "0.6.6"'
+export BUNDLE_GEMFILE="${BUNDLE_GEMFILE:-$root/experiments/scimitar/Gemfile}"
+rails_paths="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+output="$(realpath -m "$SCIMABLE_EXTERNAL_OUTPUT")"
+mkdir "$output"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+export GEM_HOME="$work/gems" GEM_PATH="$work/gems:$rails_paths"
+gem build scimable.gemspec --output "$work/scimable.gem" | tee "$output/package.log"
+gem install --local --ignore-dependencies --no-document "$work/scimable.gem" "$SCIMABLE_DOORKEEPER_GEM" | tee -a "$output/package.log"
+args=(--ruby "$ruby" --gem-home "$GEM_HOME" --gem-path "$GEM_PATH")
+# Run every external witness even when a suite fails; the job fails at the end.
+failed=0
+run() { if ! "$@"; then failed=1; fi; }
+for mode in raw normal default optional; do
+  flags=(--mode adapted)
+  case "$mode" in
+    raw) flags=(--mode raw);;
+    default) flags+=(--probe-patch);;
+    optional) flags+=(--probe-patch --optional-active);;
+  esac
+  run "$python" "$root/experiments/external/rfc_run.py" "${args[@]}" "${flags[@]}" --output "$output/$mode" > "$output/$mode.log" 2>&1
+  tail -n 1 "$output/$mode.log"
+done
+run "$python" "$root/experiments/external/mock_run.py" "${args[@]}" --binary "$SCIMABLE_MOCK_IDP" --output "$output/mock" > "$output/mock.log" 2>&1
+run "$python" "$root/experiments/external/entra_run.py" "${args[@]}" --binary "$SCIMABLE_ENTRA_EMULATOR" --output "$output/entra" > "$output/entra.log" 2>&1
+mkdir "$output/doorkeeper"
+printf 'test:\n  adapter: sqlite3\n  database: ":memory:"\n' > "$output/doorkeeper/database.yml"
+if ! (cd "$output/doorkeeper" && "$ruby" "$root/experiments/external/doorkeeper_acceptance.rb") > "$output/doorkeeper/run.log" 2>&1; then failed=1; fi
+if ! "$python" "$root/experiments/external/check_results.py" "$output" 2>&1 | tee "$output/gate.log"; then failed=1; fi
+exit "$failed"

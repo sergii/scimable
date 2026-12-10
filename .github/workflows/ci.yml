@@ -36,8 +36,10 @@ jobs:
       - name: Ruby syntax
         run: |
           # Validate independent files in bounded parallel processes.
-          { find lib test experiments -name '*.rb' -print0; printf '%s\0' scimable.gemspec Rakefile Gemfile experiments/scimitar/Gemfile; } |
+          { find lib test experiments examples -name '*.rb' -print0; printf '%s\0' scimable.gemspec Rakefile Gemfile experiments/scimitar/Gemfile; } |
             xargs -0 -n1 -P2 ruby -c
+      - name: Shell syntax
+        run: bash -n script/verify-package && bash -n script/test-rails && bash -n script/test-external
 
   unit:
     name: "02 - Unit tests"
@@ -64,20 +66,21 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: false
-      - name: Build gem
-        run: gem build scimable.gemspec --output /tmp/scimable.gem
-      - name: Verify packaged gem loads
-        run: |
-          gem install --local /tmp/scimable.gem --no-document
-          ruby -r scimable -e 'abort unless Scimable::VERSION'
+      - name: Verify isolated package
+        run: bash script/verify-package
 
   protocol:
     name: "04 - Rails protocol and HTTP tests"
     needs: package
     uses: ./.github/workflows/protocol-spike.yml
 
-  offline_bundle:
-    name: "05 - Export offline development dependencies"
+  external:
+    name: "05 - Independent external acceptance"
     needs: protocol
+    uses: ./.github/workflows/external-acceptance.yml
+
+  offline_bundle:
+    name: "06 - Export offline development dependencies"
+    needs: external
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/offline-bundle.yml

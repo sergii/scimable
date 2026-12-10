@@ -6,4 +6,6 @@ module Scimable
   class InvalidRequest < Error; end
   class Unauthorized < Error; end
   class Forbidden < Error; end
+  class Conflict < Error; end
+  class NotFound < Error; end
 end

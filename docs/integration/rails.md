@@ -126,3 +126,7 @@ Verify the intended real provider and production host before deployment. The [Po
 ### Optional static directory binding
 
 For a SCIM mount dedicated to one directory, pass a trusted configured `Scimable::Scope` as `route_scope:` to `Scimable::Rack::Application.new`. For standalone endpoints, use `authentication.bound_to(scope)`. The verifier checks both keys after credential authentication; an authenticated mismatched credential receives 403. The host must map the route to the correct configured binding; headers and payload fields cannot override it. Leave the option unset for a shared endpoint whose verifier determines scope from each credential. This does not enforce database scoping or implement dynamic route resolution.
+
+### Trusted provider profile (alpha)
+
+The host verifier may construct an AuthenticatedPrincipal with compatibility_profile: :strict_rfc (recommended for new integrations), :entra_id, :okta or :legacy (default for existing alpha integrations). Choose it only from trusted directory configuration. The current profile affects only whether the narrow existing string-boolean active PATCH normalization is permitted. No profile can be selected using User-Agent or request fields. A profile label is not proof of vendor interoperability or full RFC coverage. Existing adapters require no changes.

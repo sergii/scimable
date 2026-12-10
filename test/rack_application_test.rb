@@ -30,6 +30,7 @@ class RackApplicationTest < Minitest::Test
       when :fetch then resource_id == "shared" ? row : raise(Scimable::NotFound)
       when :list then Scimable::ListResult.new(rows: query.count.zero? || query.start_index > 1 ? [] : [row], total_results: 1)
       when :create then payload.merge(id: "new")
+      when :patch then Scimable::UserData.apply_patch(row, payload)
       else raise "Unexpected operation"
       end
     end
@@ -163,6 +164,40 @@ class RackApplicationTest < Minitest::Test
     [false, {}, "tenant"].each do |scope|
       assert_raises(ArgumentError) { application(route_scope: scope) }
     end
+  end
+
+  def test_compatibility_profile_is_credential_bound_not_header_selected
+    profiles = { "strict" => :strict_rfc, "entra" => :entra_id, "okta" => :okta, "legacy" => :legacy }
+    auth = Scimable::Authentication.new(verify: ->(token) {
+      Scimable::AuthenticatedPrincipal.new(scope: @scope, actor_ref: token, compatibility_profile: profiles.fetch(token)) if profiles.key?(token)
+    })
+    app = application(authentication: auth)
+    patch = { schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"], Operations: [{ op: "Replace", path: "active", value: "False" }] }
+    %w[strict okta].each do |token|
+      response = ::Rack::MockRequest.new(::Rack::Lint.new(app)).request("PATCH", "/Users/shared",
+        "SCRIPT_NAME" => "/scim/v2", "HTTP_AUTHORIZATION" => "Bearer #{token}",
+        "HTTP_USER_AGENT" => "Microsoft Entra ID", "HTTP_X_SCIM_PROFILE" => "entra_id",
+        "CONTENT_TYPE" => "application/scim+json", input: JSON.generate(patch))
+      assert_equal "invalidValue", document(response, 400).fetch("scimType")
+    end
+    assert_empty @calls
+    %w[entra legacy].each do |token|
+      result = document(request(app, "/Users/shared", method: "PATCH", token: token, input: patch))
+      assert_equal false, result.fetch("active")
+    end
+    patch[:Operations].first[:value] = false
+    assert_equal false, document(request(app, "/Users/shared", method: "PATCH", token: "strict", input: patch)).fetch("active")
+  end
+
+  def test_root_search_rejects_profile_change_during_reauthentication
+    profiles = %i[strict_rfc entra_id]
+    auth = Scimable::Authentication.new(verify: ->(token) {
+      Scimable::AuthenticatedPrincipal.new(scope: @scope, actor_ref: token, compatibility_profile: profiles.shift)
+    })
+    app = application(authentication: auth)
+    search = { schemas: ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"] }
+    document(request(app, "/.search", method: "POST", input: search), 403)
+    assert_empty @calls
   end
 
   def test_caller_environment_is_preserved

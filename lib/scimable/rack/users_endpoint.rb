@@ -30,7 +30,7 @@ module Scimable
 
       def resource_type = :user
 
-      def dispatch_operation(operation, id, query, collection, dispatch, env)
+      def dispatch_operation(operation, id, query, collection, dispatch, env, principal)
         projection = projection_for(query)
         query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
         case operation
@@ -46,7 +46,12 @@ module Scimable
           body = read_body(env)
           body = without_read_only_groups(body) if @groups_path && operation != :patch
           reject_group_patch(body) if @groups_path && operation == :patch
-          payload = operation == :patch ? Wire.patch(body, expected_id: id, reference_root: collection, **@options) : Wire.replacement(body, expected_id: id, reference_root: collection, **@options)
+          payload = if operation == :patch
+            Wire.patch(body, expected_id: id, reference_root: collection, **@options,
+              accept_string_active: %i[legacy entra_id].include?(principal.compatibility_profile))
+          else
+            Wire.replacement(body, expected_id: id, reference_root: collection, **@options)
+          end
           native_payload = operation == :patch ? UserData.patch_from_wire(payload) : UserData.from_wire(payload)
           document = resource(dispatch.call(payload: native_payload), collection, expected_id: id)
           headers = operation == :create ? { "location" => document.fetch("meta").fetch("location") } : {}

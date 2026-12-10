@@ -22,7 +22,7 @@ module Scimable
 
       def resource_type = :group
 
-      def dispatch_operation(operation, id, query, collection, dispatch, env)
+      def dispatch_operation(operation, id, query, collection, dispatch, env, _principal)
         projection = projection_for(query)
         query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
         case operation

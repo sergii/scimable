@@ -41,7 +41,7 @@ module Scimable
         dispatch = dispatcher(principal, operation, id)
 
         stage = :resource_operation
-        dispatch_operation(operation, id, query, collection, dispatch, env)
+        dispatch_operation(operation, id, query, collection, dispatch, env, principal)
       rescue Unauthorized
         error(401, "Provisioning authentication required", headers: { "www-authenticate" => 'Bearer realm="scim"' })
       rescue Forbidden
@@ -65,7 +65,8 @@ module Scimable
       def root_search_page(header:, root_principal:, query:, collection:, start:, count:)
         principal = authenticate(header)
         unless principal.scope.tenant_key == root_principal.scope.tenant_key &&
-            principal.scope.directory_key == root_principal.scope.directory_key && principal.actor_ref == root_principal.actor_ref
+            principal.scope.directory_key == root_principal.scope.directory_key && principal.actor_ref == root_principal.actor_ref &&
+            principal.compatibility_profile == root_principal.compatibility_profile
           raise Forbidden
         end
         projection = projection_for(query)

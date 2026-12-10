@@ -11,3 +11,7 @@ Initial profiles: strict RFC, Microsoft Entra ID and Okta. Other providers requi
 ## v3 clarification
 
 Profiles for the same organization may differ by directory. Pin Okta and Entra profile selection before real-provider acceptance; do not defer their design until after the acceptance batch. Only live observed and versioned deviations justify enabling a normalization. Vendor certification requirements and conflict recovery are not universal; retain live acceptance evidence rather than assuming vendor behavior from a mock.
+
+## First runtime increment: credential-attested profile
+
+An immutable AuthenticatedPrincipal now accepts compatibility_profile: :legacy, :strict_rfc, :entra_id or :okta. The host verifier must obtain the value from trusted directory configuration, not the request; all credentials for a directory must agree with that configuration. The library does not own a directory database or validate the host's profile configuration against it. Legacy is the alpha-compatible default; explicitly select strict_rfc for new integrations. Only one deviation is gated here: PATCH string booleans for active (legacy and entra_id accept the existing narrow normalization; strict_rfc and okta reject it). Other existing bounded wire behavior remains unchanged. Profile names are not provider certification or full RFC conformance. Root search compares the profile on every resource reauthentication. Versioned deviation catalog, strict-by-default migration, dynamic route binding and live provider acceptance remain open.

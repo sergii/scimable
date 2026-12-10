@@ -36,9 +36,12 @@
     {
       "id": "T04",
       "threat": "Header spoofing and profile downgrade",
-      "status": "planned",
-      "evidence": [],
-      "required": "Pinned directory profile and spoofed-header regression"
+      "status": "partial",
+      "evidence": [
+        "test/compatibility_profile_test.rb",
+        "test/rack_application_test.rb"
+      ],
+      "required": "Pinned directory profile and spoofed-header regression; verify live host directory configuration, full deviation catalog and strict-default migration"
     },
     {
       "id": "T05",

@@ -50,7 +50,7 @@ class AuthenticationTest < Minitest::Test
     auth = authenticator(identity)
     assert_same identity, auth.call("opaque+/._~-token==")
     assert_equal ["opaque+/._~-token=="], @calls
-    assert_equal [:actor_ref, :scope], identity.instance_variables.map { |name| name.to_s.delete_prefix("@").to_sym }.sort
+    assert_equal [:actor_ref, :compatibility_profile, :scope], identity.instance_variables.map { |name| name.to_s.delete_prefix("@").to_sym }.sort
     refute_includes identity.inspect, "opaque+/._~-token=="
   end
 

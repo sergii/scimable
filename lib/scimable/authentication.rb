@@ -5,16 +5,20 @@ module Scimable
   class AuthenticatedPrincipal
     ACTOR_REFERENCE = /\A[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\z/
 
-    attr_reader :scope, :actor_ref
+    COMPATIBILITY_PROFILES = %i[legacy strict_rfc entra_id okta].freeze
 
-    def initialize(scope:, actor_ref:)
+    attr_reader :scope, :actor_ref, :compatibility_profile
+
+    def initialize(scope:, actor_ref:, compatibility_profile: :legacy)
       unless scope.instance_of?(Scope) && actor_ref.is_a?(String) &&
-          actor_ref.ascii_only? && ACTOR_REFERENCE.match?(actor_ref)
+          actor_ref.ascii_only? && ACTOR_REFERENCE.match?(actor_ref) &&
+          COMPATIBILITY_PROFILES.include?(compatibility_profile)
         raise InvalidRequest, "Invalid authenticated principal"
       end
 
       @scope = scope
       @actor_ref = actor_ref.dup.freeze
+      @compatibility_profile = compatibility_profile
       freeze
     end
   end

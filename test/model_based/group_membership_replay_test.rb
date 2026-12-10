@@ -22,7 +22,11 @@ class GroupMembershipReplayTest < Minitest::Test
       "removeAlice" => ->(_) { change(remove: ["alice"]) },
       "rejectBob" => ->(_) { assert_raises(Scimable::InvalidRequest) { change(add: ["bob"]) } }
     }.merge(actions)
-    Quintable::Replay.new(actions: handlers, observe: -> { { "member" => @members.include?("alice") } })
+    observer = lambda do
+      assert_includes [[], ["alice"]], @members
+      { "member" => @members.include?("alice") }
+    end
+    Quintable::Replay.new(actions: handlers, observe: observer)
   end
 
   def change(**changes)
@@ -54,6 +58,23 @@ class GroupMembershipReplayTest < Minitest::Test
   def test_checks_initial_state
     assert_raises(Quintable::Divergence) do
       replay("init" => ->(_) { @members = ["alice"] }).run_file(TRACE)
+    end
+  end
+  if ENV.key?("SCIMABLE_MBT_TRACE_DIR")
+    def test_replays_fresh_quint_traces
+      paths = Dir.glob(File.join(ENV.fetch("SCIMABLE_MBT_TRACE_DIR"), "trace_*.itf.json")).sort
+      assert_equal 16, paths.size, "Expected all requested traces"
+      actions = []
+      paths.each do |path|
+        setup
+        trace = JSON.parse(File.read(path))
+        states = trace.fetch("states")
+        assert_operator states.length, :>, 1
+        actions.concat(states.map { |state| state.fetch("mbt::actionTaken") })
+        assert_equal states.length, replay.run(trace)
+      end
+      %w[init addAlice removeAlice rejectBob].each { |action| assert_includes actions, action }
+      puts "Replayed #{paths.size} generated traces; observed #{actions.uniq.sort.join(', ')}"
     end
   end
 end

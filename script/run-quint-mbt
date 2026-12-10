@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+quint=$(bash "$root/script/quint-toolchain" path)
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+model="$root/formal/quint/group_membership.qnt"
+"$quint" --version
+"$quint" typecheck "$model"
+"$quint" run "$model" --main GroupMembership --backend typescript --mbt --seed=42 --max-steps=20 --max-samples=32 --n-traces=16 --out-itf="$out/trace_{seq}.itf.json"
+SCIMABLE_MBT_TRACE_DIR="$out" ruby -I "$root/lib" "$root/test/model_based/group_membership_replay_test.rb"

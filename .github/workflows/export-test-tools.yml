@@ -1,4 +1,4 @@
-name: Export mock IdP test tool
+name: Export offline SCIM test tools
 
 on:
   push:
@@ -66,5 +66,106 @@ jobs:
         with:
           name: mock-idp-v0.1.0-linux-amd64
           path: ${{ runner.temp }}/mock-idp-export/
+          if-no-files-found: error
+          retention-days: 7
+
+  rfc_tester:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Export Python wheels and verify offline installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/scim2-tester-export"
+          mkdir -p "$out/wheels"
+          python -m pip download --only-binary=:all: --dest "$out/wheels" 'scim2-tester==0.6.6'
+          python -m venv "$RUNNER_TEMP/rfc-tester-check"
+          "$RUNNER_TEMP/rfc-tester-check/bin/python" -m pip install --no-index --find-links "$out/wheels" 'scim2-tester==0.6.6'
+          "$RUNNER_TEMP/rfc-tester-check/bin/python" -m pip check
+          "$RUNNER_TEMP/rfc-tester-check/bin/python" -c 'import scim2_tester; from importlib.metadata import version; assert version("scim2-tester") == "0.6.6"'
+          "$RUNNER_TEMP/rfc-tester-check/bin/python" -m pip freeze > "$out/requirements.lock"
+          python --version > "$out/python-version.txt"
+          cd "$out"
+          sha256sum wheels/*.whl requirements.lock python-version.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scim2-tester-0.6.6-python313-linux-amd64
+          path: ${{ runner.temp }}/scim2-tester-export/
+          if-no-files-found: error
+          retention-days: 7
+
+  doorkeeper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler-cache: false
+      - name: Export pinned Doorkeeper gem
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/doorkeeper-export"
+          cd "$RUNNER_TEMP/doorkeeper-export"
+          gem fetch doorkeeper --version 5.9.10 --platform ruby --clear-sources --source https://rubygems.org
+          ruby -rrubygems/package -e 's = Gem::Package.new("doorkeeper-5.9.10.gem").spec; abort unless s.name == "doorkeeper" && s.version.to_s == "5.9.10"; puts s.runtime_dependencies.map(&:to_s)' > dependencies.txt
+          ruby --version > ruby-version.txt
+          sha256sum doorkeeper-5.9.10.gem dependencies.txt ruby-version.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doorkeeper-5.9.10-ruby
+          path: ${{ runner.temp }}/doorkeeper-export/
+          if-no-files-found: error
+          retention-days: 7
+
+  entra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ENTRA_MODULE: github.com/calvinchengx/entra-emulator
+      ENTRA_VERSION: v0.9.0
+      CGO_ENABLED: '0'
+      GOOS: linux
+      GOARCH: amd64
+      GOTOOLCHAIN: local
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.6'
+          cache: false
+      - name: Export pinned Entra emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/entra-export"
+          mkdir -p "$out"
+          export GOBIN="$out"
+          go install -trimpath -ldflags="-s -w" "$ENTRA_MODULE/cmd/entra-emulator@$ENTRA_VERSION"
+          go mod download -json "$ENTRA_MODULE@$ENTRA_VERSION" > "$RUNNER_TEMP/entra-module.json"
+          src="$(jq -er '.Dir' "$RUNNER_TEMP/entra-module.json")"
+          cp "$src/LICENSE" "$out/LICENSE"
+          if [ -f "$src/NOTICE" ]; then cp "$src/NOTICE" "$out/NOTICE"; fi
+          jq '{Path,Version,Sum,GoModSum,Origin}' "$RUNNER_TEMP/entra-module.json" > "$out/module.json"
+          go version -m "$out/entra-emulator" > "$out/build-info.txt"
+          grep -F "$ENTRA_VERSION" "$out/build-info.txt"
+          file "$out/entra-emulator"
+          "$out/entra-emulator" version
+          cd "$out"
+          sha256sum entra-emulator LICENSE module.json build-info.txt > SHA256SUMS
+          if [ -f NOTICE ]; then sha256sum NOTICE >> SHA256SUMS; fi
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: entra-emulator-v0.9.0-linux-amd64
+          path: ${{ runner.temp }}/entra-export/
           if-no-files-found: error
           retention-days: 7

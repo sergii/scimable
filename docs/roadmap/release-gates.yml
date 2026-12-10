@@ -47,6 +47,19 @@
           "postgresql_run": 48626709045,
           "quint_run": 48626709040,
           "scope": "CI and reference evidence; fresh advisory scan not yet confirmed"
+        },
+        {
+          "commit": "b0ec21e5b6d8220677a11cd8ef859a1cabc69c48",
+          "merge_commit": "35c27ac5976d915425f65238d247f3810ea94824",
+          "ci_run": 48628482816,
+          "postgresql_run": 48628482855,
+          "quint_run": 48628482916,
+          "advisory_run": 48628482870,
+          "advisory_artifact": 16446965446,
+          "advisory_database": "b1a41cd1d1464a317abc560eec50da5e5000af9e",
+          "core_findings": 0,
+          "rails_findings": 0,
+          "scope": "Locked dependency audit and synthetic/reference acceptance; not production or independent security certification"
         }
       ]
     },

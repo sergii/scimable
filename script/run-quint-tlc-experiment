@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "open3"
+require_relative "../tools/quintable/lib/quintable/verification"
 
 ROOT = File.expand_path("..", __dir__)
 MODELS = {
@@ -42,28 +43,13 @@ def check(quint, model, main, properties, out, name, limit, backend: "tlc")
   system("timeout", "--kill-after=5s", "#{limit}s", *command, out: log_path, err: [:child, :out])
   status = $?
   elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
-  result = File.file?(result_path) ? JSON.parse(File.read(result_path)) : {}
-  trace = File.file?(trace_path) ? JSON.parse(File.read(trace_path)) : {}
-  trace_states = trace.is_a?(Hash) ? trace["states"] : nil
-  matched = result["stage"] == "verifying" && result["main"] == main &&
-    Array(result["invariants"]).sort == properties.sort && result["errors"] == []
-  outcome = if [124, 137].include?(status&.exitstatus)
-    "not_evaluated"
-  elsif matched && status&.success? && result["status"] == "ok" && result["errors"] == []
-    "passed"
-  elsif matched && status&.exitstatus == 1 && result["status"] == "violation"
-    if (trace_states.is_a?(Array) && trace_states.size >= 2) || (result["trace"].is_a?(Array) && result["trace"].size >= 2)
-      "violation"
-    else
-      "violation_untraced"
-    end
-  else
-    "not_evaluated"
-  end
-  { "status" => outcome, "exit_code" => status&.exitstatus,
-    "properties" => properties, "model_sha256" => Digest::SHA256.file(model).hexdigest,
-    "elapsed_ms" => elapsed, "command" => command, "backend" => backend,
-    "counterexample_states" => [Array(trace_states).size, Array(result["trace"]).size].max }
+  evidence = Quintable::Verification.classify(backend: backend, main: main, properties: properties,
+    exit_code: status&.exitstatus,
+    result_json: File.file?(result_path) ? File.read(result_path) : nil,
+    trace_json: File.file?(trace_path) ? File.read(trace_path) : nil,
+    max_steps: backend == "apalache" ? 8 : nil)
+  evidence.merge("model_sha256" => Digest::SHA256.file(model).hexdigest,
+    "elapsed_ms" => elapsed, "command" => command)
 rescue JSON::ParserError, SystemCallError => error
   { "status" => "not_evaluated", "error" => error.message, "properties" => properties }
 end

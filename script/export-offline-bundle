@@ -22,7 +22,7 @@ export_bundle() {
     export BUNDLE_APP_CONFIG="$scratch/$name/config"
     export BUNDLE_CACHE_PATH="$target/gems"
     export BUNDLE_PATH="$scratch/$name/installed"
-    bundle lock --add-platform ruby
+    export BUNDLE_FROZEN=true
     bundle cache --all-platforms --no-install
     cp "$BUNDLE_GEMFILE.lock" "$target/Gemfile.lock"
     cp "$BUNDLE_GEMFILE" "$target/Gemfile"

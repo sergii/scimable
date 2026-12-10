@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  BUNDLE_FROZEN: "true"
+
 jobs:
   scimitar:
     name: "Scimitar / HTTP"
@@ -19,6 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
+          bundler: "4.0.20"
           bundler-cache: true
       - name: Source protocol, mounted endpoints and host contract suites
         run: bash script/test-rails source

@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
 
+env:
+  BUNDLE_FROZEN: "true"
+
 jobs:
   external:
     runs-on: ubuntu-24.04
@@ -25,6 +28,7 @@ jobs:
           persist-credentials: false
       - uses: ruby/setup-ruby@v1
         with:
+          bundler: "4.0.20"
           bundler-cache: true
       - uses: actions/setup-python@v5
         with:

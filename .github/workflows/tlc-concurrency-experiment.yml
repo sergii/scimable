@@ -6,6 +6,7 @@ on:
       - 'formal/quint/**'
       - 'formal/oracles/**'
       - 'script/apalache-toolchain'
+      - 'tools/quintable/**'
       - 'script/run-quint-tlc-experiment'
       - '.github/workflows/tlc-concurrency-experiment.yml'
 permissions:
@@ -24,7 +25,9 @@ jobs:
         with:
           ruby-version: '3.3'
       - name: Syntax check
-        run: ruby -c script/run-quint-tlc-experiment
+        run: |
+          ruby -c script/run-quint-tlc-experiment
+          ruby tools/quintable/test/verification_test.rb
       - name: Obtain pinned Quint
         run: bash script/quint-toolchain fetch
       - name: Prepare pinned Apalache for independent trace export

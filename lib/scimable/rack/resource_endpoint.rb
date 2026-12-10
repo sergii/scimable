@@ -2,6 +2,7 @@
 
 require_relative "http_endpoint"
 require_relative "../protocol/search_request"
+require_relative "../mutation_transaction"
 
 module Scimable
   module Rack
@@ -10,12 +11,13 @@ module Scimable
     class ResourceEndpoint < HttpEndpoint
       ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil)
         unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
           raise ArgumentError, "Invalid endpoint configuration"
         end
         configure_error_reporter(on_error)
         @authentication = authentication
+        @mutation_transaction = MutationTransaction.new(unit_of_work)
         @gateway = Provisioning.new(authorize: authorize, adapter: adapter)
       end
 
@@ -75,6 +77,11 @@ module Scimable
       end
 
       private
+
+      def mutation_response(principal, operation, id, &work)
+        @mutation_transaction.call(scope: principal.scope, resource_type: resource_type,
+          operation: operation, resource_id: id, &work)
+      end
 
       def dispatcher(principal, operation, id)
         ->(**arguments) { @gateway.call_authenticated(principal: principal, operation: operation, resource_id: id, **arguments) }

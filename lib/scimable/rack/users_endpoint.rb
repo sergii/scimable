@@ -9,7 +9,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false)
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -17,7 +17,7 @@ module Scimable
             groups_path.bytesize <= 2048 && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(groups_path))
           raise ArgumentError, "Invalid Groups collection path"
         end
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work)
         @groups_path = groups_path&.dup&.freeze
         @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
       end
@@ -53,13 +53,17 @@ module Scimable
             Wire.replacement(body, expected_id: id, reference_root: collection, **@options)
           end
           native_payload = operation == :patch ? UserData.patch_from_wire(payload) : UserData.from_wire(payload)
-          document = resource(dispatch.call(payload: native_payload), collection, expected_id: id)
-          headers = operation == :create ? { "location" => document.fetch("meta").fetch("location") } : {}
-          json(operation == :create ? 201 : 200, projection.call(document), headers)
+          mutation_response(principal, operation, id) do
+            document = resource(dispatch.call(payload: native_payload), collection, expected_id: id)
+            headers = operation == :create ? { "location" => document.fetch("meta").fetch("location") } : {}
+            json(operation == :create ? 201 : 200, projection.call(document), headers)
+          end
         when :remove
           Protocol::GroupWire.keys(query, [])
-          dispatch.call
-          [204, { "cache-control" => "no-store" }, []]
+          mutation_response(principal, operation, id) do
+            dispatch.call
+            [204, { "cache-control" => "no-store" }, []]
+          end
         end
       end
 

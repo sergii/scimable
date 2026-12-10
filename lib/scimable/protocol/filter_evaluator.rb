@@ -129,6 +129,9 @@ module Scimable
         MAX_BYTES = 1024 * 1024
         MAX_FIELDS = 256
 
+        # Trusted storage compiler seam; consume only compiler-produced plans.
+        attr_reader :expression
+
         def initialize(expression)
           @expression = expression
           freeze

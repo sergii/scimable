@@ -22,7 +22,7 @@ module Quintable
     end
 
     def parse(text)
-      JSON.parse(text, object_class: UniqueObject, create_additions: false)
+      JSON.parse(text, object_class: UniqueObject, create_additions: false, allow_duplicate_key: false)
     rescue JSON::ParserError => error
       raise InvalidTrace, error.message
     end

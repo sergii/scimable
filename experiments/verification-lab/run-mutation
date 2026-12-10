@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+output=$(realpath -m "${1:?Pass an output directory}")
+export BUNDLE_GEMFILE=${BUNDLE_GEMFILE:-$root/experiments/verification-lab/Gemfile}
+[[ "$BUNDLE_GEMFILE" = /* ]] || { echo 'Use an absolute BUNDLE_GEMFILE' >&2; exit 2; }
+mkdir -p "$output"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/lib" "$tmp/test"
+cp -R "$root/lib/scimable" "$tmp/lib/"
+cp "$root/test/group_memberships_test.rb" "$tmp/test/"
+printf '\nGroupMembershipsTest.cover Scimable::GroupMemberships\n' >> "$tmp/test/group_memberships_test.rb"
+cd "$tmp"
+run() {
+  local label=$1 rc=0
+  bundle exec mutant run --usage opensource --include lib --require scimable/error --require scimable/scope --require scimable/group_memberships --integration minitest --jobs 2 -- 'Scimable::GroupMemberships*' > "$output/$label.log" 2>&1 || rc=$?
+  # Surviving mutations produce exit 1. Require a complete report rather than
+  # silently treating an infrastructure failure as an observed survivor.
+  ruby - "$output/$label.log" "$rc" <<'RUBY'
+text = File.read(ARGV.fetch(0))
+summary = text.split('Mutant environment:').last
+values = %w[Subjects Mutations Results Kills Alive Timeouts].to_h do |key|
+  [key, Integer(summary.match(/^#{key}:\s+(\d+)\s*$/)[1])]
+end
+abort 'Incomplete mutation run' unless values['Subjects'].positive? && values['Mutations'].positive? && values['Results'] == values['Mutations'] && values['Kills'] + values['Alive'] == values['Results'] && values['Timeouts'].zero?
+abort 'Unexpected exit status' unless Integer(ARGV.fetch(1)) == (values['Alive'].zero? ? 0 : 1)
+puts "#{values['Kills']}/#{values['Mutations']} killed; #{values['Alive']} alive"
+RUBY
+}
+run baseline
+cp "$root/test/property_based/scoped_contracts_test.rb" "$tmp/test/"
+printf '\nScopedContractsPropertyTest.cover Scimable::GroupMemberships\n' >> "$tmp/test/scoped_contracts_test.rb"
+run enhanced

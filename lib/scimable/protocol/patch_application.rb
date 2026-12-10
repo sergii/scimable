@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "patch"
+require_relative "record_replacement"
 
 module Scimable
   module Protocol
@@ -164,11 +165,13 @@ module Scimable
               target = (object[key] ||= {})
               assign(verb, target, child, descriptors.last, input)
             else
-              assign(verb, object, key, parent, input)
+              deduplicate = resolution.schema_id == GroupWire::GROUP && key == "members" &&
+                parent.fetch(:subAttributes, []).map { |d| d.fetch(:name) } == ["value"]
+              assign(verb, object, key, parent, input, deduplicate: deduplicate)
             end
           end
 
-          def assign(verb, object, key, descriptor, input)
+          def assign(verb, object, key, descriptor, input, deduplicate: false)
             old = object[key]
             if verb == :remove || input.nil?
               fail!("mutability") if descriptor[:required] || (descriptor[:mutability] == "immutable" && !old.nil?)
@@ -182,6 +185,7 @@ module Scimable
             if descriptor[:multiValued]
               fail!("invalidValue") unless value.is_a?(Array)
               reject_read_only_children!(descriptor, value)
+              value = value.uniq if deduplicate
               if verb == :replace && descriptor[:type] == "complex" && Array(old).any? { |item|
                 descriptor.fetch(:subAttributes, []).any? { |d| d[:mutability] == "readOnly" && item.key?(d.fetch(:name)) }
               }
@@ -284,9 +288,19 @@ module Scimable
               normalize_primary!(parent, items, matches.map { |index| items[index] }) if child == "primary" && input.equal?(true)
             elsif verb == :remove
               items = items.each_with_index.reject { |_, index| matches.include?(index) }.map(&:first)
+              fail!("mutability") if parent[:required] && items.empty?
+            elsif verb == :replace
+              fail!("invalidValue") unless input.is_a?(Hash)
+              replacement = parent.merge(multiValued: false)
+              matches.each do |index|
+                proposed = copy(input, [MAX_VALUE_NODES, MAX_SNAPSHOT_BYTES])
+                items[index] = RecordReplacement.call(descriptor: parent, current: items[index], proposed: proposed)
+                ValueValidator.validate!(descriptor: replacement, value: items[index])
+                check_budget!
+              end
+              normalize_primary!(parent, items, matches.map { |index| items[index] })
             else
-              # Replacing a selected complex record is distinct from replacing its leaf.
-              # Until element identity semantics are defined, reject rather than guess.
+              # Whole selected-record add still requires an explicit contract.
               fail!("invalidPath")
             end
             ValueValidator.validate!(descriptor: parent, value: items)

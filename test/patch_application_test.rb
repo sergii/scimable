@@ -80,7 +80,8 @@ class PatchApplicationTest < Minitest::Test
     reject("mutability", op("replace", "meta.version", "new"))
     reject("invalidValue", op("replace", "active", "false"))
     reject("noTarget", op("replace", 'emails[type eq "missing"].value', "x"))
-    reject("invalidPath", op("replace", 'emails[type eq "work"]', { "value" => "x" }))
+    reject("invalidValue", op("replace", 'emails[type eq "work"]', { "type" => "work" }))
+    reject("invalidPath", op("add", 'emails[type eq "work"]', { "value" => "x" }))
     reject("invalidPath", op("replace", "emails.value", "x"))
     reject("invalidValue", op("replace", "name", { "unknown" => "x" }))
   end
@@ -148,4 +149,30 @@ class PatchApplicationTest < Minitest::Test
     assert_equal "invalidValue", error.scim_type
     assert_equal "work", many["emails"].first["type"]
   end
+  def test_filtered_record_replacement_and_primary_normalization
+    result = apply(op("replace", 'emails[type eq "home"]', { "VALUE" => "new@home.invalid", "TYPE" => "home", "primary" => true }))
+    assert_equal [false, true], result.snapshot["emails"].map { |item| item["primary"] }
+    assert_equal "new@home.invalid", result.snapshot["emails"][1]["value"]
+    result = apply(op("replace", 'emails[type eq "work"]', { "value" => "new@work.invalid" }))
+    assert_equal({ "value" => "new@work.invalid" }, result.snapshot["emails"].first)
+    result = apply(op("replace", 'emails[value pr]', { "value" => "new@work.invalid" }))
+    assert_equal [{ "value" => "new@work.invalid" }, { "value" => "new@work.invalid" }], result.snapshot["emails"]
+    reject("invalidValue", op("replace", 'emails[value pr]', { "value" => "x", "primary" => true }))
+    reject("noTarget", op("replace", 'emails[type eq "missing"]', { "value" => "x" }))
+    reject("invalidValue", op("replace", 'emails[type eq "work"]', nil))
+    assert_equal @original, @row
+  end
+
+  def test_group_selected_identity_protected_and_duplicate_replacement_normalized
+    engine = PATCH::Application.new(registry: @registry, resource_type: "Group")
+    row = { "id" => "g1", "schemas" => [GROUP], "displayName" => "Team", "members" => [{ "value" => "u1" }] }
+    result = apply(op("replace", 'members[value eq "u1"]', { "value" => "u1" }), snapshot: row, engine: engine)
+    refute result.changed
+    error = assert_raises(P::WireError) { apply(op("replace", 'members[value eq "u1"]', { "value" => "u2" }), snapshot: row, engine: engine) }
+    assert_equal "mutability", error.scim_type
+    result = apply(op("replace", "members", [{ "value" => "u2" }, { "VALUE" => "u2" }]), snapshot: row, engine: engine)
+    assert_equal [{ "value" => "u2" }], result.snapshot["members"]
+    assert_equal [{ "value" => "u1" }], row["members"]
+  end
+
 end

@@ -10,7 +10,7 @@ class BoundedEvidenceTest < Minitest::Test
 
   if ENV.key?("SCIMABLE_BMC_EVIDENCE")
     def test_fresh_bounded_evidence
-      report = JSON.parse(File.read(ENV.fetch("SCIMABLE_BMC_EVIDENCE")))
+      report = JSON.parse(File.read(ENV.fetch("SCIMABLE_BMC_EVIDENCE"), encoding: "UTF-8"))
       assert_equal "passed", report.fetch("status")
       assert_equal "bounded_model_check", report.fetch("mode")
       assert_equal "0.35.0", report.fetch("quint")

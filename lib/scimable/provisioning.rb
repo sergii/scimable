@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "list_query"
+
 module Scimable
   # Experimental dispatch contract. All three collaborators are trusted host code.
   # The adapter must enforce scope in every lookup and write.
@@ -8,8 +10,11 @@ module Scimable
     IDENTIFIED_OPERATIONS = %i[fetch replace patch remove].freeze
     MUTATIONS_WITH_PAYLOAD = %i[create replace patch].freeze
 
-    def initialize(resolve_scope:, authorize:, adapter:)
-      unless [resolve_scope, authorize, adapter].all? { |value| value.respond_to?(:call) }
+    NO_RESOLVER = Object.new.freeze
+    private_constant :NO_RESOLVER
+
+    def initialize(resolve_scope: NO_RESOLVER, authorize:, adapter:)
+      unless (resolve_scope.equal?(NO_RESOLVER) || resolve_scope.respond_to?(:call)) && [authorize, adapter].all? { |value| value.respond_to?(:call) }
         raise ArgumentError, "Callable provisioning collaborators are required"
       end
 
@@ -20,6 +25,18 @@ module Scimable
 
     def call(credential:, operation:, resource_id: nil, payload: nil, query: nil)
       scope = authenticate(credential)
+      dispatch(scope, nil, operation, resource_id, payload, query)
+    end
+
+    # Trusted host entry point for an already authenticated principal.
+    def call_authenticated(principal:, operation:, resource_id: nil, payload: nil, query: nil)
+      raise Unauthorized unless principal.instance_of?(AuthenticatedPrincipal)
+      dispatch(principal.scope, principal, operation, resource_id, payload, query)
+    end
+
+    private
+
+    def dispatch(scope, principal, operation, resource_id, payload, query)
       validate_request(operation, resource_id, payload, query)
 
       arguments = {
@@ -30,17 +47,16 @@ module Scimable
         query: query
       }
 
-      unless @authorize.call(**arguments).equal?(true)
+      policy_arguments = principal ? arguments.merge(principal: principal) : arguments
+      unless @authorize.call(**policy_arguments).equal?(true)
         raise Forbidden, "Provisioning operation denied"
       end
 
       @adapter.call(**arguments)
     end
 
-    private
-
     def authenticate(credential)
-      if credential.nil? || (credential.is_a?(String) && credential.empty?)
+      if @resolve_scope.equal?(NO_RESOLVER) || credential.nil? || (credential.is_a?(String) && credential.empty?)
         raise Unauthorized, "Provisioning authentication required"
       end
 
@@ -73,7 +89,7 @@ module Scimable
         raise InvalidRequest, "Unexpected provisioning payload"
       end
 
-      if !query.nil? && (operation != :list || !query.is_a?(Hash))
+      if !query.nil? && (operation != :list || !(query.is_a?(Hash) || query.instance_of?(ListQuery)))
         raise InvalidRequest, "Unexpected provisioning query"
       end
     end

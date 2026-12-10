@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
-require_relative "../scimable"
-require_relative "protocol"
-require_relative "rails/groups_endpoint"
+require_relative "rack"
 
-require_relative "rails/users_endpoint"
-
-require_relative "rails/discovery_endpoint"
+module Scimable
+  # Compatibility entry point. The endpoints implement the Rack protocol.
+  Rails = Rack
+end

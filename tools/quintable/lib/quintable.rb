@@ -22,7 +22,8 @@ module Quintable
     end
 
     def parse(text)
-      JSON.parse(text, object_class: UniqueObject, create_additions: false, allow_duplicate_key: false)
+      # JSON.parse does not instantiate additions by default; JSON 3 removed the option.
+      JSON.parse(text, object_class: UniqueObject, allow_duplicate_key: false)
     rescue JSON::ParserError => error
       raise InvalidTrace, error.message
     end
@@ -98,7 +99,7 @@ module Quintable
     end
 
     def run_file(path)
-      run(ITF.parse(File.read(path)))
+      run(ITF.parse(File.read(path, encoding: "UTF-8")))
     end
 
     def run(trace)

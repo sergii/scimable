@@ -1,0 +1,57 @@
+name: PostgreSQL reference acceptance
+on:
+  pull_request:
+    paths:
+      - 'experiments/postgresql/**'
+      - 'lib/**'
+      - '.github/workflows/postgresql-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_DB: scim_lab
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: scim_lab_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d scim_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      SCIM_LAB_ADMIN_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_lab
+      SCIM_LAB_APP_URL: postgresql://scim_app:scim_app_only@127.0.0.1:5432/scim_lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+      - name: Install isolated reference-host dependencies
+        run: |
+          gem install --no-document pg -v 1.7.1
+          gem install --no-document json -v 3.2.0
+          gem install --no-document rack -v 3.2.9
+          gem install --no-document minitest -v 6.1.0
+      - name: Prepare disposable schema and limited role
+        run: |
+          ruby -rpg -e 'db = PG.connect(ENV.fetch("SCIM_LAB_ADMIN_URL")); db.exec(File.read("experiments/postgresql/schema.sql")); db.exec("CREATE ROLE scim_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD " + db.escape_literal("scim_app_only")); db.exec("GRANT USAGE ON SCHEMA scim_lab TO scim_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA scim_lab TO scim_app"); puts db.exec("SHOW server_version").first'
+      - name: Acceptance and performance observations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/scim-pg-results"
+          ruby -Ilib experiments/postgresql/acceptance_test.rb | tee "$RUNNER_TEMP/scim-pg-results/acceptance.txt"
+          ruby -Ilib experiments/postgresql/benchmark.rb | tee "$RUNNER_TEMP/scim-pg-results/benchmark.jsonl"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: postgres-acceptance-observations
+          path: ${{ runner.temp }}/scim-pg-results/
+          if-no-files-found: error

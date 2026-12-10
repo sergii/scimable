@@ -7,6 +7,8 @@ require "minitest/autorun"
 require "securerandom"
 require "monitor"
 require "scimable/rails"
+require "scimable/testing/list_page"
+require "scimable/testing/wire_user_adapter"
 
 # Synthetic host, not a production persistence adapter. Every mutation stages a
 # scoped snapshot and publishes it only after all resource changes succeed.
@@ -53,12 +55,15 @@ class UnifiedMountHost
   private
 
   def dispatch(kind, scope:, operation:, resource_id:, payload:, query:)
-    raise Scimable::InvalidRequest unless query.nil? || query == {}
+    raise Scimable::InvalidRequest unless query.nil? || query.instance_of?(Scimable::ListQuery)
     @lock.synchronize do
       key = [scope.tenant_key, scope.directory_key]
       staged = (@state[key] || { users: {}, groups: {} }).deep_dup
       rows = staged.fetch(kind)
-      return rows.values.map { |row| snapshot(kind, row, staged) } if operation == :list
+      if operation == :list
+        page = Scimable::Testing::ListPage.public_send(kind, query, rows.values)
+        return Scimable::ListResult.new(rows: page.rows.map { |row| snapshot(kind, row, staged) }, total_results: page.total_results)
+      end
       return snapshot(kind, rows.fetch(resource_id) { raise Scimable::NotFound }, staged) if operation == :fetch
       id = operation == :create ? SecureRandom.uuid : resource_id
       old = rows.fetch(id) { raise Scimable::NotFound } unless operation == :create
@@ -134,7 +139,7 @@ end
 UnifiedMountApplication.initialize!
 HOST = UnifiedMountHost.new
 AUTH = Scimable::Authentication.new(verify: HOST.method(:verify))
-USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: HOST.method(:users), external_ids: true, profile_attributes: true, enterprise_attributes: true, groups_path: "/identity/scim/Groups")
+USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(HOST.method(:users)), external_ids: true, profile_attributes: true, enterprise_attributes: true, groups_path: "/identity/scim/Groups")
 GROUPS = Scimable::Rails::GroupsEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: HOST.method(:groups), external_ids: true)
 DISCOVERY = Scimable::Rails::DiscoveryEndpoint.new(authentication: AUTH, authorize: HOST.method(:discovery), users: USERS, groups: GROUPS)
 UnifiedMountApplication.routes.draw do
@@ -415,7 +420,7 @@ class UnifiedMountTest < Minitest::Test
     assert_equal %w[value $ref type], attr.fetch("subAttributes").map { |item| item.fetch("name") }
     assert attr.fetch("subAttributes").all? { |item| item.fetch("mutability") == "readOnly" }
     assert_equal ["Group"], attr.fetch("subAttributes")[1].fetch("referenceTypes")
-    args = { authentication: AUTH, authorize: HOST.method(:authorize), adapter: HOST.method(:users) }
+    args = { authentication: AUTH, authorize: HOST.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(HOST.method(:users)) }
     ["https://foreign.invalid/Groups", "//foreign.invalid/Groups", "/a/../Groups", "/Groups?x=y", "/Groups/", false].each do |path|
       assert_raises(ArgumentError) { Scimable::Rails::UsersEndpoint.new(**args, groups_path: path) }
     end
@@ -432,7 +437,7 @@ class UnifiedMountTest < Minitest::Test
   def test_invalid_group_projection_from_host_fails_closed
     [nil, "group", ["group", "group"], ["../secret"], ["https://foreign.invalid"], [1]].each do |projection|
       endpoint = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize),
-        adapter: ->(**) { { "id" => "person", "userName" => "person", "active" => true, "group_ids" => projection } }, groups_path: "/identity/scim/Groups")
+        adapter: ->(**) { { id: "person", user_name: "person", active: true, group_ids: projection } }, groups_path: "/identity/scim/Groups")
       response = Rack::MockRequest.new(endpoint).get("/person", "HTTP_AUTHORIZATION" => "Bearer a")
       assert_equal 500, response.status
       assert_equal "Internal provisioning error", JSON.parse(response.body).fetch("detail")
@@ -575,7 +580,7 @@ class UnifiedMountTest < Minitest::Test
 
   def test_root_search_cannot_bypass_resource_policy_or_mismatched_principal
     calls = []
-    allowed = ->(**_) { calls << :allowed; [] }
+    allowed = ->(**_) { calls << :allowed; Scimable::ListResult.new(rows: [], total_results: 0) }
     denied = ->(**_) { calls << :denied; raise "Must not dispatch" }
     users = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: ->(**_) { true }, adapter: allowed)
     groups = Scimable::Rails::GroupsEndpoint.new(authentication: AUTH, authorize: ->(**_) { false }, adapter: denied)

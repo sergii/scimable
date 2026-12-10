@@ -6,6 +6,7 @@ require "action_controller/railtie"
 require "minitest/autorun"
 require "rack/mock"
 require "scimable/rails"
+require "scimable/testing/list_page"
 require_relative "../scimitar/group_store"
 
 module MountedHost
@@ -189,7 +190,7 @@ class GroupsMountTest < Minitest::Test
   end
 
   def test_external_ids_are_explicitly_opted_in
-    adapter = ->(**args) { [{ id: "group", display_name: "Group", member_ids: [], external_id: "EXT" }] }
+    adapter = ->(query:, **) { Scimable::Testing::ListPage.groups(query, [{ id: "group", display_name: "Group", member_ids: [], external_id: "EXT" }]) }
     options = { authentication: Scimable::Authentication.new(verify: MountedHost.method(:verify)),
       authorize: MountedHost.method(:authorize), adapter: adapter }
     [false, true].each do |enabled|
@@ -245,7 +246,7 @@ class GroupsMountTest < Minitest::Test
       endpoint = Scimable::Rails::GroupsEndpoint.new(
         authentication: Scimable::Authentication.new(verify: MountedHost.method(:verify)),
         authorize: MountedHost.method(:authorize),
-        adapter: ->(operation:, **) { operation == :list ? [row] : row }, external_ids: true
+        adapter: ->(operation:, **) { operation == :list ? Scimable::ListResult.new(rows: [row], total_results: 1) : row }, external_ids: true
       )
       client = Rack::MockRequest.new(endpoint)
       ["/group", "/?excludedAttributes=members"].each do |path|

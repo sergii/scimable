@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require_relative "http_endpoint"
+require_relative "../protocol/search_request"
+
+module Scimable
+  module Rack
+    # Explicitly mounted Rack endpoint. No engine, global configuration or storage.
+    # Collaborators must be thread-safe and enforce scoped persistence.
+    class ResourceEndpoint < HttpEndpoint
+      ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
+
+      def initialize(authentication:, authorize:, adapter:, on_error: nil)
+        unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
+          raise ArgumentError, "Invalid endpoint configuration"
+        end
+        configure_error_reporter(on_error)
+        @authentication = authentication
+        @gateway = Provisioning.new(authorize: authorize, adapter: adapter)
+      end
+
+      def call(env)
+        stage = :authentication
+        principal = authenticate(env["HTTP_AUTHORIZATION"])
+        stage = :routing
+        path = env.fetch("PATH_INFO", "")
+        search = path == "/.search"
+        if search
+          return error(405, "Method not allowed", headers: { "allow" => "POST" }) unless env["REQUEST_METHOD"] == "POST"
+          id = nil
+          operation = :list
+          query = search_query(env)
+        else
+          id = path.delete_prefix("/") unless ["", "/"].include?(path)
+          return error(404, "Resource not found") if id && (!id.ascii_only? || !ID.match?(id))
+          operation = route(env["REQUEST_METHOD"], id)
+          return error(405, "Method not allowed", headers: { "allow" => id ? "GET, PUT, PATCH, DELETE" : "GET, POST" }) unless operation
+          query = parse_query(env.fetch("QUERY_STRING", ""))
+        end
+        collection = env.fetch("SCRIPT_NAME", "").delete_suffix("/")
+        dispatch = dispatcher(principal, operation, id)
+
+        stage = :resource_operation
+        dispatch_operation(operation, id, query, collection, dispatch, env)
+      rescue Unauthorized
+        error(401, "Provisioning authentication required", headers: { "www-authenticate" => 'Bearer realm="scim"' })
+      rescue Forbidden
+        error(403, "Provisioning operation denied")
+      rescue Conflict
+        error(409, "Resource conflicts with existing resource", type: "uniqueness")
+      rescue NotFound
+        error(404, "Resource not found")
+      rescue Protocol::WireError => exception
+        error(400, "Invalid provisioning request", type: exception.scim_type)
+      rescue InvalidRequest
+        error(400, "Invalid provisioning request", type: "invalidValue")
+      rescue StandardError => exception
+        report_error(exception, resource_type: resource_type, operation: operation, stage: stage)
+        # Never expose host exceptions or credentials in protocol responses.
+        error(500, "Internal provisioning error")
+      end
+
+      # Internal root-search seam. Re-authenticate with this resource's verifier
+      # and require the same identity plus its ordinary list authorization.
+      def root_search_page(header:, root_principal:, query:, collection:, start:, count:)
+        principal = authenticate(header)
+        unless principal.scope.tenant_key == root_principal.scope.tenant_key &&
+            principal.scope.directory_key == root_principal.scope.directory_key && principal.actor_ref == root_principal.actor_ref
+          raise Forbidden
+        end
+        projection = projection_for(query)
+        rows, total = collection_page(ListQuery.new(start_index: start, count: count), collection, dispatcher(principal, :list, nil))
+        [rows.map { |row| projection.call(row) }, total]
+      end
+
+      private
+
+      def dispatcher(principal, operation, id)
+        ->(**arguments) { @gateway.call_authenticated(principal: principal, operation: operation, resource_id: id, **arguments) }
+      end
+
+      def collection_page(query, collection, dispatch)
+        result = dispatch.call(query: query)
+        raise TypeError, "Invalid adapter collection" unless result.instance_of?(ListResult)
+        result.validate_for!(query)
+        rows = result.rows.map { |row| resource(row, collection) }
+        ids = rows.map { |row| row.fetch(row.key?("id") ? "id" : :id) }
+        raise TypeError, "Duplicate adapter resource" unless ids.uniq.size == ids.size
+        if query.attribute && !rows.all? { |row| query.matches?(filter_value(row, query.attribute)) }
+          raise TypeError, "Adapter returned nonmatching resource"
+        end
+        [rows, result.total_results]
+      end
+
+      def route(method, id)
+        (id ? { "GET" => :fetch, "PUT" => :replace, "PATCH" => :patch, "DELETE" => :remove } :
+          { "GET" => :list, "POST" => :create })[method]
+      end
+    end
+  end
+end

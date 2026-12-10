@@ -47,7 +47,7 @@ class GroupMembershipReplayTest < Minitest::Test
   end
 
   def test_rejects_unknown_action_before_execution
-    trace = JSON.parse(File.read(TRACE))
+    trace = JSON.parse(File.read(TRACE, encoding: "UTF-8"))
     trace.fetch("states").last["mbt::actionTaken"] = "unknown"
     assert_raises(Quintable::UnknownAction) { replay.run(trace) }
     assert_empty @members
@@ -69,7 +69,7 @@ class GroupMembershipReplayTest < Minitest::Test
       actions = []
       paths.each do |path|
         setup
-        trace = JSON.parse(File.read(path))
+        trace = JSON.parse(File.read(path, encoding: "UTF-8"))
         states = trace.fetch("states")
         assert_operator states.length, :>, 1
         actions.concat(states.map { |state| state.fetch("mbt::actionTaken") })

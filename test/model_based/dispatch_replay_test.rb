@@ -93,7 +93,7 @@ class DispatchReplayTest < Minitest::Test
       actions = []
       states_count = 0
       paths.each do |path|
-        trace = JSON.parse(File.read(path))
+        trace = JSON.parse(File.read(path, encoding: "UTF-8"))
         states = trace.fetch("states")
         actions.concat(states.map { |state| state.fetch("mbt::actionTaken") })
         assert_operator states.size, :>, 1

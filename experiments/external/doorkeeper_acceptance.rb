@@ -6,6 +6,7 @@ require "active_record/railtie"
 require "action_controller/railtie"
 require "doorkeeper"
 require "scimable/rails"
+require "scimable/testing/list_page"
 require "minitest/autorun"
 require "rack/mock"
 require "json"
@@ -54,10 +55,10 @@ VERIFIER = Identity::DoorkeeperCredentialVerifier.new(access_tokens: Doorkeeper:
 AUTH = Scimable::Authentication.new(verify: VERIFIER)
 USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH,
   authorize: ->(principal:, **_) { POLICIES.fetch(principal.actor_ref, false) },
-  adapter: ->(scope:, operation:, **) {
+  adapter: ->(scope:, operation:, query:, **) {
     CALLS << [scope.tenant_key, scope.directory_key, operation]
     raise Scimable::InvalidRequest unless operation == :list
-    [{"id" => "user-#{scope.tenant_key}-#{scope.directory_key}", "userName" => "#{scope.tenant_key}@example.invalid", "active" => true}]
+    Scimable::Testing::ListPage.groups(query, [{id: "user-#{scope.tenant_key}-#{scope.directory_key}", user_name: "#{scope.tenant_key}@example.invalid", active: true}])
   })
 OAuthAcceptanceApp.routes.draw do
   use_doorkeeper

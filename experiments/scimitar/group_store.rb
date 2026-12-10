@@ -2,6 +2,7 @@
 
 require "securerandom"
 require "scimable"
+require "scimable/testing/list_page"
 
 # Synthetic transport-neutral adapter. Not production storage or authorization.
 module GroupsFixture
@@ -56,8 +57,12 @@ module GroupsFixture
       @storage.transaction do
         case operation
         when :list
-          invalid("Unsupported group query") unless query.nil? || query == {}
-          @storage.list(scope)
+          if query.instance_of?(Scimable::ListQuery)
+            Scimable::Testing::ListPage.groups(query, @storage.list(scope))
+          else
+            invalid("Unsupported group query") unless query.nil? || query == {}
+            @storage.list(scope)
+          end
         when :fetch
           @storage.fetch(scope, resource_id)
         when :create

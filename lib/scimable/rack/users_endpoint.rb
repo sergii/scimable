@@ -1,0 +1,130 @@
+# frozen_string_literal: true
+
+require_relative "resource_endpoint"
+require_relative "../user_data"
+
+module Scimable
+  module Rack
+    # Host snapshots use native symbol keys; only enabled attributes are exposed.
+    class UsersEndpoint < ResourceEndpoint
+      Wire = Protocol::UserWire
+
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false)
+        unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active].all? { |value| value.equal?(true) || value.equal?(false) }
+          raise ArgumentError, "Invalid Users endpoint configuration"
+        end
+        unless groups_path.nil? || (groups_path.is_a?(String) && groups_path.ascii_only? &&
+            groups_path.bytesize <= 2048 && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(groups_path))
+          raise ArgumentError, "Invalid Groups collection path"
+        end
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error)
+        @groups_path = groups_path&.dup&.freeze
+        @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
+      end
+
+      def discovery_options
+        @options.merge(groups_path: @groups_path).freeze
+      end
+
+      private
+
+      def resource_type = :user
+
+      def dispatch_operation(operation, id, query, collection, dispatch, env)
+        projection = projection_for(query)
+        query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
+        case operation
+        when :list
+          list_query = parse_list_query(query)
+          rows, total = collection_page(list_query, collection, dispatch)
+          list_response(rows, list_query.start_index, total) { |row| projection.call(row) }
+        when :fetch
+          Protocol::GroupWire.keys(query, [])
+          json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
+        when :create, :replace, :patch
+          Protocol::GroupWire.keys(query, [])
+          body = read_body(env)
+          body = without_read_only_groups(body) if @groups_path && operation != :patch
+          reject_group_patch(body) if @groups_path && operation == :patch
+          payload = operation == :patch ? Wire.patch(body, expected_id: id, reference_root: collection, **@options) : Wire.replacement(body, expected_id: id, reference_root: collection, **@options)
+          native_payload = operation == :patch ? UserData.patch_from_wire(payload) : UserData.from_wire(payload)
+          document = resource(dispatch.call(payload: native_payload), collection, expected_id: id)
+          headers = operation == :create ? { "location" => document.fetch("meta").fetch("location") } : {}
+          json(operation == :create ? 201 : 200, projection.call(document), headers)
+        when :remove
+          Protocol::GroupWire.keys(query, [])
+          dispatch.call
+          [204, { "cache-control" => "no-store" }, []]
+        end
+      end
+
+      def projection_for(query)
+        Protocol::AttributeProjection.new(query, core_schema: Wire::USER,
+          extensions: @options.fetch(:enterprise_attributes) ? [Protocol::EnterpriseUserAttributes::URN] : [])
+      end
+
+      def parse_list_query(query)
+        start, count, filter = Wire.list_query(query, external_ids: @options.fetch(:external_ids))
+        attribute, value = filter if filter
+        ListQuery.new(start_index: start, count: count, attribute: attribute && { "userName" => :user_name, "externalId" => :external_id }.fetch(attribute), value: value)
+      end
+
+      def filter_value(row, attribute)
+        row[{ user_name: "userName", external_id: "externalId" }.fetch(attribute)]
+      end
+
+      # RFC 7644 ignores read-only attributes in replacement documents.
+      def without_read_only_groups(body)
+        return body unless body.is_a?(Hash)
+        keys = body.keys.select { |key| key.casecmp?("groups") }
+        Wire.fail_wire("Duplicate groups attribute", "invalidValue") if keys.size > 1
+        body.except(*keys)
+      end
+
+      def reject_group_patch(body)
+        return unless body.is_a?(Hash) && body["Operations"].is_a?(Array)
+        body["Operations"].each do |op|
+          next unless op.is_a?(Hash)
+          path = op["path"]
+          value = op["value"]
+          if (path.is_a?(String) && /\Agroups(?:\z|[.\[])/i.match?(path)) ||
+              (!op.key?("path") && value.is_a?(Hash) && value.keys.any? { |key| key.casecmp?("groups") })
+            Wire.fail_wire("Groups is read-only", "mutability")
+          end
+        end
+      end
+
+      def group_projection(row)
+        ids = row["group_ids"]
+        unless ids.is_a?(Array) && ids.all? { |id| id.is_a?(String) && id.ascii_only? && ID.match?(id) } && ids.uniq.size == ids.size
+          raise TypeError, "Invalid adapter group projection"
+        end
+        ids.map { |id| { "value" => id, "$ref" => "#{@groups_path}/#{id}", "type" => "direct" } }
+      end
+
+      def resource(row, collection, expected_id: nil)
+        row = UserData.to_wire(row)
+        unless row.is_a?(Hash) && row["id"].is_a?(String) && row["id"].ascii_only? && ID.match?(row["id"]) &&
+            (!expected_id || expected_id == row["id"]) && row.key?("userName") && (row.key?("active") ? (row["active"].equal?(true) || row["active"].equal?(false)) : @options.fetch(:allow_unassigned_active))
+          raise TypeError, "Invalid adapter snapshot"
+        end
+        id = row.fetch("id")
+        allowed = Wire.fields(**@options.except(:allow_unassigned_active))
+        extension = Protocol::EnterpriseUserAttributes::URN
+        schemas = [Wire::USER]
+        schemas << extension if @options.fetch(:enterprise_attributes) && row.key?(extension)
+        document = Wire.replacement(row.slice(*allowed).merge("schemas" => schemas), default_active: false, **@options)
+        schemas = [Wire::USER]
+        if document.key?(extension)
+          schemas << extension
+          manager = document.dig(extension, "manager")
+          manager["$ref"] = "#{collection}/#{manager.fetch("value")}" if manager
+        end
+        document["groups"] = group_projection(row) if @groups_path
+        document.merge("schemas" => schemas, "id" => id, "meta" => { "resourceType" => "User", "location" => "#{collection}/#{id}" })
+      rescue Protocol::WireError
+        raise TypeError, "Invalid adapter snapshot"
+      end
+    end
+  end
+end

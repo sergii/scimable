@@ -1,0 +1,42 @@
+name: PostgreSQL offline bootstrap
+on:
+  push:
+    branches: [production-readiness/postgresql]
+    paths: ['.github/workflows/postgresql-bootstrap.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+      - name: Export official PostgreSQL image and Ruby driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/postgresql-offline"
+          mkdir -p "$out"
+          image=postgres:17.12-trixie
+          docker pull --platform linux/amd64 "$image"
+          docker image inspect "$image" --format '{{json .RepoDigests}}' > "$out/image-digests.json"
+          docker run --rm "$image" postgres --version > "$out/postgres-version.txt"
+          id=$(docker create "$image")
+          trap 'docker rm "$id" >/dev/null' EXIT
+          docker export "$id" | gzip -1 > "$out/postgres-rootfs.tar.gz"
+          cd "$out"
+          gem fetch pg --version 1.7.1 --platform x86_64-linux
+          gem install --local --no-document pg-1.7.1-x86_64-linux.gem
+          ruby -rpg -e 'puts PG::VERSION; puts PG.library_version' > pg-version.txt
+          sha256sum *.gz *.gem *.txt *.json > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: postgresql-offline-linux-amd64
+          path: ${{ runner.temp }}/postgresql-offline/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3

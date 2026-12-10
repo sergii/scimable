@@ -1,6 +1,8 @@
 name: Quint experiment
 
 on:
+  push:
+    branches: [experiment/formal-verification]
   pull_request:
     paths:
       - 'formal/**'
@@ -17,8 +19,6 @@ jobs:
   acceptance:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    env:
-      QUINT_TOOLCHAIN_DIR: ${{ runner.temp }}/quint-toolchain
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -34,7 +34,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: quint-0.35.0-linux-amd64
-          path: ${{ runner.temp }}/quint-toolchain/quint
+          path: ~/.cache/scimable/quint/0.35.0/quint
           if-no-files-found: error
           retention-days: 3
           compression-level: 0

@@ -2,7 +2,7 @@
 
 require "minitest/autorun"
 require "scimable"
-require_relative "../../tools/quint_connect/lib/quint_connect"
+require_relative "../../tools/quintable/lib/quintable"
 
 class GroupMembershipReplayTest < Minitest::Test
   TRACE = File.expand_path("../../formal/traces/group_membership.synthetic.itf.json", __dir__)
@@ -22,7 +22,7 @@ class GroupMembershipReplayTest < Minitest::Test
       "removeAlice" => ->(_) { change(remove: ["alice"]) },
       "rejectBob" => ->(_) { assert_raises(Scimable::InvalidRequest) { change(add: ["bob"]) } }
     }.merge(actions)
-    QuintConnect::Replay.new(actions: handlers, observe: -> { { "member" => @members.include?("alice") } })
+    Quintable::Replay.new(actions: handlers, observe: -> { { "member" => @members.include?("alice") } })
   end
 
   def change(**changes)
@@ -35,7 +35,7 @@ class GroupMembershipReplayTest < Minitest::Test
   end
 
   def test_detects_broken_implementation
-    assert_raises(QuintConnect::Divergence) do
+    assert_raises(Quintable::Divergence) do
       replay("addAlice" => ->(_) {}).run_file(TRACE)
     end
   end
@@ -43,16 +43,16 @@ class GroupMembershipReplayTest < Minitest::Test
   def test_rejects_unknown_action_before_execution
     trace = JSON.parse(File.read(TRACE))
     trace.fetch("states").last["mbt::actionTaken"] = "unknown"
-    assert_raises(QuintConnect::UnknownAction) { replay.run(trace) }
+    assert_raises(Quintable::UnknownAction) { replay.run(trace) }
     assert_empty @members
   end
 
   def test_rejects_empty_trace
-    assert_raises(QuintConnect::InvalidTrace) { replay.run("states" => []) }
+    assert_raises(Quintable::InvalidTrace) { replay.run("states" => []) }
   end
 
   def test_checks_initial_state
-    assert_raises(QuintConnect::Divergence) do
+    assert_raises(Quintable::Divergence) do
       replay("init" => ->(_) { @members = ["alice"] }).run_file(TRACE)
     end
   end

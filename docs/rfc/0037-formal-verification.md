@@ -26,7 +26,7 @@ Keep all tooling outside the packaged runtime; no new runtime dependencies.
 
 ## Extraction
 
-The generic runner is developed under tools/quint_connect as an independent
+The generic runner is developed under tools/quintable as an independent
 Ruby library. Scimable-specific models, trace fixtures and adapters stay in
 Scimable. Extract after a real Quint-generated trace, a non-SCIM example,
 a version-pinned compatibility test, and a mutation test demonstrate the API.
@@ -36,3 +36,7 @@ The initial synthetic fixture and candidate model are not proof or actual
 Quint compatibility evidence. No required CI gate or release claim changes
 until genuine trace generation and negative controls pass. Track model
 checking bounds, proof status and replay coverage independently.
+
+## Naming and local-first development
+
+Use Quintable as the provisional independent name. Keep local Ruby tests and offline replay first; pin the Quint CLI and evaluator, verify downloaded artifacts, and generate fresh traces before claiming compatibility. Do not duplicate quint_driver's evaluator or Hegel integration without evidence. GitHub CI independently checks locally developed changes. DNS restrictions currently prevent installing the Quint CLI in the local environment.

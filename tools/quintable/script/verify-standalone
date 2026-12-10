@@ -10,10 +10,16 @@ ruby test/quintable_test.rb
 ruby test/lean_audit_test.rb
 gem build quintable.gemspec --output "$tmp/quintable.gem"
 # Do not inherit the consumer's Bundler or load path.
-unset RUBYOPT RUBYLIB BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_VERSION
+unset RUBYOPT RUBYLIB
+# Bundler also injects BUNDLE_LOCKFILE, BUNDLER_SETUP and other environment
+# variables; clear all of them for the isolated installed-gem smoke test.
+while IFS='=' read -r key _; do
+  case "$key" in BUNDLE_*|BUNDLER_*) unset "$key" ;; esac
+done < <(env)
 export GEM_HOME="$tmp/gems" GEM_PATH="$tmp/gems"
-gem install --local --ignore-dependencies --no-document "$tmp/quintable.gem"
-example=$(ruby -rquintable -e 'print Gem.loaded_specs.fetch("quintable").full_gem_path')/examples
+# Invoke RubyGems with the same Ruby executable rather than a PATH binstub.
+ruby -rrubygems/gem_runner -e 'Gem::GemRunner.new.run(ARGV)' -- install --local --ignore-dependencies --no-document --install-dir "$GEM_HOME" "$tmp/quintable.gem"
+example=$(ruby -rquintable -e 'path = Gem.loaded_specs.fetch("quintable").full_gem_path; abort "Gem escaped isolated installation" unless path.start_with?(ENV.fetch("GEM_HOME") + "/"); print path')/examples
 cd "$tmp"
 mkdir traces
 "$quint" typecheck "$example/counter.qnt"

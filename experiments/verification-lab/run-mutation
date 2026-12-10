@@ -32,3 +32,6 @@ run baseline
 cp "$root/test/property_based/scoped_contracts_test.rb" "$tmp/test/"
 printf '\nScopedContractsPropertyTest.cover Scimable::GroupMemberships\n' >> "$tmp/test/scoped_contracts_test.rb"
 run enhanced
+cp "$root/test/property_based/membership_boundaries_test.rb" "$tmp/test/"
+printf '\nMembershipBoundariesTest.cover Scimable::GroupMemberships\n' >> "$tmp/test/membership_boundaries_test.rb"
+run boundaries

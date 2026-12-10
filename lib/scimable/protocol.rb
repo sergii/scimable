@@ -10,3 +10,5 @@ require_relative "protocol/user_wire"
 require_relative "protocol/attribute_projection"
 
 require_relative "protocol/search_request"
+
+require_relative "protocol/built_in_schemas"

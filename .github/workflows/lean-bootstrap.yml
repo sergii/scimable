@@ -1,0 +1,49 @@
+name: Lean offline bootstrap
+
+on:
+  push:
+    branches: [experiment/formal-verification]
+    paths: ['.github/workflows/lean-bootstrap.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch pinned official Lean distribution
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 300 --output "$RUNNER_TEMP/lean.tar.zst" https://github.com/leanprover/lean4/releases/download/v4.35.0/lean-4.35.0-linux.tar.zst
+          printf '%s  %s\n' 7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d "$RUNNER_TEMP/lean.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+      - name: Export minimal Init-only Lean compiler
+        run: |
+          set -euo pipefail
+          full="$RUNNER_TEMP/lean-4.35.0-linux"
+          minimal="$RUNNER_TEMP/lean-minimal"
+          mkdir -p "$minimal/bin" "$minimal/lib/lean"
+          cp -a "$full/bin/lean" "$minimal/bin/"
+          cp -a "$full"/lib/lean/Init* "$full"/lib/lean/*.so* "$minimal/lib/lean/"
+          shopt -s nullglob
+          libs=("$full"/lib/*.so*)
+          if (( ${#libs[@]} )); then cp -a "${libs[@]}" "$minimal/lib/"; fi
+          printf '%s\n' 'import Init' 'theorem smoke (n : Nat) : n = n := rfl' '#print axioms smoke' > "$RUNNER_TEMP/Smoke.lean"
+          "$minimal/bin/lean" --version
+          "$minimal/bin/lean" "$RUNNER_TEMP/Smoke.lean"
+          printf '%s\n' 'source=lean-4.35.0-linux.tar.zst' 'source_sha256=7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d' 'scope=Init-only standalone compiler; not Veil or Lake' > "$minimal/PROVENANCE"
+          (cd "$minimal" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum --check --quiet SHA256SUMS)
+          tar --zstd -cf "$RUNNER_TEMP/lean-minimal.tar.zst" -C "$RUNNER_TEMP" lean-minimal
+          sha256sum "$RUNNER_TEMP/lean-minimal.tar.zst" | tee "$RUNNER_TEMP/lean-minimal.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lean-4.35.0-init-only-linux-amd64
+          path: |
+            ${{ runner.temp }}/lean-minimal.tar.zst
+            ${{ runner.temp }}/lean-minimal.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

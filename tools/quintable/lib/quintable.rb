@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require "json"
-require "set"
+require "set" unless defined?(Set)
 
 module Quintable
-  VERSION = "0.0.1.alpha2"
+  VERSION = "0.0.1.alpha3"
   class InvalidTrace < StandardError; end
   class UnknownAction < StandardError; end
   class Divergence < StandardError; end
@@ -12,10 +12,26 @@ module Quintable
   module ITF
     module_function
 
+    # JSON parsers on supported Ruby versions can otherwise silently accept
+    # duplicate object keys, changing the meaning of a trace.
+    class UniqueObject < Hash
+      def []=(key, value)
+        raise InvalidTrace, "Duplicate JSON object key #{key.inspect}" if key?(key)
+        super
+      end
+    end
+
+    def parse(text)
+      JSON.parse(text, object_class: UniqueObject, create_additions: false)
+    rescue JSON::ParserError => error
+      raise InvalidTrace, error.message
+    end
+
     def decode(value)
       case value
       when Array then value.map { |item| decode(item) }
       when Hash
+        raise InvalidTrace, "ITF object keys must be strings" unless value.keys.all? { |key| key.is_a?(String) }
         tags = value.keys.grep(/^#/)
         return value.transform_values { |item| decode(item) } if tags.empty?
         raise InvalidTrace, "Invalid ITF tag shape" unless value.size == 1
@@ -43,14 +59,16 @@ module Quintable
         else
           raise InvalidTrace, "Unsupported ITF tag #{tag}"
         end
-      else value
+      when String, Integer, TrueClass, FalseClass, NilClass then value
+      else raise InvalidTrace, "Unsupported ITF value type #{value.class}"
       end
     end
 
     def picks(record)
       raise InvalidTrace, "Invalid nondeterministic picks" unless record.is_a?(Hash)
+      raise InvalidTrace, "Pick keys must be strings" unless record.keys.all? { |key| key.is_a?(String) }
       record.each_with_object({}) do |(key, option), result|
-        unless option.is_a?(Hash) && option.keys.sort == %w[tag value]
+        unless option.is_a?(Hash) && option.size == 2 && option.key?("tag") && option.key?("value")
           raise InvalidTrace, "Invalid pick option for #{key}"
         end
         case option.fetch("tag")
@@ -69,6 +87,7 @@ module Quintable
     METADATA = ["#meta", ACTION, PICKS].freeze
 
     def initialize(actions:, observe:)
+      raise ArgumentError, "Actions must be a Hash" unless actions.is_a?(Hash)
       @actions = actions.dup.freeze
       @observe = observe
       unless @actions.keys.all? { |key| key.is_a?(String) } &&
@@ -79,14 +98,20 @@ module Quintable
     end
 
     def run_file(path)
-      run(JSON.parse(File.read(path)))
-    rescue JSON::ParserError => error
-      raise InvalidTrace, error.message
+      run(ITF.parse(File.read(path)))
     end
 
     def run(trace)
       states = trace.is_a?(Hash) && trace["states"]
       raise InvalidTrace, "Nonempty states array required" unless states.is_a?(Array) && !states.empty?
+
+      declared = trace["vars"] if trace.key?("vars")
+      if trace.key?("vars")
+        unless declared.is_a?(Array) && declared.all? { |key| key.is_a?(String) } && declared.uniq == declared && declared.include?(ACTION) && declared.include?(PICKS) && !declared.include?("#meta")
+          raise InvalidTrace, "Invalid ITF variable declaration"
+        end
+        declared = declared - [ACTION, PICKS]
+      end
 
       # Preflight every step before invoking any application action.
       steps = states.map.with_index do |state, index|
@@ -97,6 +122,15 @@ module Quintable
         raise InvalidTrace, "Invalid init action at step #{index}" unless (action == "init") == index.zero?
         expected = state.reject { |key, _| METADATA.include?(key) }
         raise InvalidTrace, "No observable state at step #{index}" if expected.empty?
+        unless expected.keys.all? { |key| key.is_a?(String) } && (!declared || expected.keys.sort == declared.sort)
+          raise InvalidTrace, "Observable variables differ from declaration at step #{index}"
+        end
+        if state.key?("#meta")
+          meta = state["#meta"]
+          unless meta.is_a?(Hash) && (!meta.key?("index") || meta["index"].eql?(index))
+            raise InvalidTrace, "Invalid state index at step #{index}"
+          end
+        end
         handler = @actions.fetch(action) { raise UnknownAction, "Unregistered action #{action.inspect} at step #{index}" }
         [action, handler, ITF.picks(state[PICKS]), ITF.decode(expected)]
       end

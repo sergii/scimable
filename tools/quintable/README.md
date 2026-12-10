@@ -11,7 +11,8 @@ Use a fresh implementation per trace. The observer returns decoded Ruby values
 with the original model variable names. Maps and records become Hash, tuples
 and lists become Array, sets become Set, big integers become Integer. Sum types
 remain records; `Some` picks are decoded and `None` picks are omitted. Unknown
-ITF tags fail before any action executes. This is a projection, not a lossless
+ITF tags, duplicate JSON keys, inconsistent declared variables and invalid
+state indices fail before any action executes. This is a projection, not a lossless
 ITF codec. Snapshots in diagnostics must contain synthetic data only.
 
 ## Standalone acceptance

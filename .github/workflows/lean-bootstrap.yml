@@ -8,6 +8,7 @@ on:
       - 'formal/**'
       - 'tools/quintable/**'
       - 'script/run-verification-report'
+      - 'script/verification_sources.rb'
       - 'test/model_based/verification_report_test.rb'
       - 'script/run-lean-proofs'
       - 'script/lean-toolchain'
@@ -28,6 +29,10 @@ jobs:
         with:
           bundler: "4.0.20"
           bundler-cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Fetch pinned official Lean distribution
         run: |
           set -euo pipefail

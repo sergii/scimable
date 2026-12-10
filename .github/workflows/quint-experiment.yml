@@ -30,6 +30,10 @@ jobs:
           bundler-cache: true
       - name: Syntax check
         run: bash -n script/quint-toolchain && bash -n script/run-quint-mbt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Download pinned release
         id: bootstrap
         run: bash script/quint-toolchain fetch

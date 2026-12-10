@@ -4,6 +4,7 @@ require "minitest/autorun"
 require "json"
 require "digest"
 require "yaml"
+require_relative "../../script/verification_sources"
 
 class VerificationReportTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
@@ -17,9 +18,7 @@ class VerificationReportTest < Minitest::Test
       assert_equal "passed", report.fetch("standalone_package")
       catalog = YAML.safe_load_file(File.join(ROOT, "formal/invariants.yml")).fetch("invariants")
       assert_equal catalog.map { |row| row.fetch("id") }, report.fetch("invariants").map { |row| row.fetch("id") }
-      report.fetch("source_sha256").each do |path, hash|
-        assert_equal hash, Digest::SHA256.file(File.join(ROOT, path)).hexdigest
-      end
+      assert_equal VerificationSources.hashes(ROOT), report.fetch("source_sha256")
       report.fetch("invariants").each do |row|
         assert_equal "passed", row.fetch("bounded_status")
         assert_operator row.fetch("bounded_depth"), :>=, 5

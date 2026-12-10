@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "tempfile"
 require_relative "../lib/quintable"
 
 class QuintableTest < Minitest::Test
@@ -52,5 +53,47 @@ class QuintableTest < Minitest::Test
     input.fetch("states").last["balance"] = { "#bad" => 3 }
     assert_raises(Quintable::InvalidTrace) { runner.run(input) }
     assert_nil @balance
+  end
+  def test_rejects_duplicate_json_keys_even_in_nested_objects
+    ['{"states":[],"states":[]}', '{"nested":{"a":1,"a":2}}'].each do |json|
+      assert_raises(Quintable::InvalidTrace) { Quintable::ITF.parse(json) }
+    end
+    Tempfile.create("trace") do |file|
+      file.write('{"states":[],"states":[]}')
+      file.flush
+      assert_raises(Quintable::InvalidTrace) { runner.run_file(file.path) }
+      assert_nil @balance
+    end
+  end
+
+  def test_rejects_non_itf_ruby_values
+    [{ :key => 1 }, Float::INFINITY, 1.5, :symbol, Object.new].each do |value|
+      assert_raises(Quintable::InvalidTrace) { Quintable::ITF.decode(value) }
+    end
+    assert_raises(Quintable::InvalidTrace) { Quintable::ITF.picks({ :key => {} }) }
+    assert_raises(Quintable::InvalidTrace) { Quintable::ITF.picks({ "x" => { :tag => "Some", "value" => 1 } }) }
+  end
+
+  def test_checks_declared_variables_before_execution
+    input = trace.merge("vars" => %w[balance mbt::actionTaken mbt::nondetPicks])
+    assert_equal 2, runner.run(input)
+    [[], %w[balance balance mbt::actionTaken mbt::nondetPicks], %w[other mbt::actionTaken mbt::nondetPicks], nil].each do |vars|
+      assert_raises(Quintable::InvalidTrace) { runner.run(input.merge("vars" => vars)) }
+      assert_nil @balance
+    end
+    input.fetch("states").last["extra"] = 1
+    assert_raises(Quintable::InvalidTrace) { runner.run(input) }
+    assert_nil @balance
+  end
+
+  def test_checks_state_index_before_execution
+    input = trace
+    input.fetch("states").last["#meta"] = { "index" => 0 }
+    assert_raises(Quintable::InvalidTrace) { runner.run(input) }
+    assert_nil @balance
+  end
+
+  def test_invalid_action_registry
+    assert_raises(ArgumentError) { Quintable::Replay.new(actions: [], observe: -> {}) }
   end
 end

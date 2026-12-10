@@ -19,11 +19,9 @@ quint = IO.popen(["bash", "script/quint-toolchain", "path"], &:read).strip
 abort "Quint unavailable" unless $?.success? && File.executable?(quint)
 ruby = RbConfig.ruby
 
-# Capture the exact local source set; changed source cannot inherit a pass.
-hashes = lambda do
-  paths = Dir.glob(["formal/**/*.{qnt,lean,yml,json}", "lib/**/*.rb", "test/model_based/*.rb", "tools/quintable/**/*", "script/run-quint*", "script/run-lean-proofs", "script/quint-toolchain", "script/run-verification-report"]).select { |path| File.file?(path) }.sort
-  paths.to_h { |path| [path, Digest::SHA256.file(path).hexdigest] }
-end
+# Capture the exact local source set; changed or omitted sources cannot inherit a pass.
+require_relative "verification_sources"
+hashes = -> { VerificationSources.hashes(root) }
 source_hashes = hashes.call
 
 def run!(*command, env: {})

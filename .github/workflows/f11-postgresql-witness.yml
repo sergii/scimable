@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'experiments/postgresql/concurrency_witness_test.rb'
+      - 'experiments/postgresql/commit_ambiguity_witness_test.rb'
       - 'experiments/postgresql/adapter.rb'
       - 'experiments/postgresql/transaction.rb'
       - 'experiments/postgresql/schema.sql'
@@ -53,6 +54,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/f11-witness"
           python3 formal/oracles/reference_membership.py | tee "$RUNNER_TEMP/f11-witness/oracle.json"
           ruby -Ilib experiments/postgresql/concurrency_witness_test.rb | tee "$RUNNER_TEMP/f11-witness/witness.txt"
+          ruby -Ilib experiments/postgresql/commit_ambiguity_witness_test.rb | tee "$RUNNER_TEMP/f11-witness/commit-ambiguity.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

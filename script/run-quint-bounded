@@ -35,7 +35,7 @@ def check(quint, model, name, properties, depth, directory)
   status = $?
   log = File.read(log_path)
   elapsed = (1000 * (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start)).round
-  data = File.file?(result_path) ? JSON.parse(File.read(result_path)) : {}
+  data = File.file?(result_path) ? JSON.parse(File.read(result_path, encoding: "UTF-8")) : {}
   matched = status && data["main"] == name && data["invariants"].is_a?(Array) && data["invariants"].sort == properties.sort
   outcome = if matched && status.success? && data["status"] == "ok" && data["errors"] == []
     "passed"

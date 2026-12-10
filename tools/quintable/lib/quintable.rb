@@ -99,7 +99,7 @@ module Quintable
     end
 
     def run_file(path)
-      run(ITF.parse(File.read(path)))
+      run(ITF.parse(File.read(path, encoding: "UTF-8")))
     end
 
     def run(trace)

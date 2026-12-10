@@ -8,7 +8,7 @@ require_relative "../../tools/quintable/lib/quintable/lean_audit"
 class LeanEvidenceTest < Minitest::Test
   if ENV.key?("SCIMABLE_LEAN_EVIDENCE")
     def test_independent_reference_evidence
-      report = JSON.parse(File.read(ENV.fetch("SCIMABLE_LEAN_EVIDENCE")))
+      report = JSON.parse(File.read(ENV.fetch("SCIMABLE_LEAN_EVIDENCE"), encoding: "UTF-8"))
       assert_equal 1, report.fetch("schema_version")
       assert_equal "passed", report.fetch("status")
       assert_equal "independent_reference_theorems", report.fetch("mode")

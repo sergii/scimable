@@ -39,8 +39,8 @@ Dir.mktmpdir("scimable-verification-") do |directory|
   run!("bash", "tools/quintable/script/verify-standalone", quint)
   abort "Source changed during verification" unless hashes.call == source_hashes
 
-  bounded = JSON.parse(File.read(bounded_path))
-  reference = JSON.parse(File.read(lean_path))
+  bounded = JSON.parse(File.read(bounded_path, encoding: "UTF-8"))
+  reference = JSON.parse(File.read(lean_path, encoding: "UTF-8"))
   catalog = YAML.safe_load_file("formal/invariants.yml").fetch("invariants")
   rows = catalog.map do |row|
     model = File.basename(row.fetch("model"), ".qnt")

@@ -11,7 +11,7 @@ class VerificationReportTest < Minitest::Test
 
   if ENV.key?("SCIMABLE_VERIFICATION_REPORT")
     def test_current_report_does_not_promote_unverified_claims
-      report = JSON.parse(File.read(ENV.fetch("SCIMABLE_VERIFICATION_REPORT")))
+      report = JSON.parse(File.read(ENV.fetch("SCIMABLE_VERIFICATION_REPORT"), encoding: "UTF-8"))
       assert_equal "evaluated_gates_passed", report.fetch("status")
       assert_equal false, report.fetch("coverage_complete")
       assert_equal "passed", report.fetch("mbt_suite")

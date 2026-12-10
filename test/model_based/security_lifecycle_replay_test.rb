@@ -215,7 +215,7 @@ class SecurityLifecycleReplayTest < Minitest::Test
         actions = []
         states_count = 0
         paths.each do |path|
-          trace = JSON.parse(File.read(path))
+          trace = JSON.parse(File.read(path, encoding: "UTF-8"))
           states = trace.fetch("states")
           assert_operator states.size, :>, 1
           actions.concat(states.map { |state| state.fetch("mbt::actionTaken") })

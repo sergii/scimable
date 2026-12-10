@@ -98,6 +98,18 @@ class QuintableTest < Minitest::Test
     assert_nil @balance
   end
 
+  def test_replays_utf8_trace_independent_of_default_external_encoding
+    city = "\u041a\u0438\u0457\u0432"
+    input = { "states" => [{ "mbt::actionTaken" => "init", "mbt::nondetPicks" => {}, "city" => city }] }
+    replay = Quintable::Replay.new(actions: { "init" => ->(_) {} }, observe: -> { { "city" => city } })
+    Tempfile.create("utf8-trace") do |file|
+      file.binmode
+      file.write(JSON.generate(input))
+      file.flush
+      assert_equal 1, replay.run_file(file.path)
+    end
+  end
+
   def test_invalid_action_registry
     assert_raises(ArgumentError) { Quintable::Replay.new(actions: [], observe: -> {}) }
   end

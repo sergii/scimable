@@ -1,0 +1,229 @@
+name: Veil offline bootstrap
+
+on:
+  push:
+    branches: [experiment/formal-verification]
+    paths: ['.github/workflows/veil-bootstrap.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      QUINT_HOME: ${{ github.workspace }}/.veil-offline
+      ELAN_HOME: ${{ github.workspace }}/.veil-offline/veil/elan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download verified Quint
+        run: bash script/quint-toolchain fetch
+      - name: Bootstrap pinned workspace using upstream proof smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          quint=$(bash script/quint-toolchain path)
+          mkdir -p "$RUNNER_TEMP/veil-smoke" "$QUINT_HOME"
+          cd "$RUNNER_TEMP/veil-smoke"
+          base=https://raw.githubusercontent.com/quint-co/quint/8f5ca049111972f3cb64e7b4e5c18e71275b4dd3/quint/testFixture/veil
+          curl --fail --location --retry 2 --output semaphore.qnt "$base/semaphore.qnt"
+          curl --fail --location --retry 2 --output semaphore_proofs.lean "$base/semaphore_proofs.lean"
+          test "$(git hash-object semaphore.qnt)" = 901cdf7520b416077b29e0fb37438a829453c448
+          test "$(git hash-object semaphore_proofs.lean)" = 07cf56d9087ef96f09d3c0039e1e20b72dfdde7d
+          "$quint" verify --backend veil --main semaphore --invariants mutex --proofs semaphore_proofs.lean semaphore.qnt 2>&1 | tee smoke.log
+          grep -F 'mutex is proved' smoke.log
+          grep -F 'Every proof checks' smoke.log
+          test -x "$ELAN_HOME/bin/elan"
+          "$ELAN_HOME/bin/elan" --version
+          find "$QUINT_HOME/veil" -name .quint-built -print | grep .
+      - name: Export relocatable workspace candidate
+        id: export
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/veil-export"
+          mkdir -p "$out"
+          # Only the isolated public toolchain and workspace; no checkout or credentials.
+          tar --zstd -cf "$RUNNER_TEMP/veil-workspace.tar.zst" -C "$QUINT_HOME" veil
+          split -b 190M -d -a 2 "$RUNNER_TEMP/veil-workspace.tar.zst" "$out/part-"
+          count=$(find "$out" -maxdepth 1 -name 'part-*' | wc -l)
+          test "$count" -le 20
+          (cd "$out" && sha256sum part-* > SHA256SUMS)
+          sha256sum "$RUNNER_TEMP/veil-workspace.tar.zst" | awk '{print $1}' > "$out/archive.sha256"
+          printf '%s\n' 'quint=0.35.0' 'lean=4.35.0' 'veil=57447722e7f25f06c75cff8735d10d41697afc14' 'upstream_smoke=passed' > "$out/PROVENANCE"
+          cp "$RUNNER_TEMP/veil-smoke/smoke.log" "$out/"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veil-bootstrap-manifest
+          path: |
+            ${{ runner.temp }}/veil-export/SHA256SUMS
+            ${{ runner.temp }}/veil-export/archive.sha256
+            ${{ runner.temp }}/veil-export/PROVENANCE
+            ${{ runner.temp }}/veil-export/smoke.log
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 0 }}
+        with:
+          name: veil-workspace-part-00
+          path: ${{ runner.temp }}/veil-export/part-00
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 1 }}
+        with:
+          name: veil-workspace-part-01
+          path: ${{ runner.temp }}/veil-export/part-01
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 2 }}
+        with:
+          name: veil-workspace-part-02
+          path: ${{ runner.temp }}/veil-export/part-02
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 3 }}
+        with:
+          name: veil-workspace-part-03
+          path: ${{ runner.temp }}/veil-export/part-03
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 4 }}
+        with:
+          name: veil-workspace-part-04
+          path: ${{ runner.temp }}/veil-export/part-04
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 5 }}
+        with:
+          name: veil-workspace-part-05
+          path: ${{ runner.temp }}/veil-export/part-05
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 6 }}
+        with:
+          name: veil-workspace-part-06
+          path: ${{ runner.temp }}/veil-export/part-06
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 7 }}
+        with:
+          name: veil-workspace-part-07
+          path: ${{ runner.temp }}/veil-export/part-07
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 8 }}
+        with:
+          name: veil-workspace-part-08
+          path: ${{ runner.temp }}/veil-export/part-08
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 9 }}
+        with:
+          name: veil-workspace-part-09
+          path: ${{ runner.temp }}/veil-export/part-09
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 10 }}
+        with:
+          name: veil-workspace-part-10
+          path: ${{ runner.temp }}/veil-export/part-10
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 11 }}
+        with:
+          name: veil-workspace-part-11
+          path: ${{ runner.temp }}/veil-export/part-11
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 12 }}
+        with:
+          name: veil-workspace-part-12
+          path: ${{ runner.temp }}/veil-export/part-12
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 13 }}
+        with:
+          name: veil-workspace-part-13
+          path: ${{ runner.temp }}/veil-export/part-13
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 14 }}
+        with:
+          name: veil-workspace-part-14
+          path: ${{ runner.temp }}/veil-export/part-14
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 15 }}
+        with:
+          name: veil-workspace-part-15
+          path: ${{ runner.temp }}/veil-export/part-15
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 16 }}
+        with:
+          name: veil-workspace-part-16
+          path: ${{ runner.temp }}/veil-export/part-16
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 17 }}
+        with:
+          name: veil-workspace-part-17
+          path: ${{ runner.temp }}/veil-export/part-17
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 18 }}
+        with:
+          name: veil-workspace-part-18
+          path: ${{ runner.temp }}/veil-export/part-18
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: ${{ fromJSON(steps.export.outputs.count) > 19 }}
+        with:
+          name: veil-workspace-part-19
+          path: ${{ runner.temp }}/veil-export/part-19
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

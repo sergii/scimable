@@ -1,0 +1,136 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "rack/mock"
+require "rack/lint"
+require "scimable/rack"
+
+class RackApplicationTest < Minitest::Test
+  def setup
+    @calls = []
+    @scope = Scimable::Scope.new(tenant_key: "tenant", directory_key: "directory")
+    @authentication = Scimable::Authentication.new(verify: ->(token) {
+      Scimable::AuthenticatedPrincipal.new(scope: @scope, actor_ref: token) if token == "allowed"
+    })
+    @policy = ->(principal:, scope:, **) { principal.scope.equal?(scope) }
+    @discovery_policy = ->(principal:) { principal.scope.equal?(@scope) }
+    @users = { authorize: @policy, adapter: adapter(:user) }
+    @groups = { authorize: @policy, adapter: adapter(:group) }
+  end
+
+  def adapter(type)
+    ->(scope:, operation:, resource_id:, payload:, query:) do
+      @calls << [type, scope, operation, resource_id, payload]
+      row = if type == :user
+        { id: "shared", user_name: "Ada", active: true, group_ids: [] }
+      else
+        { id: "shared", display_name: "Team", member_ids: [] }
+      end
+      case operation
+      when :fetch then resource_id == "shared" ? row : raise(Scimable::NotFound)
+      when :list then Scimable::ListResult.new(rows: query.count.zero? || query.start_index > 1 ? [] : [row], total_results: 1)
+      when :create then payload.merge(id: "new")
+      else raise "Unexpected operation"
+      end
+    end
+  end
+
+  def application(**options)
+    Scimable::Rack::Application.new(authentication: @authentication, authorize_discovery: @discovery_policy,
+      users: @users, groups: @groups, **options)
+  end
+
+  def request(app, path, method: "GET", mount: "/scim/v2", token: "allowed", input: nil)
+    options = { "SCRIPT_NAME" => mount }
+    options["HTTP_AUTHORIZATION"] = "Bearer #{token}" if token
+    if input
+      options["CONTENT_TYPE"] = "application/scim+json"
+      options[:input] = JSON.generate(input)
+    end
+    ::Rack::MockRequest.new(::Rack::Lint.new(app)).request(method, path, options)
+  end
+
+  def document(response, status = 200)
+    assert_equal status, response.status, response.body
+    assert_equal "no-store", response["cache-control"]
+    JSON.parse(response.body)
+  end
+
+  def test_mount_root_and_nonstandard_prefix
+    app = application
+    ["", "/internal/scim/v2"].each do |mount|
+      user = document(request(app, "/Users/shared", mount: mount))
+      group = document(request(app, "/Groups/shared", mount: mount))
+      assert_equal "#{mount}/Users/shared", user.dig("meta", "location")
+      assert_equal "#{mount}/Groups/shared", group.dig("meta", "location")
+      assert_equal "Ada", user.fetch("userName")
+      assert_equal "Team", group.fetch("displayName")
+    end
+    assert @calls.all? { |call| call[1].equal?(@scope) }
+  end
+
+  def test_collection_and_search_routing
+    app = application
+    assert_equal 1, document(request(app, "/Users?count=0")).fetch("totalResults")
+    assert_equal 1, document(request(app, "/Groups/")).fetch("totalResults")
+    search = { schemas: ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"], count: 1 }
+    assert_equal 1, document(request(app, "/Users/.search", method: "POST", input: search)).fetch("totalResults")
+    root = document(request(app, "/.search", method: "POST", input: search))
+    assert_equal 2, root.fetch("totalResults")
+    assert_equal 1, root.fetch("Resources").size
+  end
+
+  def test_discovery_and_prefix_boundaries
+    app = application
+    resources = document(request(app, "/ResourceTypes")).fetch("Resources")
+    assert_equal %w[Group User], resources.map { |row| row.fetch("id") }.sort
+    ["/UsersOther", "/GroupsExtra", "/users", "/Users/extra/path"].each do |path|
+      document(request(app, path), 404)
+    end
+    assert_empty @calls
+  end
+
+  def test_authentication_and_authorization_are_not_bypassed
+    app = application
+    ["/Users", "/Groups/shared", "/ResourceTypes", "/UsersOther"].each do |path|
+      document(request(app, path, token: nil), 401)
+    end
+    denied = application(users: @users.merge(authorize: ->(**) { false }))
+    document(request(denied, "/Users/shared"), 403)
+    assert_empty @calls
+  end
+
+  def test_create_and_location
+    app = application
+    response = request(app, "/Users", method: "POST", input: {
+      schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"], userName: "New"
+    })
+    assert_equal "/scim/v2/Users/new", response["location"]
+    assert_equal "new", document(response, 201).fetch("id")
+  end
+
+  def test_disabled_resources_and_invalid_configuration
+    app = application(groups: nil)
+    document(request(app, "/Groups"), 404)
+    assert_equal ["User"], document(request(app, "/ResourceTypes")).fetch("Resources").map { |row| row.fetch("id") }
+    assert_raises(ArgumentError) { application(users: nil, groups: nil) }
+    assert_raises(ArgumentError) { application(users: @users.merge(authentication: @authentication)) }
+  end
+
+  def test_group_projection_mount_mismatch_fails_closed
+    app = application(users: @users.merge(groups_path: "/scim/v2/Groups"))
+    assert_equal [], document(request(app, "/Users/shared")).fetch("groups")
+    @calls.clear
+    document(request(app, "/Users/shared", mount: "/other"), 500)
+    assert_empty @calls
+  end
+
+  def test_caller_environment_is_preserved
+    app = application
+    env = ::Rack::MockRequest.env_for("/Users/shared", "SCRIPT_NAME" => "/scim/v2", "HTTP_AUTHORIZATION" => "Bearer allowed")
+    original = env.dup
+    status, = app.call(env)
+    assert_equal 200, status
+    assert_equal original, env
+  end
+end

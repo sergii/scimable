@@ -28,6 +28,26 @@ Rails.application.routes.draw do
 end
 ```
 
+
+### Single-root mounting
+
+Alternatively, compose the same resource endpoints and discovery at one mount point. This does not change the host contracts below.
+
+```ruby
+application = Scimable::Rack::Application.new(
+  authentication: authentication,
+  authorize_discovery: discovery_policy,
+  users: { authorize: user_policy, adapter: user_adapter },
+  groups: { authorize: group_policy, adapter: group_adapter }
+)
+
+Rails.application.routes.draw do
+  mount application, at: "/scim/v2"
+end
+```
+
+Use either mounting approach, not both. At least one resource configuration is required. Resource hashes accept the same resource-specific options as the standalone endpoints; authentication and error reporting are configured on the application. If enabled, `groups_path` must equal the actual mount prefix followed by `/Groups`. A mismatched mount fails closed. The application also works as a direct Rack endpoint; no Rails dependency is added.
+
 ## Host contracts
 
 | Callable | Arguments | Return |

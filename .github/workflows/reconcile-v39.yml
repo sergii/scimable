@@ -6,7 +6,7 @@ on:
     paths: ['.github/workflows/reconcile-v39.yml']
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 jobs:
@@ -80,9 +80,34 @@ jobs:
           git log --oneline -2
           git diff --stat fa43e060c895bb7d82c16010501b453170859acb HEAD
           git rev-parse HEAD
-      - name: Publish verified commits to isolated branch only
+      - name: Export verified Git tree entries for authorized connector
         shell: bash
         run: |
           set -euo pipefail
-          git push origin HEAD:refs/heads/tools/v39-verified
-          echo "Verified candidate: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import base64, json, subprocess
+          def git(*args):
+              return subprocess.check_output(['git', *args])
+          base = 'fa43e060c895bb7d82c16010501b453170859acb'
+          previous = base
+          for commit in [git('rev-parse', 'HEAD^').decode().strip(), git('rev-parse', 'HEAD').decode().strip()]:
+              tree = git('rev-parse', commit + '^{tree}').decode().strip()
+              prior_tree = git('rev-parse', previous + '^{tree}').decode().strip()
+              entries = []
+              for path in git('diff', '--name-only', '-z', previous, commit).decode().strip('\0').split('\0'):
+                  row = git('ls-tree', commit, '--', path).decode().strip()
+                  if not row:
+                      entries.append({'path':path,'mode':'100644','type':'blob','sha':None})
+                      continue
+                  meta, name = row.split('\t', 1)
+                  mode, kind, sha = meta.split(' ')
+                  assert kind == 'blob' and name == path
+                  raw = git('cat-file', 'blob', sha)
+                  entries.append({'path':path,'mode':mode,'type':kind,'sha':sha,'base64':base64.b64encode(raw).decode()})
+              payload = base64.b64encode(json.dumps({'base_tree':prior_tree,'tree':tree,'entries':entries}, separators=(',',':')).encode()).decode()
+              print('TREE_START ' + str(len(payload)))
+              for offset in range(0, len(payload), 4000):
+                  print('TREE_CHUNK ' + payload[offset:offset+4000])
+              print('TREE_END')
+              previous = commit
+          PY

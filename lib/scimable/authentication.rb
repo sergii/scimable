@@ -39,6 +39,20 @@ module Scimable
       principal
     end
 
+    # Restrict a credential verifier to a trusted, configured directory binding.
+    # Never derive this binding from an unverified request header or payload.
+    def bound_to(scope)
+      raise ArgumentError, "Invalid required scope" unless scope.instance_of?(Scope)
+
+      Authentication.new(verify: ->(credential) {
+        principal = call(credential)
+        unless principal.scope.tenant_key == scope.tenant_key && principal.scope.directory_key == scope.directory_key
+          raise Forbidden, "Provisioning operation denied"
+        end
+        principal
+      })
+    end
+
     # Compatibility bridge for the existing scope-only provisioning dispatcher.
     # Authentication does not replace the separate authorization collaborator.
     def resolve_scope(credential)

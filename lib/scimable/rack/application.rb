@@ -7,7 +7,10 @@ module Scimable
     # One mountable SCIM root. Resource and discovery endpoints retain their
     # existing authentication, policy, wire validation and adapter contracts.
     class Application < HttpEndpoint
-      def initialize(authentication:, authorize_discovery:, users: nil, groups: nil, on_error: nil)
+      def initialize(authentication:, authorize_discovery:, users: nil, groups: nil, on_error: nil, route_scope: nil)
+        raise ArgumentError, "Invalid authentication" unless authentication.instance_of?(Authentication)
+
+        authentication = authentication.bound_to(route_scope) unless route_scope.nil?
         configure_error_reporter(on_error)
         @users = build_endpoint(UsersEndpoint, users, authentication, on_error)
         @groups = build_endpoint(GroupsEndpoint, groups, authentication, on_error)

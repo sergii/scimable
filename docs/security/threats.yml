@@ -27,9 +27,11 @@
       "threat": "Credential expiry, revocation and wrong route binding",
       "status": "partial",
       "evidence": [
-        "test/authentication_test.rb"
+        "test/authentication_test.rb",
+        "test/scope_binding_test.rb",
+        "test/rack_application_test.rb"
       ],
-      "required": "Real credential lifecycle and routed-scope mismatch before dispatch; issuer/algorithm/audience/type/key-rotation and ambiguous binding tests for JWT integration"
+      "required": "Real credential lifecycle and routed-scope mismatch before dispatch; issuer/algorithm/audience/type/key-rotation and ambiguous binding tests for JWT integration; dynamic route resolution and production integration remain open; static binding covered by focused tests."
     },
     {
       "id": "T04",

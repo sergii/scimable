@@ -122,3 +122,7 @@ Enforce TLS, limits, credential lifecycle, scoped database constraints, transact
 Equality filters only (`userName`, `displayName`, optional `externalId`); bounded PATCH, including supported Entra-style active strings and filtered email replacement; attribute projection and POST search. Root search supports resource type equality only. Discovery is authenticated and advertises conservative capabilities. References are relative. Body limit 128 KiB, query/credential 8 KiB, 100 PATCH operations, 1,000 members per wire array. No full filter/PATCH grammar, bulk, nested groups, ETags or password sync.
 
 Verify the intended real provider and production host before deployment. The [PostgreSQL experiment](../../experiments/postgresql/README.md) covers core Users and Groups in a disposable database, not a complete production adapter.
+
+### Optional static directory binding
+
+For a SCIM mount dedicated to one directory, pass a trusted configured `Scimable::Scope` as `route_scope:` to `Scimable::Rack::Application.new`. For standalone endpoints, use `authentication.bound_to(scope)`. The verifier checks both keys after credential authentication; an authenticated mismatched credential receives 403. The host must map the route to the correct configured binding; headers and payload fields cannot override it. Leave the option unset for a shared endpoint whose verifier determines scope from each credential. This does not enforce database scoping or implement dynamic route resolution.

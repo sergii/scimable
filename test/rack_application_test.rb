@@ -125,6 +125,46 @@ class RackApplicationTest < Minitest::Test
     assert_empty @calls
   end
 
+  def test_configured_route_scope_matches_both_keys
+    same_binding = Scimable::Scope.new(tenant_key: "tenant", directory_key: "directory")
+    app = application(route_scope: same_binding)
+    document(request(app, "/Users/shared"))
+    document(request(app, "/Groups/shared"))
+    document(request(app, "/ResourceTypes"))
+    @calls.clear
+
+    [Scimable::Scope.new(tenant_key: "other", directory_key: "directory"),
+     Scimable::Scope.new(tenant_key: "tenant", directory_key: "other")].each do |scope|
+      denied = application(route_scope: scope, authorize_discovery: ->(**) { flunk "Unexpected discovery authorization" },
+        users: @users.merge(authorize: ->(**) { flunk "Unexpected user authorization" }),
+        groups: @groups.merge(authorize: ->(**) { flunk "Unexpected group authorization" }))
+      ["/Users/shared", "/Groups/shared", "/ResourceTypes", "/Schemas", "/Unknown"].each do |path|
+        document(request(denied, path), 403)
+      end
+      search = { schemas: ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"] }
+      ["/.search", "/Users/.search", "/Groups/.search"].each do |path|
+        document(request(denied, path, method: "POST", input: search), 403)
+      end
+      document(request(denied, "/Users", token: nil), 401)
+    end
+    assert_empty @calls
+  end
+
+  def test_route_binding_does_not_trust_headers
+    denied = application(route_scope: Scimable::Scope.new(tenant_key: "tenant", directory_key: "other"))
+    response = ::Rack::MockRequest.new(::Rack::Lint.new(denied)).get("/Users/shared",
+      "SCRIPT_NAME" => "/scim/v2", "HTTP_AUTHORIZATION" => "Bearer allowed",
+      "HTTP_X_TENANT_ID" => "tenant", "HTTP_X_DIRECTORY_ID" => "directory", "HTTP_USER_AGENT" => "Okta")
+    document(response, 403)
+    assert_empty @calls
+  end
+
+  def test_route_binding_rejects_invalid_configuration
+    [false, {}, "tenant"].each do |scope|
+      assert_raises(ArgumentError) { application(route_scope: scope) }
+    end
+  end
+
   def test_caller_environment_is_preserved
     app = application
     env = ::Rack::MockRequest.env_for("/Users/shared", "SCRIPT_NAME" => "/scim/v2", "HTTP_AUTHORIZATION" => "Bearer allowed")

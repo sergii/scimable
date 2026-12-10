@@ -3,6 +3,7 @@
 require "minitest/autorun"
 require "rack/mock"
 require_relative "adapter"
+require_relative "transaction_test"
 
 class PostgreSQLAcceptanceTest < Minitest::Test
   USER = Scimable::Protocol::UserWire::USER
@@ -21,11 +22,13 @@ class PostgreSQLAcceptanceTest < Minitest::Test
       scope = @scopes[token]
       Scimable::AuthenticatedPrincipal.new(scope: scope, actor_ref: token) if scope
     })
-    @users_adapter = PostgresReferenceAdapter.new(connection_factory: @connect, kind: :users)
-    @groups_adapter = PostgresReferenceAdapter.new(connection_factory: @connect, kind: :groups)
-    policy = ->(principal:, scope:, **) { principal.scope.equal?(scope) }
-    @users = Scimable::Rack::UsersEndpoint.new(authentication: auth, authorize: policy, adapter: @users_adapter)
-    @groups = Scimable::Rack::GroupsEndpoint.new(authentication: auth, authorize: policy, adapter: @groups_adapter)
+    @transaction = PostgresReferenceTransaction.new(connection_factory: @connect)
+    @users_adapter = PostgresReferenceAdapter.new(transaction: @transaction, kind: :users)
+    @groups_adapter = PostgresReferenceAdapter.new(transaction: @transaction, kind: :groups)
+    @auth = auth
+    @policy = ->(principal:, scope:, **) { principal.scope.equal?(scope) }
+    @users = Scimable::Rack::UsersEndpoint.new(authentication: auth, authorize: @policy, adapter: @users_adapter, unit_of_work: @transaction)
+    @groups = Scimable::Rack::GroupsEndpoint.new(authentication: auth, authorize: @policy, adapter: @groups_adapter, unit_of_work: @transaction)
   end
 
   def teardown
@@ -134,6 +137,38 @@ class PostgreSQLAcceptanceTest < Minitest::Test
     assert_equal [user], row.fetch("members").map { |member| member.fetch("value") }
   ensure
     @admin.exec("DROP TRIGGER IF EXISTS reject_second_member ON scim_lab.memberships; DROP FUNCTION IF EXISTS scim_lab.reject_second_member()")
+  end
+
+  def test_invalid_http_snapshot_rolls_back_database_mutation
+    invalid = ->(**args) { @users_adapter.call(**args); { id: "invalid" } }
+    @users = Scimable::Rack::UsersEndpoint.new(authentication: @auth, authorize: @policy, adapter: invalid, unit_of_work: @transaction)
+    status, row = request(@users, "POST", body: { schemas: [USER], userName: "Rollback" })
+    assert_equal 500, status
+    assert_equal "Internal provisioning error", row.fetch("detail")
+    assert_equal "0", @admin.exec("SELECT count(*) FROM scim_lab.users").first.fetch("count")
+  end
+
+  def test_http_serialization_failure_rolls_back_database_mutation
+    endpoint_type = Class.new(Scimable::Rack::UsersEndpoint) do
+      private
+
+      def json(status, document, headers = {})
+        JSON.generate(Float::NAN) if status == 201
+        super
+      end
+    end
+    @users = endpoint_type.new(authentication: @auth, authorize: @policy, adapter: @users_adapter, unit_of_work: @transaction)
+    status, = request(@users, "POST", body: { schemas: [USER], userName: "Rollback" })
+    assert_equal 500, status
+    assert_equal "0", @admin.exec("SELECT count(*) FROM scim_lab.users").first.fetch("count")
+  end
+
+  def test_retry_after_discarded_http_response_prevents_duplicate
+    create_user("Retry")
+    status, row = request(@users, "POST", body: { schemas: [USER], userName: "RETRY" })
+    assert_equal 409, status
+    assert_equal "uniqueness", row.fetch("scimType")
+    assert_equal "1", @admin.exec("SELECT count(*) FROM scim_lab.users").first.fetch("count")
   end
 
   def race(*jobs)

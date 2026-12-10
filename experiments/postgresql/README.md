@@ -33,3 +33,7 @@ Status: limited acceptance passed on PostgreSQL 17.12 and Ruby 4.0.10
 locally and on the independent PostgreSQL service runner. See [RESULTS.md](RESULTS.md)
 for measured results, provenance, and coverage limitations. This is not a
 production-ready database adapter.
+
+## Optional outer mutation transaction
+
+The reference adapter accepts a shared PostgresReferenceTransaction. Pass the same owner as unit_of_work to the Rack resource endpoints so writes and eager response preparation share one transaction. The factory must return a fresh connection; the owner keeps its active connection fiber-local, checks both scope keys, rejects nested outer units, and closes the connection on exit. Do not use this experimental owner as a production pool. The owner handles known SQL conflicts and detects a COMMIT command that actually rolled back; ambiguous network outcomes remain possible and must not be automatically retried. The acceptance script includes transaction_test.rb and runs the prior HTTP suite with the outer owner. Focused database tests cover actual rollback on JSON serialization, deferred commit failure, scope mismatch, nesting, aborted COMMIT and duplicate prevention after discarding a response. This is not an exact response replay or a live IdP test.

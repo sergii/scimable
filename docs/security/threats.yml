@@ -58,7 +58,8 @@
         "experiments/postgresql/acceptance_test.rb",
         "test/model_based/security_lifecycle_replay_test.rb",
         "test/mutation_transaction_test.rb",
-        "test/rack_mutation_transaction_test.rb"
+        "test/rack_mutation_transaction_test.rb",
+        "experiments/postgresql/transaction_test.rb"
       ],
       "required": "Production unit of work rollback on snapshot/serialization/commit failure; verify the optional unit_of_work contract against the production-like database, including outermost commit and serialization rollback"
     },
@@ -67,7 +68,8 @@
       "threat": "Duplicate create, lost response and stale writes",
       "status": "partial",
       "evidence": [
-        "experiments/postgresql/acceptance_test.rb"
+        "experiments/postgresql/acceptance_test.rb",
+        "experiments/postgresql/transaction_test.rb"
       ],
       "required": "Production retry, ambiguous commit and ETag concurrency tests; same-key/different-fingerprint rejection if post-GA replay is enabled"
     },

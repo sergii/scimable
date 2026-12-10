@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "attribute_resolver"
+
 module Scimable
   module Protocol
     # Immutable registry of native SCIM discovery descriptors, not an adapter or
@@ -27,6 +29,10 @@ module Scimable
 
       def resource_type_documents(root:)
         documents(@resource_types, root, 'ResourceType', 'ResourceTypes')
+      end
+
+      def resolve_attribute(resource_type:, path:)
+        AttributeResolver.new(self).resolve(resource_type: resource_type, path: path)
       end
 
       private

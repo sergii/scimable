@@ -1,0 +1,42 @@
+name: Quint experiment
+
+on:
+  pull_request:
+    paths:
+      - 'formal/**'
+      - 'tools/quintable/**'
+      - 'test/model_based/**'
+      - 'script/quint-toolchain'
+      - 'script/run-quint-mbt'
+      - '.github/workflows/quint-experiment.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      QUINT_TOOLCHAIN_DIR: ${{ runner.temp }}/quint-toolchain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - name: Syntax check
+        run: bash -n script/quint-toolchain && bash -n script/run-quint-mbt
+      - name: Download pinned release
+        id: bootstrap
+        run: bash script/quint-toolchain fetch
+      - name: Export verified offline binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: quint-0.35.0-linux-amd64
+          path: ${{ runner.temp }}/quint-toolchain/quint
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Generate and replay fresh traces
+        run: bundle exec bash script/run-quint-mbt

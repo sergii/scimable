@@ -1,0 +1,57 @@
+{
+  "vars": [
+    "member",
+    "mbt::actionTaken",
+    "mbt::nondetPicks"
+  ],
+  "states": [
+    {
+      "#meta": {
+        "index": 0
+      },
+      "member": false,
+      "mbt::actionTaken": "init",
+      "mbt::nondetPicks": {}
+    },
+    {
+      "#meta": {
+        "index": 1
+      },
+      "member": true,
+      "mbt::actionTaken": "addAlice",
+      "mbt::nondetPicks": {}
+    },
+    {
+      "#meta": {
+        "index": 2
+      },
+      "member": true,
+      "mbt::actionTaken": "addAlice",
+      "mbt::nondetPicks": {}
+    },
+    {
+      "#meta": {
+        "index": 3
+      },
+      "member": true,
+      "mbt::actionTaken": "rejectBob",
+      "mbt::nondetPicks": {}
+    },
+    {
+      "#meta": {
+        "index": 4
+      },
+      "member": false,
+      "mbt::actionTaken": "removeAlice",
+      "mbt::nondetPicks": {}
+    },
+    {
+      "#meta": {
+        "index": 5
+      },
+      "member": false,
+      "mbt::actionTaken": "rejectBob",
+      "mbt::nondetPicks": {}
+    }
+  ]
+}

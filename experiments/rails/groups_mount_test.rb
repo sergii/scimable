@@ -89,6 +89,18 @@ class GroupsMountTest < Minitest::Test
     JSON.parse(response.body)
   end
 
+  def test_rejects_unpaired_unicode_surrogate_without_dispatch
+    row = create
+    path = "#{PATH}/#{row.fetch('id')}"
+    before = MountedHost.calls.size
+    raw = %Q({"schemas":["#{WIRE::PATCH}"],"Operations":[{"op":"replace","path":"\\uDC00","value":"x"}]})
+    response = request(:patch, path, raw: raw)
+    assert_equal 400, response.status, response.body
+    assert_equal "invalidSyntax", JSON.parse(response.body).fetch("scimType")
+    assert_equal before, MountedHost.calls.size
+    assert_equal row, JSON.parse(request(:get, path).body)
+  end
+
   def test_explicit_mount_and_crud
     row = create
     path = "#{PATH}/#{row.fetch('id')}"

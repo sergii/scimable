@@ -1,0 +1,31 @@
+name: Offline source export
+on:
+  push:
+    branches: [experiment/formal-verification]
+    paths: ['.github/workflows/source-bootstrap.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export exact reviewed source
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/source"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/source/source.tar.gz" HEAD
+          git rev-parse HEAD > "$RUNNER_TEMP/source/commit"
+          git ls-tree -r HEAD > "$RUNNER_TEMP/source/tree"
+          cd "$RUNNER_TEMP/source"
+          sha256sum source.tar.gz commit tree > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-source-checkout
+          path: ${{ runner.temp }}/source/
+          if-no-files-found: error
+          retention-days: 3

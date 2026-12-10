@@ -1,0 +1,68 @@
+version: 1
+invariants:
+  - id: SCIM-INV-001
+    name: Explicit authorization before dispatch
+    source: docs/adr/0004-authenticated-dispatch.md
+    model: formal/quint/dispatch.qnt
+    witness: test/model_based/dispatch_replay_test.rb
+    property: authorizedDispatch
+    scope: Dispatcher callback order and explicit boolean permission
+    assumption: Host authorizer and credential resolver are trusted
+    simulation: passed
+    replay: passed
+    proof: not_attempted
+  - id: SCIM-INV-002
+    name: Exact membership delta and valid members
+    source: docs/adr/0013-group-membership-boundary.md
+    model: formal/quint/group_plan.qnt
+    witness: test/model_based/group_plan_replay_test.rb
+    property: validMembers, disjointDelta
+    scope: Direct membership planning with synthetic scoped resolver
+    assumption: Host resolver enforces actual identity scope
+    simulation: passed
+    replay: passed
+    proof: not_attempted
+  - id: SCIM-INV-003
+    name: Fail-closed authentication boundary
+    source: lib/scimable/authentication.rb
+    model: formal/quint/authentication.qnt
+    witness: test/model_based/security_lifecycle_replay_test.rb
+    property: failClosed, validPrincipal
+    scope: Credential shape, verifier calls, principal and scope propagation
+    assumption: Host verifies actual credentials and handles verifier exceptions
+    simulation: passed
+    replay: passed
+    proof: not_attempted
+  - id: SCIM-INV-004
+    name: Omitted active preserves assignment
+    source: docs/rfc/0035-active-lifecycle-policy.md
+    model: formal/quint/active_lifecycle.qnt
+    witness: test/model_based/security_lifecycle_replay_test.rb
+    property: assignedBoolean, optionalDomain, putOmitted transition replay
+    scope: Default and opt-in active policies for normalized UserWire operations
+    assumption: Host applies normalization and replacement within its transaction
+    simulation: passed
+    replay: passed
+    proof: not_attempted
+  - id: SCIM-INV-005
+    name: Rejected PATCH preserves input snapshot
+    source: lib/scimable/protocol/user_wire.rb
+    model: formal/quint/patch_atomicity.qnt
+    witness: test/model_based/security_lifecycle_replay_test.rb
+    property: userValuesPaired, validMembers, rejected transition replay
+    scope: Pure UserWire and GroupChanges helpers, not persisted rollback
+    assumption: Host commits only a complete accepted plan inside its transaction
+    simulation: passed
+    replay: passed
+    proof: not_attempted
+  - id: SCIM-INV-006
+    name: Tenant and directory isolation in reference host
+    source: docs/adr/0015-scimable-host-boundary.md
+    model: formal/quint/tenant_isolation.qnt
+    witness: test/model_based/tenant_isolation_replay_test.rb
+    property: otherScopesUnchanged, readMatchesScope, rejectedPreservesState
+    scope: Three synthetic partitions with colliding IDs and scoped dispatcher
+    assumption: Host persistence enforces actual partition keys and transactions
+    simulation: passed
+    replay: passed
+    proof: not_attempted

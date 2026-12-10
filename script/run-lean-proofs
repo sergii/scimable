@@ -1,0 +1,54 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "open3"
+require "tmpdir"
+require "fileutils"
+require_relative "../tools/quintable/lib/quintable/lean_audit"
+
+root = File.expand_path("..", __dir__)
+lean = File.expand_path(ARGV.fetch(0))
+report_path = File.expand_path(ARGV.fetch(1))
+source = File.join(root, "formal/lean/ScopedWrites.lean")
+theorems = %w[write_reads_target write_preserves_other writes_preserve_other].map { |name| "Scimable.ScopedWrites.#{name}" }
+version, status = Open3.capture2e(lean, "--version")
+abort "Expected Lean 4.35.0: #{version}" unless status.success? && version.start_with?("Lean (version 4.35.0,")
+FileUtils.rm_f(report_path)
+audit = Quintable::LeanAudit
+report = { "schema_version" => 1, "mode" => "independent_reference_theorems", "lean" => version.strip,
+           "quint_model_proof" => "not_attempted", "ruby_implementation_proof" => "not_attempted",
+           "proof" => audit.check(lean: lean, source: source, theorems: theorems), "negative_controls" => {} }
+Dir.mktmpdir("scimable-lean-") do |directory|
+  original = File.read(source, encoding: "UTF-8")
+  target = "if scope = target then value else rows scope"
+  abort "Mutation target changed" unless original.scan(target).size == 1
+  cases = {
+    "scope_confusion" => [original.sub(target, "value"), theorems],
+    "sorry" => ["import Init\ntheorem bypass : False := by sorry\n#print axioms bypass\n", ["bypass"]],
+    "custom_axiom" => ["import Init\naxiom magic : False\ntheorem bypass : False := magic\n#print axioms bypass\n", ["bypass"]]
+  }
+  cases.each do |name, (content, names)|
+    path = File.join(directory, "#{name}.lean")
+    File.write(path, content)
+    begin
+      audit.check(lean: lean, source: path, theorems: names)
+      abort "Negative control unexpectedly passed: #{name}"
+    rescue ArgumentError => error
+      diagnostic = error.message
+      expected = case name
+      when "scope_confusion" then /Lean failed \(1\).*unsolved goals/m
+      when "sorry" then /Lean failed \(1\).*sorry/m
+      when "custom_axiom" then /Unapproved axioms for bypass: magic/
+      end
+      raise unless expected.match?(diagnostic)
+      report["negative_controls"][name] = { "status" => "rejected", "diagnostic" => diagnostic }
+      puts "#{name}: rejected"
+    end
+  end
+end
+report["status"] = "passed"
+FileUtils.mkdir_p(File.dirname(report_path))
+File.write("#{report_path}.tmp", JSON.pretty_generate(report) + "\n")
+File.rename("#{report_path}.tmp", report_path)
+puts "#{theorems.size} audited theorems; #{report.fetch('negative_controls').size} negative controls"

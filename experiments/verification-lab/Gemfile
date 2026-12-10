@@ -1,0 +1,6 @@
+source "https://rubygems.org"
+gem "quint_driver", "0.2.0"
+gem "hegeltest", "0.5.1"
+gem "mutant", "0.17.0"
+gem "mutant-minitest", "0.17.0"
+gem "minitest", "6.1.0"

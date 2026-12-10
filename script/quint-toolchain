@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+version=0.35.0
+sha=97168714b661bda7383383f1104e1482d2fc5bda245ac8f49d292c17464c0b39
+asset=quint-linux-amd64
+root="${QUINT_TOOLCHAIN_DIR:-$HOME/.cache/scimable/quint/$version}"
+[[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || { echo 'Pinned toolchain requires Linux x86_64' >&2; exit 1; }
+verify() { printf '%s  %s\n' "$sha" "$1" | sha256sum --check --status; }
+case "${1:-}" in
+  fetch|import)
+    mkdir -p "$root"
+    tmp=$(mktemp "$root/.quint.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    if [[ $1 == fetch ]]; then
+      curl --fail --location --retry 2 --connect-timeout 10 --max-time 300 --output "$tmp" "https://github.com/quint-co/quint/releases/download/v$version/$asset"
+    else
+      [[ $# == 2 ]] || { echo 'Usage: quint-toolchain import FILE' >&2; exit 2; }
+      cp -- "$2" "$tmp"
+    fi
+    verify "$tmp" || { echo 'Quint SHA256 mismatch' >&2; exit 1; }
+    chmod 755 "$tmp"
+    mv -f -- "$tmp" "$root/quint"
+    ;;
+  path)
+    verify "$root/quint" && [[ -x "$root/quint" ]] || { echo 'Pinned Quint binary missing or invalid' >&2; exit 1; }
+    printf '%s\n' "$root/quint"
+    ;;
+  *) echo 'Usage: quint-toolchain {fetch|import FILE|path}' >&2; exit 2 ;;
+esac

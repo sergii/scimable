@@ -112,6 +112,18 @@ class UsersMountTest < Minitest::Test
     "#{PATH}/#{row.fetch('id')}"
   end
 
+  def test_rejects_unpaired_unicode_surrogate_without_dispatch
+    row = create
+    path = "#{PATH}/#{row.fetch('id')}"
+    before = MountedUsersHost.calls.size
+    raw = %Q({"schemas":["#{WIRE::PATCH}"],"Operations":[{"op":"replace","path":"\\uDC00","value":"x"}]})
+    response = request(:patch, path, raw: raw)
+    assert_equal 400, response.status, response.body
+    assert_equal "invalidSyntax", JSON.parse(response.body).fetch("scimType")
+    assert_equal before, MountedUsersHost.calls.size
+    assert_equal row, JSON.parse(request(:get, path).body)
+  end
+
   def test_mount_crud_and_safe_projection
     row = create(externalId: "EXT", displayName: "Example", name: { givenName: "Ada" })
     assert_equal true, row.fetch("active")

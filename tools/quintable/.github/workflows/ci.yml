@@ -1,0 +1,44 @@
+name: Quintable acceptance
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3', '3.4', '4.0']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Install test dependency
+        run: gem install minitest -v 5.25.5 --no-document
+      - name: Verify pinned Quint
+        run: |
+          curl --fail --location --retry 2 --max-time 300 --output "$RUNNER_TEMP/quint" https://github.com/quint-co/quint/releases/download/v0.35.0/quint-linux-amd64
+          printf '%s  %s\n' 97168714b661bda7383383f1104e1482d2fc5bda245ac8f49d292c17464c0b39 "$RUNNER_TEMP/quint" | sha256sum --check
+          chmod 755 "$RUNNER_TEMP/quint"
+      - name: Test and install isolated gem
+        run: bash script/verify-standalone "$RUNNER_TEMP/quint"
+      - name: Build candidate
+        run: |
+          mkdir -p dist
+          gem build quintable.gemspec --output dist/quintable.gem
+          (cd dist && sha256sum quintable.gem > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quintable-ruby-${{ matrix.ruby }}
+          path: dist/
+          if-no-files-found: error

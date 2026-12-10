@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+quint=$(bash "$root/script/quint-toolchain" path)
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+model="$root/formal/quint/group_membership.qnt"
+"$quint" --version
+"$quint" typecheck "$model"
+"$quint" run "$model" --main GroupMembership --backend typescript --mbt --seed=42 --max-steps=20 --max-samples=32 --n-traces=16 --out-itf="$out/trace_{seq}.itf.json"
+SCIMABLE_MBT_TRACE_DIR="$out" ruby -I "$root/lib" "$root/test/model_based/group_membership_replay_test.rb"
+
+mkdir -p "$out/dispatch" "$out/group-plan"
+"$quint" typecheck "$root/formal/quint/dispatch.qnt"
+"$quint" run "$root/formal/quint/dispatch.qnt" --main Dispatch --backend typescript --mbt --seed=44 --max-steps=30 --max-samples=64 --n-traces=32 --invariants authorizedDispatch --verbosity=1 --out-itf="$out/dispatch/trace_{seq}.itf.json"
+SCIMABLE_DISPATCH_TRACE_DIR="$out/dispatch" ruby -I "$root/lib" "$root/test/model_based/dispatch_replay_test.rb"
+"$quint" typecheck "$root/formal/quint/group_plan.qnt"
+"$quint" run "$root/formal/quint/group_plan.qnt" --main GroupPlan --backend typescript --mbt --seed=45 --max-steps=30 --max-samples=64 --n-traces=32 --invariants validMembers disjointDelta --verbosity=1 --out-itf="$out/group-plan/trace_{seq}.itf.json"
+SCIMABLE_GROUP_PLAN_TRACE_DIR="$out/group-plan" ruby -I "$root/lib" "$root/test/model_based/group_plan_replay_test.rb"
+
+bash "$root/script/run-quint-security-mbt" "$quint"
+
+bash "$root/script/run-quint-isolation-mbt" "$quint"

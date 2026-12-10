@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+quint=${1:?Pass the verified Quint executable}
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+run_model() {
+  local file=$1 module=$2 seed=$3
+  shift 3
+  mkdir -p "$out/$file"
+  "$quint" typecheck "$root/formal/quint/$file.qnt"
+  "$quint" run "$root/formal/quint/$file.qnt" --main "$module" --backend typescript --mbt --seed="$seed" --max-steps=30 --max-samples=64 --n-traces=32 --invariants "$@" --verbosity=1 --out-itf="$out/$file/trace_{seq}.itf.json"
+}
+run_model authentication Authentication 46 failClosed validPrincipal
+run_model active_lifecycle ActiveLifecycle 47 assignedBoolean optionalDomain
+run_model patch_atomicity PatchAtomicity 48 validMembers userValuesPaired
+SCIMABLE_SECURITY_TRACE_ROOT="$out" ruby -I "$root/lib" "$root/test/model_based/security_lifecycle_replay_test.rb"
+ruby "$root/test/model_based/invariant_catalog_test.rb"

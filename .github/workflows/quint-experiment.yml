@@ -1,0 +1,78 @@
+name: Quint experiment
+
+on:
+  push:
+    branches: [experiment/formal-verification]
+  pull_request:
+    paths:
+      - 'formal/**'
+      - 'tools/quintable/**'
+      - 'test/model_based/**'
+      - 'script/quint-toolchain'
+      - 'script/run-quint-mbt'
+      - 'script/run-quint-isolation-mbt'
+      - 'script/apalache-toolchain'
+      - 'script/run-quint-bounded'
+      - '.github/workflows/quint-experiment.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - name: Syntax check
+        run: bash -n script/quint-toolchain && bash -n script/run-quint-mbt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download pinned release
+        id: bootstrap
+        run: bash script/quint-toolchain fetch
+      - name: Export verified offline binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: quint-0.35.0-linux-amd64
+          path: ~/.cache/scimable/quint/0.35.0/quint
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Fetch pinned Apalache for offline development
+        run: |
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/apalache.tgz" https://github.com/apalache-mc/apalache/releases/download/v0.62.4/apalache.tgz
+          printf '%s  %s\n' 8ac8488422c30d552735bae11b92a2d014d8e02e8608702acc08f9a2d8a9abb2 "$RUNNER_TEMP/apalache.tgz" | sha256sum --check
+      - name: Export verified Apalache archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: apalache-0.62.4-offline
+          path: ${{ runner.temp }}/apalache.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Generate and replay fresh traces
+        run: bundle exec bash script/run-quint-mbt
+      - name: Prepare verified offline Apalache
+        run: |
+          export QUINT_HOME="$RUNNER_TEMP/quint-home"
+          bash script/apalache-toolchain import "$RUNNER_TEMP/apalache.tgz"
+          bash script/apalache-toolchain prepare
+      - name: Bounded model checking and evidence validation
+        run: |
+          export QUINT_HOME="$RUNNER_TEMP/quint-home"
+          quint=$(bash script/quint-toolchain path)
+          bundle exec ruby script/run-quint-bounded "$quint" "$RUNNER_TEMP/bounded-evidence.json"
+          SCIMABLE_BMC_EVIDENCE="$RUNNER_TEMP/bounded-evidence.json" bundle exec ruby test/model_based/bounded_evidence_test.rb
+      - name: Upload bounded verification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: bounded-verification-evidence
+          path: ${{ runner.temp }}/bounded-evidence.json
+          if-no-files-found: error

@@ -146,7 +146,7 @@ module Scimable
       def filtered_email_values(op)
         match = EMAIL_TYPE_PATH.match(op.fetch("path"))
         fail_wire("Unsupported patch path", "invalidPath") unless match && op.fetch("op") == "replace"
-        type = UserProfileAttributes.string(JSON.parse(match[1]))
+        type = UserProfileAttributes.string(GroupWire.parse_json(match[1]))
         value = UserProfileAttributes.string(op["value"])
         fail_wire("Invalid email type or value", "invalidValue") if type.nil? || type.strip.empty? || value.nil? || value.strip.empty?
         [type, value]
@@ -202,7 +202,7 @@ module Scimable
           fail_wire("Unsupported filter", "invalidFilter") unless match
           key = match[1].casecmp?("userName") ? "userName" : "externalId"
           fail_wire("Unsupported filter", "invalidFilter") if key == "externalId" && !external_ids
-          filter = [key, JSON.parse(match[2])]
+          filter = [key, GroupWire.parse_json(match[2])]
         end
         [start, count, filter]
       rescue JSON::ParserError

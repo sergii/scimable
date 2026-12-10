@@ -23,9 +23,26 @@ module Scimable
         # Rack input may be binary-tagged; validate the actual UTF-8 bytes.
         text = raw.dup.force_encoding(Encoding::UTF_8)
         fail_wire("Invalid request encoding", "invalidSyntax") unless text.valid_encoding?
-        JSON.parse(text, allow_duplicate_key: false)
+        parse_json(text)
       rescue JSON::ParserError
         fail_wire("Invalid JSON", "invalidSyntax")
+      end
+
+      # JSON escapes can decode to invalid UTF-8 even when the input bytes are valid.
+      # Check keys and values, including embedded filter literals, before dispatch.
+      def parse_json(text)
+        value = JSON.parse(text, allow_duplicate_key: false)
+        raise JSON::ParserError, "Invalid Unicode scalar" unless valid_json_encoding?(value)
+        value
+      end
+
+      def valid_json_encoding?(value)
+        case value
+        when String then value.valid_encoding?
+        when Array then value.all? { |item| valid_json_encoding?(item) }
+        when Hash then value.all? { |key, item| valid_json_encoding?(key) && valid_json_encoding?(item) }
+        else true
+        end
       end
 
       def replacement(body, external_ids: false, expected_id: nil)
@@ -81,7 +98,7 @@ module Scimable
         end
         match = MEMBER_FILTER.match(path)
         if match && verb == "remove" && !op.key?("value")
-          return { remove: [JSON.parse(match[1])] }
+          return { remove: [parse_json(match[1])] }
         end
         fail_wire("Unsupported patch path", "invalidPath")
       rescue JSON::ParserError
@@ -138,7 +155,7 @@ module Scimable
         fail_wire("Unsupported filter", "invalidFilter") unless match
         field = match[1].downcase
         fail_wire("Unsupported filter", "invalidFilter") if field == "externalid" && !external_ids
-        [field, JSON.parse(match[2])]
+        [field, parse_json(match[2])]
       rescue JSON::ParserError
         fail_wire("Invalid filter", "invalidFilter")
       end

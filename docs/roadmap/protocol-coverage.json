@@ -75,10 +75,10 @@
     {
       "id": "generic_filter",
       "implementation": "partial",
-      "http": "none",
-      "scope": "syntax, semantic compiler, memory evaluator",
+      "http": "opt_in_pending_verification",
+      "scope": "syntax, semantic compiler, memory evaluator; opt-in Users/Groups resource-specific GET and POST .search via FilterListQuery",
       "evidence": "unit and PostgreSQL differential subset",
-      "limitations": "no general HTTP integration; full lexical and storage mappings pending"
+      "limitations": "new HTTP adapter contract pending CI; production scoped storage mappings, root general filtering and independent acceptance pending; general discovery flag false"
     },
     {
       "id": "arel_query_compiler",
@@ -160,5 +160,10 @@
       "evidence": "unavailable",
       "limitations": "real provider acceptance pending"
     }
-  ]
+  ],
+  "pending_verification": {
+    "increment": "2D.2",
+    "base_commit": "c337926fa9c8fd1d450bd560e496895a57ca6a4f",
+    "scope": "New opt-in generic HTTP filter contract and regression fixtures; no new passing test result claimed"
+  }
 }

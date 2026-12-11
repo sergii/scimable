@@ -5,7 +5,7 @@ module Scimable
     # Static mount capabilities, not a principal-specific authorization result.
     # A protocol helper or reference adapter cannot enable an HTTP feature.
     class Capabilities
-      attr_reader :resource_types, :equality_filter_attributes
+      attr_reader :resource_types, :equality_filter_attributes, :generic_filter_resource_types
 
       def initialize(users:, groups:)
         filters = {}
@@ -15,11 +15,12 @@ module Scimable
 
         @equality_filter_attributes = filters.freeze
         @resource_types = filters.keys.freeze
+        @generic_filter_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_filter_adapter].equal?(true) }.keys.freeze
         freeze
       end
 
-      # All mounted endpoints still use the bounded legacy wire contracts.
-      # Enabling a general flag requires a different, verified HTTP contract.
+      # Optional filter adapters are bounded host integrations, not a claim of
+      # general HTTP conformance. Keep feature flags conservative.
       def service_provider_features
         {
           patch: { supported: false }, filter: { supported: false, maxResults: 0 },

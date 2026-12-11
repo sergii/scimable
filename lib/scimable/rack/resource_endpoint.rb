@@ -3,6 +3,8 @@
 require_relative "http_endpoint"
 require_relative "../protocol/search_request"
 require_relative "../mutation_transaction"
+require_relative "../protocol/filter_evaluator"
+require_relative "../protocol/built_in_schemas"
 
 module Scimable
   module Rack
@@ -11,10 +13,14 @@ module Scimable
     class ResourceEndpoint < HttpEndpoint
       ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, filter_adapter: nil)
         unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
           raise ArgumentError, "Invalid endpoint configuration"
         end
+        unless filter_adapter.nil? || filter_adapter.respond_to?(:call)
+          raise ArgumentError, "Invalid filter adapter"
+        end
+        @filter_gateway = Provisioning.new(authorize: authorize, adapter: filter_adapter) if filter_adapter
         configure_error_reporter(on_error)
         @authentication = authentication
         @mutation_transaction = MutationTransaction.new(unit_of_work)
@@ -78,13 +84,35 @@ module Scimable
 
       private
 
+      def configure_filter(resource, options)
+        return unless @filter_gateway
+        registry = Protocol::BuiltInSchemas.registry(users: resource == "User" ? options : nil,
+          groups: resource == "Group" ? options : nil)
+        @filter_resource = resource.freeze
+        @filter_compiler = Protocol::Filter::Compiler.new(registry: registry, resource_type: resource)
+      end
+
+      def generic_filter_query(query)
+        return unless @filter_compiler && query.key?("filter")
+        Protocol::GroupWire.keys(query, %w[startIndex count filter])
+        start = [Protocol::GroupWire.integer(query.fetch("startIndex", "1")), 1].max
+        count = [[Protocol::GroupWire.integer(query.fetch("count", "100")), 0].max, ListQuery::MAX_COUNT].min
+        FilterListQuery.new(resource_type: @filter_resource, start_index: start, count: count,
+          plan: @filter_compiler.compile(query.fetch("filter")))
+      end
+
       def mutation_response(principal, operation, id, &work)
         @mutation_transaction.call(scope: principal.scope, resource_type: resource_type,
           operation: operation, resource_id: id, &work)
       end
 
       def dispatcher(principal, operation, id)
-        ->(**arguments) { @gateway.call_authenticated(principal: principal, operation: operation, resource_id: id, **arguments) }
+        ->(**arguments) do
+          generic = arguments[:query].instance_of?(FilterListQuery)
+          gateway = generic ? @filter_gateway : @gateway
+          raise InvalidRequest unless gateway
+          gateway.call_authenticated(principal: principal, operation: operation, resource_id: id, **arguments)
+        end
       end
 
       def collection_page(query, collection, dispatch)
@@ -94,7 +122,11 @@ module Scimable
         rows = result.rows.map { |row| resource(row, collection) }
         ids = rows.map { |row| row.fetch(row.key?("id") ? "id" : :id) }
         raise TypeError, "Duplicate adapter resource" unless ids.uniq.size == ids.size
-        if query.attribute && !rows.all? { |row| query.matches?(filter_value(row, query.attribute)) }
+        if query.instance_of?(FilterListQuery)
+          unless rows.all? { |row| query.plan.match?(JSON.parse(JSON.generate(row))) }
+            raise TypeError, "Adapter returned nonmatching resource"
+          end
+        elsif query.attribute && !rows.all? { |row| query.matches?(filter_value(row, query.attribute)) }
           raise TypeError, "Adapter returned nonmatching resource"
         end
         [rows, result.total_results]

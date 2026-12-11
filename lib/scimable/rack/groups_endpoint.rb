@@ -8,14 +8,15 @@ module Scimable
     # Collaborators must be thread-safe and enforce scoped persistence.
     class GroupsEndpoint < ResourceEndpoint
       Wire = Protocol::GroupWire
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, filter_adapter: nil)
         raise ArgumentError, "Invalid Groups endpoint configuration" unless external_ids.equal?(true) || external_ids.equal?(false)
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter)
         @external_ids = external_ids
+        configure_filter("Group", discovery_options)
       end
 
       def discovery_options
-        { external_ids: @external_ids }.freeze
+        { external_ids: @external_ids, generic_filter_adapter: !@filter_gateway.nil? }.freeze
       end
 
       private
@@ -27,7 +28,7 @@ module Scimable
         query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
         case operation
         when :list
-          list_query = parse_list_query(query)
+          list_query = generic_filter_query(query) || parse_list_query(query)
           rows, total = collection_page(list_query, collection, dispatch)
           list_response(rows, list_query.start_index, total) { |row| projection.call(row) }
         when :fetch

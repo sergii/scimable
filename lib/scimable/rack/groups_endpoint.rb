@@ -8,15 +8,15 @@ module Scimable
     # Collaborators must be thread-safe and enforce scoped persistence.
     class GroupsEndpoint < ResourceEndpoint
       Wire = Protocol::GroupWire
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, filter_adapter: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, filter_adapter: nil, patch_adapter: nil)
         raise ArgumentError, "Invalid Groups endpoint configuration" unless external_ids.equal?(true) || external_ids.equal?(false)
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter)
         @external_ids = external_ids
-        configure_filter("Group", discovery_options)
+        configure_protocol("Group", discovery_options)
       end
 
       def discovery_options
-        { external_ids: @external_ids, generic_filter_adapter: !@filter_gateway.nil? }.freeze
+        { external_ids: @external_ids, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil? }.freeze
       end
 
       private
@@ -36,6 +36,9 @@ module Scimable
           json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
         when :create, :replace, :patch
           Wire.keys(query, [])
+          if operation == :patch && @patch_engine
+            return generic_patch_response(id, collection, projection, env, principal)
+          end
           body = read_body(env)
           payload = if operation == :patch
             Wire.patch(body, external_ids: @external_ids, expected_id: id)

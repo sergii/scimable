@@ -5,6 +5,7 @@ require_relative "../protocol/search_request"
 require_relative "../mutation_transaction"
 require_relative "../protocol/filter_evaluator"
 require_relative "../protocol/built_in_schemas"
+require_relative "../protocol/patch_application"
 
 module Scimable
   module Rack
@@ -13,7 +14,7 @@ module Scimable
     class ResourceEndpoint < HttpEndpoint
       ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, filter_adapter: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, filter_adapter: nil, patch_adapter: nil)
         unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
           raise ArgumentError, "Invalid endpoint configuration"
         end
@@ -21,6 +22,10 @@ module Scimable
           raise ArgumentError, "Invalid filter adapter"
         end
         @filter_gateway = Provisioning.new(authorize: authorize, adapter: filter_adapter) if filter_adapter
+        unless patch_adapter.nil? || (patch_adapter.respond_to?(:call) && unit_of_work.respond_to?(:call))
+          raise ArgumentError, "Generic PATCH requires a callable adapter and unit of work"
+        end
+        @patch_gateway = Provisioning.new(authorize: authorize, adapter: patch_adapter) if patch_adapter
         configure_error_reporter(on_error)
         @authentication = authentication
         @mutation_transaction = MutationTransaction.new(unit_of_work)
@@ -84,12 +89,26 @@ module Scimable
 
       private
 
-      def configure_filter(resource, options)
-        return unless @filter_gateway
+      def configure_protocol(resource, options)
+        return unless @filter_gateway || @patch_gateway
         registry = Protocol::BuiltInSchemas.registry(users: resource == "User" ? options : nil,
           groups: resource == "Group" ? options : nil)
-        @filter_resource = resource.freeze
-        @filter_compiler = Protocol::Filter::Compiler.new(registry: registry, resource_type: resource)
+        if @filter_gateway
+          @filter_resource = resource.freeze
+          @filter_compiler = Protocol::Filter::Compiler.new(registry: registry, resource_type: resource)
+        end
+        if @patch_gateway
+          @patch_engine = Protocol::Patch::Application.new(registry: registry, resource_type: resource)
+        end
+      end
+
+      def generic_patch_response(id, collection, projection, env, principal)
+        mutation = @patch_engine.prepare(raw: read_raw_body(env))
+        payload = { mutation: mutation }.freeze
+        mutation_response(principal, :patch, id) do
+          row = @patch_gateway.call_authenticated(principal: principal, operation: :patch, resource_id: id, payload: payload)
+          json(200, projection.call(resource(row, collection, expected_id: id)))
+        end
       end
 
       def generic_filter_query(query)

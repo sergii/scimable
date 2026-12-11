@@ -51,10 +51,14 @@ module Scimable
       end
 
       def read_body(env)
+        Protocol::GroupWire.decode(read_raw_body(env))
+      end
+
+      def read_raw_body(env)
         type = env.fetch("CONTENT_TYPE", "").split(";", 2).first.to_s.strip.downcase
         Protocol::GroupWire.fail_wire("Unsupported content type", "invalidSyntax") unless %w[application/scim+json application/json].include?(type)
         input = env["rack.input"]
-        Protocol::GroupWire.decode(input&.read(Protocol::GroupWire::MAX_BODY + 1))
+        input&.read(Protocol::GroupWire::MAX_BODY + 1)
       end
 
       def search_query(env)

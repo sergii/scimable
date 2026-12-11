@@ -5,7 +5,7 @@ module Scimable
     # Static mount capabilities, not a principal-specific authorization result.
     # A protocol helper or reference adapter cannot enable an HTTP feature.
     class Capabilities
-      attr_reader :resource_types, :equality_filter_attributes, :generic_filter_resource_types
+      attr_reader :resource_types, :equality_filter_attributes, :generic_filter_resource_types, :generic_patch_resource_types
 
       def initialize(users:, groups:)
         filters = {}
@@ -16,6 +16,7 @@ module Scimable
         @equality_filter_attributes = filters.freeze
         @resource_types = filters.keys.freeze
         @generic_filter_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_filter_adapter].equal?(true) }.keys.freeze
+        @generic_patch_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_patch_adapter].equal?(true) }.keys.freeze
         freeze
       end
 

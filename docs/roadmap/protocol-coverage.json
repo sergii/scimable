@@ -75,10 +75,10 @@
     {
       "id": "generic_filter",
       "implementation": "partial",
-      "http": "opt_in_fixture_verified_reference_storage_pending",
+      "http": "opt_in_reference_verified",
       "scope": "syntax, semantic compiler, memory evaluator; opt-in Users/Groups resource-specific GET and POST .search via FilterListQuery; new PostgreSQL reference adapter integration",
-      "evidence": "unit, prior HTTP fixture CI 48774320918, prior PostgreSQL differential subset; new HTTP SQL acceptance pending",
-      "limitations": "reference HTTP storage tests pending; minimal mappings only; production scoped storage, root general filtering and independent generic acceptance pending; general discovery flag false"
+      "evidence": "unit, HTTP fixtures and PostgreSQL HTTP acceptance 48783872714",
+      "limitations": "minimal reference storage mappings only; root generic filtering, production adapter and independent generic acceptance pending; general discovery flag false"
     },
     {
       "id": "arel_query_compiler",
@@ -99,10 +99,10 @@
     {
       "id": "generic_patch",
       "implementation": "partial",
-      "http": "none",
-      "scope": "detached snapshot application and reference Group persistence",
-      "evidence": "unit and PostgreSQL",
-      "limitations": "generic HTTP integration, remaining operation semantics and independent coverage pending"
+      "http": "opt_in_pending_verification",
+      "scope": "detached engine; opt-in prepared HTTP mutation with required unit of work; Group reference callback",
+      "evidence": "prior unit/reference PostgreSQL suite; new HTTP acceptance pending",
+      "limitations": "new HTTP Group tests pending; User and extension storage, remaining mutation semantics and independent generic acceptance pending; general discovery flag false"
     },
     {
       "id": "schema_membership",
@@ -162,8 +162,8 @@
     }
   ],
   "pending_verification": {
-    "increment": "2D.3",
-    "base_commit": "edee4726282b29ae52a1a315afaf8b743ff71257",
-    "scope": "New PostgreSQL-backed HTTP filter acceptance, including count/page/readback consistency; no new passing test result claimed"
+    "increment": "2D.4",
+    "base_commit": "8df21a2ceb95452cdec18e1d597eb630185818b8",
+    "scope": "New generic HTTP PATCH contract and reference Group persistence; no new passing test result claimed"
   }
 }

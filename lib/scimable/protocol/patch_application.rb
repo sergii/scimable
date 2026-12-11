@@ -13,10 +13,19 @@ module Scimable
         MAX_SELECTIONS = 1000
         MAX_SNAPSHOT_BYTES = 128 * 1024
         Result = Data.define(:snapshot, :changed)
+        # Trusted host handoff. The parsed operations stay bound to this mount's
+        # registry. Apply only to a locked, scoped snapshot in the transaction.
+        Prepared = Data.define(:engine, :changeset) do
+          def resource_type = engine.send(:resource_type)
+
+          def apply(snapshot:)
+            Run.new(engine, snapshot).apply(changeset.operations)
+          end
+        end
 
         def initialize(registry:, resource_type:)
           @registry = registry
-          @resource_type = resource_type
+          @resource_type = resource_type.dup.freeze
           @resource = registry.resource_types.fetch(resource_type)
           @core = @resource.fetch(:schema)
           @parser = Parser.new(registry: registry, resource_type: resource_type)
@@ -24,9 +33,12 @@ module Scimable
           freeze
         end
 
+        def prepare(raw:)
+          Prepared.new(self, @parser.parse(raw))
+        end
+
         def apply(raw:, snapshot:)
-          operations = @parser.parse(raw).operations
-          Run.new(self, snapshot).apply(operations)
+          prepare(raw: raw).apply(snapshot: snapshot)
         end
 
         private

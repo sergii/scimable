@@ -21,17 +21,46 @@ class PostgresReferencePatchQuery
     end
     @unit_of_work.call(scope: scope, resource_type: "Group", operation: :patch, resource_id: resource_id) do
       @transaction.with_connection(scope: scope, read_only: false) do |db, keys|
-        db.exec("SET LOCAL statement_timeout = '2s'")
-        params = keys + [resource_id]
-        original = snapshot(db, params)
-        result = @engine.apply(raw: raw, snapshot: original)
-        persist(db, params, original, result.snapshot) if result.changed
-        serialize(snapshot(db, params))
+        document = mutate(db, keys, resource_id) { |original| @engine.apply(raw: raw, snapshot: original) }
+        serialize(document)
       end
     end
   end
 
+  # Adapter callback for the opt-in Rack PATCH contract. Authorization is
+  # performed by Provisioning; the Rack endpoint owns the outer transaction.
+  def call(scope:, operation:, resource_id:, payload:, query:)
+    unless operation == :patch && resource_id.is_a?(String) && !resource_id.empty? &&
+        query.nil? && payload.is_a?(Hash) && payload.keys == [:mutation]
+      raise Scimable::InvalidRequest
+    end
+    mutation = payload.fetch(:mutation)
+    unless mutation.instance_of?(Scimable::Protocol::Patch::Application::Prepared) && mutation.resource_type == "Group"
+      raise Scimable::InvalidRequest
+    end
+    @transaction.with_active_write_connection(scope: scope) do |db, keys|
+      document = mutate(db, keys, resource_id) { |original| mutation.apply(snapshot: original) }
+      { id: document.fetch("id"), display_name: document.fetch("displayName"),
+        member_ids: document.fetch("members").map { |member| member.fetch("value") } }
+    end
+  end
+
   private
+
+  def mutate(db, keys, resource_id)
+    db.exec("SET LOCAL statement_timeout = '2s'")
+    params = keys + [resource_id]
+    original = snapshot(db, params)
+    result = yield(original)
+    # The lab stores only these fields. Reject an opted-in mount with an
+    # unsupported storage mapping instead of silently losing a mutation.
+    unless (result.snapshot.keys - %w[schemas id displayName members]).empty? &&
+        result.snapshot.fetch("schemas") == [Scimable::Protocol::GroupWire::GROUP]
+      raise Scimable::InvalidRequest, "Unsupported group storage attributes"
+    end
+    persist(db, params, original, result.snapshot) if result.changed
+    snapshot(db, params)
+  end
 
   def snapshot(db, params)
     row = db.exec_params("SELECT id, display_name FROM scim_lab.groups WHERE tenant=$1 AND directory=$2 AND id=$3", params).first

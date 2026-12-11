@@ -1,0 +1,37 @@
+name: Batch 4 offline OpenTelemetry dependencies
+on:
+  push:
+    branches: [transport/batch4-otel-offline]
+    paths: ['.github/workflows/otel-offline-transport.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve pinned public gem archives and registry metadata
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/otel-offline"
+          cd "$RUNNER_TEMP/otel-offline"
+          while read -r name version; do
+            curl --fail --silent --show-error --location --retry 2 --max-time 60 "https://rubygems.org/api/v2/rubygems/$name/versions/$version.json" -o "$name-$version.json"
+            curl --fail --silent --show-error --location --retry 2 --max-time 60 "https://rubygems.org/downloads/$name-$version.gem" -o "$name-$version.gem"
+            checksum=$(jq -er '.sha | select(test("^[a-f0-9]{64}$"))' "$name-$version.json")
+            printf '%s  %s\n' "$checksum" "$name-$version.gem" | sha256sum --check
+          done <<'GEMS'
+          opentelemetry-sdk 1.10.0
+          opentelemetry-api 1.11.1
+          opentelemetry-common 0.25.2
+          opentelemetry-registry 0.6.3
+          opentelemetry-semantic_conventions 1.44.0
+          GEMS
+          printf '%s  %s\n' 43719949be8df24dcaeb86ebbf75636cda87d51a01af2729499b92a48b80521a opentelemetry-sdk-1.10.0.gem | sha256sum --check
+          sha256sum *.gem *.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: batch4-otel-offline
+          path: ${{ runner.temp }}/otel-offline/
+          if-no-files-found: error
+          retention-days: 3

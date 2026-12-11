@@ -51,6 +51,7 @@ module GenericProbeHost
           end
           updated = Scimable::Protocol::UserWire.replacement(result.except("id"), external_ids: true,
             profile_attributes: true, enterprise_attributes: true, default_active: false,
+            reference_root: "/identity/scim/Users",
             allow_unassigned_active: ENV["SCIMABLE_TEST_OPTIONAL_ACTIVE"] == "1").merge("id" => resource_id)
           raise Scimable::Conflict if rows.any? { |other, row| other != resource_id && row.fetch("userName").casecmp?(updated.fetch("userName")) }
           manager = updated.dig(UnifiedMountHost::ENTERPRISE, "manager", "value")

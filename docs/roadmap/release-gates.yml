@@ -128,6 +128,16 @@
           "postgresql_tests": 43,
           "postgresql_assertions": 1685,
           "scope": "Bounded User and Group HTTP PATCH reference verified; external tool provisioning failed before external tests; generic diagnostic pending"
+        },
+        {
+          "commit": "e3cb7715755af17e771f64cf6736983cb9c161ef",
+          "ci_run": 48796184830,
+          "ci_conclusion": "failure",
+          "postgresql_run": 48796184781,
+          "quint_run": 48796184769,
+          "advisory_run": 48796184904,
+          "artifact": 16527412841,
+          "scope": "Independent generic PATCH raw 187/16, adapted 212/6; no independent filters; diagnostic evidence gate failed; legacy external passed"
         }
       ]
     },

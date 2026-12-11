@@ -107,6 +107,16 @@
           "postgresql_tests": 30,
           "postgresql_assertions": 1587,
           "scope": "Bounded opt-in PostgreSQL HTTP filtering verified; new generic HTTP PATCH pending, general flags false"
+        },
+        {
+          "commit": "9f7b94d5bc5fdca6f0947906cc8b62a428c6377b",
+          "ci_run": 48791787685,
+          "postgresql_run": 48791787585,
+          "quint_run": 48791787583,
+          "advisory_run": 48791787734,
+          "postgresql_tests": 36,
+          "postgresql_assertions": 1625,
+          "scope": "Bounded generic Group HTTP PATCH reference acceptance verified; User integration and independent generic acceptance pending, general flags false"
         }
       ]
     },

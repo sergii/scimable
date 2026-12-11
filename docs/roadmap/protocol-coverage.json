@@ -99,10 +99,10 @@
     {
       "id": "generic_patch",
       "implementation": "partial",
-      "http": "opt_in_pending_verification",
-      "scope": "detached engine; opt-in prepared HTTP mutation with required unit of work; Group reference callback",
-      "evidence": "prior unit/reference PostgreSQL suite; new HTTP acceptance pending",
-      "limitations": "new HTTP Group tests pending; User and extension storage, remaining mutation semantics and independent generic acceptance pending; general discovery flag false"
+      "http": "opt_in_group_reference_verified_user_pending",
+      "scope": "schema-bound prepared mutation; verified minimal Group HTTP reference storage; new minimal User HTTP reference adapter",
+      "evidence": "unit, prior reference PostgreSQL and Group HTTP acceptance 48791787585; new User HTTP acceptance pending",
+      "limitations": "User integration pending CI; strict generic boolean, mandatory final assigned active in reference host, extension/profile storage and independent generic acceptance pending; general discovery flag false"
     },
     {
       "id": "schema_membership",
@@ -162,8 +162,8 @@
     }
   ],
   "pending_verification": {
-    "increment": "2D.4",
-    "base_commit": "8df21a2ceb95452cdec18e1d597eb630185818b8",
-    "scope": "New generic HTTP PATCH contract and reference Group persistence; no new passing test result claimed"
+    "increment": "2D.5",
+    "base_commit": "9f7b94d5bc5fdca6f0947906cc8b62a428c6377b",
+    "scope": "New generic HTTP User persistence and lifecycle acceptance; no new passing test result claimed"
   }
 }

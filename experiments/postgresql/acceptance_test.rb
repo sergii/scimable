@@ -8,6 +8,7 @@ require_relative "filter_query_test"
 require_relative "patch_query_test"
 require_relative "generic_filter_http_test"
 require_relative "generic_patch_http_test"
+require_relative "generic_user_patch_http_test"
 
 class PostgreSQLAcceptanceTest < Minitest::Test
   USER = Scimable::Protocol::UserWire::USER

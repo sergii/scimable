@@ -99,10 +99,10 @@
     {
       "id": "generic_patch",
       "implementation": "partial",
-      "http": "opt_in_group_reference_verified_user_pending",
+      "http": "opt_in_user_group_reference_verified",
       "scope": "schema-bound prepared mutation; verified minimal Group HTTP reference storage; new minimal User HTTP reference adapter",
-      "evidence": "unit, prior reference PostgreSQL and Group HTTP acceptance 48791787585; new User HTTP acceptance pending",
-      "limitations": "User integration pending CI; strict generic boolean, mandatory final assigned active in reference host, extension/profile storage and independent generic acceptance pending; general discovery flag false"
+      "evidence": "unit and PostgreSQL HTTP acceptance 48793041436; 43 runs / 1685 assertions; independent generic diagnostic pending",
+      "limitations": "minimal User/Group reference mappings; mandatory final active, strict generic booleans, extension/profile storage and independent generic conformance pending; discovery false"
     },
     {
       "id": "schema_membership",
@@ -162,8 +162,9 @@
     }
   ],
   "pending_verification": {
-    "increment": "2D.5",
-    "base_commit": "9f7b94d5bc5fdca6f0947906cc8b62a428c6377b",
-    "scope": "New generic HTTP User persistence and lifecycle acceptance; no new passing test result claimed"
+    "increment": "2E.1",
+    "base_commit": "859630bff80fba7e7adb88d2daa651692efc2b44",
+    "scope": "Raw/adapted independent generic HTTP diagnostic; separate from legacy expected-results gate; new runs not yet executed",
+    "previous_ci_blocker": "Go checksum server INTERNAL_ERROR before external tests, CI 48793041495"
   }
 }

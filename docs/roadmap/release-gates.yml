@@ -117,6 +117,17 @@
           "postgresql_tests": 36,
           "postgresql_assertions": 1625,
           "scope": "Bounded generic Group HTTP PATCH reference acceptance verified; User integration and independent generic acceptance pending, general flags false"
+        },
+        {
+          "commit": "859630bff80fba7e7adb88d2daa651692efc2b44",
+          "ci_run": 48793041495,
+          "ci_conclusion": "failure",
+          "postgresql_run": 48793041436,
+          "quint_run": 48793041368,
+          "advisory_run": 48793041658,
+          "postgresql_tests": 43,
+          "postgresql_assertions": 1685,
+          "scope": "Bounded User and Group HTTP PATCH reference verified; external tool provisioning failed before external tests; generic diagnostic pending"
         }
       ]
     },

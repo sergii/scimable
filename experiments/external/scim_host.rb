@@ -10,10 +10,12 @@ require "monitor"
 require "scimable/rails"
 require "scimable/testing/list_page"
 require "scimable/testing/wire_user_adapter"
+require_relative "generic_probe_host"
 
 # Synthetic host, not a production persistence adapter. Every mutation stages a
 # scoped snapshot and publishes it only after all resource changes succeed.
 class UnifiedMountHost
+  include GenericProbeHost
   UserWire = Scimable::Protocol::UserWire
   ENTERPRISE = Scimable::Protocol::EnterpriseUserAttributes::URN
   attr_accessor :fail_cleanup
@@ -140,14 +142,18 @@ end
 UnifiedMountApplication.initialize!
 HOST = UnifiedMountHost.new
 AUTH = Scimable::Authentication.new(verify: HOST.method(:verify))
-USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(HOST.method(:users)), external_ids: true, profile_attributes: true, enterprise_attributes: true, groups_path: "/identity/scim/Groups", allow_unassigned_active: ENV["SCIMABLE_TEST_OPTIONAL_ACTIVE"] == "1")
-GROUPS = Scimable::Rails::GroupsEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: HOST.method(:groups), external_ids: true)
+GENERIC_PROBE = ENV["SCIMABLE_TEST_GENERIC"] == "1"
+user_options = GENERIC_PROBE ? { filter_adapter: HOST.method(:generic_users), patch_adapter: HOST.method(:generic_users), unit_of_work: HOST.method(:generic_transaction) } : {}
+group_options = GENERIC_PROBE ? { filter_adapter: HOST.method(:generic_groups), patch_adapter: HOST.method(:generic_groups), unit_of_work: HOST.method(:generic_transaction) } : {}
+USERS = Scimable::Rails::UsersEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: Scimable::Testing::WireUserAdapter.new(HOST.method(:users)), external_ids: true, profile_attributes: true, enterprise_attributes: true, groups_path: "/identity/scim/Groups", allow_unassigned_active: ENV["SCIMABLE_TEST_OPTIONAL_ACTIVE"] == "1", **user_options)
+GROUPS = Scimable::Rails::GroupsEndpoint.new(authentication: AUTH, authorize: HOST.method(:authorize), adapter: HOST.method(:groups), external_ids: true, **group_options)
 # Diagnostic only: exercise upstream checkers without changing published discovery.
 class PatchProbeDiscovery < Scimable::Rails::DiscoveryEndpoint
   private
 
   def configuration(root)
-    super.merge(patch: { supported: true })
+    document = super.merge(patch: { supported: true })
+    GENERIC_PROBE ? document.merge(filter: { supported: true, maxResults: 100 }) : document
   end
 end
 # The class above is deliberately not packaged with the gem.

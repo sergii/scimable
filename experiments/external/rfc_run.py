@@ -12,6 +12,7 @@ parser.add_argument("--mode", choices=("raw", "adapted"), required=True)
 parser.add_argument("--output", type=pathlib.Path, required=True)
 parser.add_argument("--ruby", default="ruby")
 parser.add_argument("--probe-patch", action="store_true", help="Diagnostic only: advertise PATCH in the disposable host")
+parser.add_argument("--generic", action="store_true", help="Route the disposable host through generic filter and PATCH adapters")
 parser.add_argument("--optional-active", action="store_true", help="Opt-in host contract with unassigned active; missing status never grants access")
 parser.add_argument("--gem-home", required=True, type=pathlib.Path)
 parser.add_argument("--gem-path", required=True)
@@ -21,7 +22,8 @@ w.mkdir(parents=True, exist_ok=False)
 source = pathlib.Path(__file__).resolve().parent
 runtime = args.ruby
 env = dict(os.environ, RAILS_ENV='test', GEM_HOME=str(args.gem_home.resolve()), GEM_PATH=args.gem_path)
-env['SCIMABLE_TEST_PROBE_PATCH'] = '1' if args.probe_patch else '0'
+env['SCIMABLE_TEST_GENERIC'] = '1' if args.generic else '0'
+env['SCIMABLE_TEST_PROBE_PATCH'] = '1' if args.probe_patch or args.generic else '0'
 env['SCIMABLE_TEST_OPTIONAL_ACTIVE'] = '1' if args.optional_active else '0'
 for key in ('RUBYLIB','RUBYOPT','BUNDLE_GEMFILE','BUNDLE_BIN_PATH'): env.pop(key,None)
 log = (w/'rfc-host.log').open('w')

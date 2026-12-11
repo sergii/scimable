@@ -84,3 +84,40 @@ jobs:
           path: ${{ runner.temp }}/scim-external-results/
           if-no-files-found: warn
           retention-days: 7
+
+  generic:
+    name: Generic RFC diagnostic (independent of Go tools)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/experiments/scimitar/Gemfile
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install hash-locked RFC checker
+        run: |
+          python -m venv "$RUNNER_TEMP/scim-generic-venv"
+          "$RUNNER_TEMP/scim-generic-venv/bin/python" -m pip install --only-binary=:all: --require-hashes -r experiments/external/requirements-linux-py313.txt
+          "$RUNNER_TEMP/scim-generic-venv/bin/python" -m pip check
+          echo "SCIMABLE_PYTHON=$RUNNER_TEMP/scim-generic-venv/bin/python" >> "$GITHUB_ENV"
+      - name: Collect generic diagnostic evidence from installed gem
+        env:
+          SCIMABLE_GENERIC_OUTPUT: ${{ runner.temp }}/scim-generic-results
+        run: bash script/test-generic-external
+      - name: Retain actual results and HTTP trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generic-rfc-diagnostic-evidence
+          path: ${{ runner.temp }}/scim-generic-results/
+          if-no-files-found: warn
+          retention-days: 7

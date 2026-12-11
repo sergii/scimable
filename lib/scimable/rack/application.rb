@@ -20,6 +20,9 @@ module Scimable
         @routes = { "/Users" => @users, "/Groups" => @groups }.compact.freeze
       end
 
+      # Static mount metadata for trusted host diagnostics, not authorization.
+      def capabilities = @discovery.capabilities
+
       def call(env)
         root = env.fetch("SCRIPT_NAME", "").delete_suffix("/")
         path = env.fetch("PATH_INFO", "")

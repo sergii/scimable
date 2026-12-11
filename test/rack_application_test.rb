@@ -91,6 +91,28 @@ class RackApplicationTest < Minitest::Test
     assert_empty @calls
   end
 
+  def test_capability_registry_matches_mount_and_conservative_discovery
+    [
+      [@users, nil, { "User" => ["userName"] }],
+      [nil, @groups.merge(external_ids: true), { "Group" => ["displayName", "externalId"] }],
+      [@users.merge(external_ids: true, enterprise_attributes: true, profile_attributes: true), @groups,
+        { "User" => ["userName", "externalId"], "Group" => ["displayName"] }]
+    ].each do |users, groups, expected|
+      app = application(users: users, groups: groups)
+      assert_equal expected, app.capabilities.equality_filter_attributes
+      types = document(request(app, "/ResourceTypes")).fetch("Resources")
+      assert_equal expected.keys, types.map { |row| row.fetch("id") }
+      config = document(request(app, "/ServiceProviderConfig"))
+      assert_equal({ "supported" => false }, config.fetch("patch"))
+      assert_equal({ "supported" => false, "maxResults" => 0 }, config.fetch("filter"))
+      assert_equal({ "supported" => false, "maxOperations" => 0, "maxPayloadSize" => 0 }, config.fetch("bulk"))
+      %w[changePassword sort etag].each { |name| assert_equal({ "supported" => false }, config.fetch(name)) }
+      assert_equal "/scim/v2/ServiceProviderConfig", config.dig("meta", "location")
+      document(request(app, "/ServiceProviderConfig", token: nil), 401)
+    end
+    assert_empty @calls
+  end
+
   def test_authentication_and_authorization_are_not_bypassed
     app = application
     ["/Users", "/Groups/shared", "/ResourceTypes", "/UsersOther"].each do |path|

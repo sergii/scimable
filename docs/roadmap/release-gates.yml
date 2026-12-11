@@ -67,12 +67,27 @@
       "id": "G03",
       "batch": 2,
       "name": "Protocol completeness for declared capabilities",
-      "status": "open",
+      "status": "partial",
       "required": [
         "Native schema resources",
         "Full filter and PATCH acceptance/fuzzing",
         "Computed discovery",
-        "Independent coverage report"
+        "Independent coverage report",
+        "Verify general filter/PATCH through mounted endpoints with scoped storage; retain actual independent failure and skip counts"
+      ],
+      "evidence": [
+        {
+          "commit": "a93812ad344c2c23f688fddf4e9fa54d37734858",
+          "ci_run": 48666141722,
+          "postgresql_run": 48666141714,
+          "quint_run": 48666141695,
+          "advisory_run": 48666141975,
+          "unit_tests": 252,
+          "unit_assertions": 27476,
+          "postgresql_tests": 24,
+          "postgresql_assertions": 873,
+          "scope": "Bounded protocol helpers, reference database and legacy HTTP acceptance; general filter/PATCH not wired to HTTP"
+        }
       ]
     },
     {

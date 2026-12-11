@@ -4,6 +4,7 @@ require_relative "http_endpoint"
 require_relative "users_endpoint"
 require_relative "groups_endpoint"
 require_relative "../protocol/built_in_schemas"
+require_relative "capabilities"
 
 module Scimable
   module Rack
@@ -12,6 +13,8 @@ module Scimable
     class DiscoveryEndpoint < HttpEndpoint
       CORE = "urn:ietf:params:scim:schemas:core:2.0"
       LIST = Protocol::GroupWire::LIST
+
+      attr_reader :capabilities
 
       def initialize(authentication:, authorize:, users: nil, groups: nil, on_error: nil)
         unless authentication.instance_of?(Authentication) && authorize.respond_to?(:call) &&
@@ -27,6 +30,7 @@ module Scimable
         if @users && @users[:groups_path] && !@groups
           raise ArgumentError, "Group projection requires Groups discovery"
         end
+        @capabilities = Capabilities.new(users: @users, groups: @groups)
         @registry = Protocol::BuiltInSchemas.registry(users: @users, groups: @groups)
       end
 
@@ -123,9 +127,7 @@ module Scimable
       def configuration(root)
         {
           schemas: ["#{CORE}:ServiceProviderConfig"],
-          patch: { supported: false }, filter: { supported: false, maxResults: 0 },
-          bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
-          changePassword: { supported: false }, sort: { supported: false }, etag: { supported: false },
+          **@capabilities.service_provider_features,
           authenticationSchemes: [{ type: "oauthbearertoken", name: "Bearer token",
             description: "Bearer credentials verified by the host application; no token issuance by Scimable",
             specUri: "https://www.rfc-editor.org/rfc/rfc6750", primary: true }],

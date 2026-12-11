@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "evidence_commit": "a93812ad344c2c23f688fddf4e9fa54d37734858",
+  "policy": "A passed CI gate is not full conformance. Implementation, observed evidence scope and HTTP advertisement are distinct. No unverified feature promotion.",
+  "runs": {
+    "ci": 48666141722,
+    "postgresql": 48666141714,
+    "quint": 48666141695,
+    "advisory": 48666141975,
+    "external_job": 149580526910
+  },
+  "external": {
+    "tool": "scim2-tester 0.6.6",
+    "scope": "legacy HTTP endpoints; expected-results gate; diagnostic flags are test-only",
+    "modes": [
+      {
+        "name": "raw",
+        "passed": 142,
+        "failed": 7,
+        "skipped": 8
+      },
+      {
+        "name": "normal",
+        "passed": 163,
+        "failed": 0,
+        "skipped": 8
+      },
+      {
+        "name": "default_generic_patch_probe",
+        "passed": 217,
+        "failed": 1,
+        "skipped": 0
+      },
+      {
+        "name": "optional_active_probe",
+        "passed": 218,
+        "failed": 0,
+        "skipped": 0
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "id": "native_schema_resources",
+      "implementation": "implemented",
+      "http": "http",
+      "scope": "mounted User/Group and enabled Enterprise discovery",
+      "evidence": "HTTP CI and schema tests",
+      "limitations": "configured resources only"
+    },
+    {
+      "id": "schema_dsl",
+      "implementation": "partial",
+      "http": "none",
+      "scope": "immutable descriptors and path resolution",
+      "evidence": "unit",
+      "limitations": "generic request/response integration pending"
+    },
+    {
+      "id": "custom_resource_execution",
+      "implementation": "not_implemented",
+      "http": "none",
+      "scope": "registry metadata only",
+      "evidence": "unavailable",
+      "limitations": "no custom routes"
+    },
+    {
+      "id": "legacy_equality_filter",
+      "implementation": "implemented",
+      "http": "bounded",
+      "scope": "userName/displayName and enabled externalId",
+      "evidence": "HTTP and external fixtures",
+      "limitations": "general filter flag false"
+    },
+    {
+      "id": "generic_filter",
+      "implementation": "partial",
+      "http": "none",
+      "scope": "syntax, semantic compiler, memory evaluator",
+      "evidence": "unit and PostgreSQL differential subset",
+      "limitations": "no general HTTP integration; full lexical and storage mappings pending"
+    },
+    {
+      "id": "arel_query_compiler",
+      "implementation": "not_implemented",
+      "http": "none",
+      "scope": "scheduled Rails integration",
+      "evidence": "unavailable",
+      "limitations": "no Arel compiler"
+    },
+    {
+      "id": "legacy_patch",
+      "implementation": "implemented",
+      "http": "bounded",
+      "scope": "existing Users/Groups wire operations",
+      "evidence": "HTTP and external probes",
+      "limitations": "general PATCH flag false; mandatory active removal known failure"
+    },
+    {
+      "id": "generic_patch",
+      "implementation": "partial",
+      "http": "none",
+      "scope": "detached snapshot application and reference Group persistence",
+      "evidence": "unit and PostgreSQL",
+      "limitations": "generic HTTP integration, remaining operation semantics and independent coverage pending"
+    },
+    {
+      "id": "schema_membership",
+      "implementation": "partial",
+      "http": "none",
+      "scope": "bounded optional extension transitions",
+      "evidence": "unit",
+      "limitations": "whole-extension URN path and automatic deactivation pending"
+    },
+    {
+      "id": "index_pagination",
+      "implementation": "implemented",
+      "http": "bounded",
+      "scope": "current list and search contracts",
+      "evidence": "HTTP and PostgreSQL",
+      "limitations": "root search lacks common snapshot across resource types"
+    },
+    {
+      "id": "bulk",
+      "implementation": "not_implemented",
+      "http": "false",
+      "scope": "not enabled",
+      "evidence": "unavailable",
+      "limitations": "post-GA"
+    },
+    {
+      "id": "sort",
+      "implementation": "not_implemented",
+      "http": "false",
+      "scope": "not enabled",
+      "evidence": "unavailable",
+      "limitations": "explicit sortBy/sortOrder pending"
+    },
+    {
+      "id": "etag",
+      "implementation": "not_implemented",
+      "http": "false",
+      "scope": "not enabled",
+      "evidence": "unavailable",
+      "limitations": "pre-GA"
+    },
+    {
+      "id": "change_password",
+      "implementation": "not_implemented",
+      "http": "false",
+      "scope": "not enabled",
+      "evidence": "unavailable",
+      "limitations": "no password management"
+    },
+    {
+      "id": "live_okta_entra",
+      "implementation": "not_implemented",
+      "http": "none",
+      "scope": "mock/emulator evidence only",
+      "evidence": "unavailable",
+      "limitations": "real provider acceptance pending"
+    }
+  ]
+}

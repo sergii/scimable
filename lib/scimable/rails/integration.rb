@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require "scimable/rails"
+require "securerandom"
+require "active_record"
+require "scimable/protocol/arel_compiler"
+require_relative "storage"
+
+module Scimable
+  # Explicit opt-in. The historical Scimable::Rails Rack alias is unchanged.
+  module RailsIntegration
+    class Configuration
+      attr_reader :storage
+
+      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil)
+        unless authentication.instance_of?(Authentication) && [authorize, authorize_discovery].all? { |p| p.respond_to?(:call) }
+          raise ArgumentError, "Explicit authentication and authorization are required"
+        end
+        @authentication = authentication
+        @authorize = authorize
+        @authorize_discovery = authorize_discovery
+        @directory = directory
+        @membership = membership
+        @on_error = on_error
+        @resources = {}
+      end
+
+      # A model is trusted host code. Only these mapped fields are exposed.
+      def resource(kind, model:, id: :scim_id, label:, folded_label:, active: nil)
+        raise ArgumentError, "Duplicate resource" if @resources.key?(kind)
+        @resources[kind] = Resource.new(kind: kind, model: model, id: id, label: label,
+          folded_label: folded_label, active: active)
+        self
+      end
+
+      def build(mount_path:, route_scope: nil)
+        raise ArgumentError, "Invalid mount path" unless mount_path.is_a?(String) && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(mount_path)
+        @storage = Storage.new(directory: @directory, membership: @membership,
+          users: @resources.fetch(:users), groups: @resources.fetch(:groups))
+        @storage.verify!
+        @resources.freeze
+        users = @storage.endpoint(:users, authorize: @authorize)
+        groups = @storage.endpoint(:groups, authorize: @authorize)
+        Rack::Application.new(authentication: @authentication, authorize_discovery: @authorize_discovery,
+          users: users.merge(groups_path: "#{mount_path}/Groups"), groups: groups,
+          on_error: @on_error, route_scope: route_scope)
+      end
+    end
+
+    def self.configure(**options)
+      config = Configuration.new(**options)
+      yield config
+      config
+    end
+  end
+end

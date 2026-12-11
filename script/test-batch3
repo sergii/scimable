@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+export MT_CPU=2 RAILS_ENV=test
+: "${SCIMABLE_BATCH3_DATABASE_URL:?Disposable PostgreSQL database URL required}"
+: "${SCIMABLE_BATCH2_PG_URL:?Disposable scim_batch2_local PostgreSQL URL required}"
+: "${SCIM_LAB_ADMIN_URL:?Disposable PostgreSQL reference database required}"
+: "${SCIM_LAB_APP_URL:?Restricted reference role URL required}"
+: "${SCIMABLE_JSON_GEM:?Verified local JSON gem archive required}"
+logs="${SCIMABLE_BATCH3_LOG_DIR:-$(mktemp -d)}"
+mkdir -p "$logs"
+logs="$(cd "$logs" && pwd)"
+run() { local name="$1"; shift; "$@" 2>&1 | tee "$logs/$name.log"; }
+run regression ruby -Ilib -e 'Dir["test/**/*_test.rb"].sort.each { |f| require_relative f }'
+run reference-pg ruby -Ilib experiments/postgresql/acceptance_test.rb
+run batch2-sqlite env -u SCIMABLE_BATCH2_PG_URL ruby -Ilib experiments/batch2/acceptance_test.rb
+run batch2-pg ruby -Ilib experiments/batch2/acceptance_test.rb
+run batch3-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch3/acceptance_test.rb
+run batch3-pg ruby -Ilib experiments/batch3/acceptance_test.rb
+run rails-source bash script/test-rails source
+run rails-installed bash script/test-rails installed
+run package bash script/verify-package
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+paths="$(ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+gem build scimable.gemspec --output "$work/scimable.gem"
+mkdir -p "$work/host/experiments" "$work/host/examples/crmable"
+cp -r experiments/{batch2,batch3} "$work/host/experiments/"
+cp -r examples/crmable/rails "$work/host/examples/crmable/"
+cd "$work/host"
+unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+export GEM_HOME="$work/installed" GEM_PATH="$work/installed:$paths"
+gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+ruby -rscimable -e 'abort "Not the private gem" unless Gem.loaded_specs.fetch("scimable").full_gem_path.start_with?(ENV.fetch("GEM_HOME") + "/gems/")'
+run installed-batch2-sqlite env -u SCIMABLE_BATCH2_PG_URL ruby experiments/batch2/acceptance_test.rb
+run installed-batch2-pg ruby experiments/batch2/acceptance_test.rb
+run installed-batch3-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch3/acceptance_test.rb
+run installed-batch3-pg ruby experiments/batch3/acceptance_test.rb
+printf 'Batch 3 local acceptance completed. Logs: %s\n' "$logs"

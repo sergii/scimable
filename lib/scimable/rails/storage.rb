@@ -1,0 +1,280 @@
+# frozen_string_literal: true
+
+module Scimable
+  module RailsIntegration
+    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active) do
+      def initialize(kind:, model:, id:, label:, folded_label:, active: nil)
+        columns = [id, label, folded_label, active].compact
+        unless %i[users groups].include?(kind) && model.is_a?(Class) && model < ::ActiveRecord::Base &&
+            columns.all? { |v| v.is_a?(Symbol) && /\A[a-z_][a-z0-9_]*\z/.match?(v.to_s) } &&
+            columns.uniq.size == columns.size && (columns & %i[tenant_key directory_key]).empty? &&
+            (kind == :users ? !active.nil? : active.nil?)
+          raise ArgumentError, "Invalid resource mapping"
+        end
+        super
+      end
+    end
+
+    # Reference persistence for dedicated SCIM directory models. All writes,
+    # including other host writers, must use this directory-lock convention.
+    class Storage
+      SCOPE_COLUMNS = %w[tenant_key directory_key].freeze
+      MAX_MEMBERS = Protocol::GroupWire::MAX_MEMBERS
+      def initialize(directory:, membership:, users:, groups:)
+        @directory, @membership, @users, @groups = directory, membership, users, groups
+        @models = [directory, membership, users.model, groups.model]
+        raise ArgumentError, "Distinct ActiveRecord models and tables required" unless @models.uniq.size == 4 && @models.all? { |m| m.is_a?(Class) && m < ::ActiveRecord::Base } && @models.map(&:table_name).uniq.size == 4
+        @pool = directory.connection_pool
+        raise ArgumentError, "All models must share one connection pool" unless @models.all? { |m| m.connection_pool.equal?(@pool) }
+        @context = :"scimable_storage_#{object_id}"
+      end
+
+      def endpoint(kind, authorize:)
+        adapter = ->(**args) { call(kind, **args) }
+        { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
+          filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
+      end
+
+      # Fail before exposing a mount if its basic persistence constraints are absent.
+      def verify!
+        verify_pool!
+        @pool.with_connection do |db|
+          raise ArgumentError, "Unsupported database" unless %w[PostgreSQL SQLite].include?(db.adapter_name)
+          raise ArgumentError, "SQLite foreign keys disabled" if db.adapter_name == "SQLite" && db.select_value("PRAGMA foreign_keys").to_i != 1
+          check_columns!(@directory, SCOPE_COLUMNS)
+          check_unique!(db, @directory, SCOPE_COLUMNS)
+          [@users, @groups].each do |r|
+            check_columns!(r.model, SCOPE_COLUMNS + [r.id, r.label, r.folded_label, r.active].compact.map(&:to_s))
+            unless [r.id, r.label, r.folded_label].all? { |column| %i[string text].include?(r.model.columns_hash.fetch(column.to_s).type) } &&
+                (!r.active || r.model.columns_hash.fetch(r.active.to_s).type == :boolean)
+              raise ArgumentError, "Invalid resource column types"
+            end
+            check_unique!(db, r.model, SCOPE_COLUMNS + [r.id.to_s])
+            check_unique!(db, r.model, SCOPE_COLUMNS + [r.folded_label.to_s]) if r.kind == :users
+            check_fk!(db, r.model, @directory, SCOPE_COLUMNS, SCOPE_COLUMNS)
+          end
+          check_columns!(@membership, SCOPE_COLUMNS + %w[group_id user_id])
+          check_unique!(db, @membership, SCOPE_COLUMNS + %w[group_id user_id])
+          check_fk!(db, @membership, @users.model, SCOPE_COLUMNS + ["user_id"], SCOPE_COLUMNS + [@users.id.to_s])
+          check_fk!(db, @membership, @groups.model, SCOPE_COLUMNS + ["group_id"], SCOPE_COLUMNS + [@groups.id.to_s])
+        end
+        true
+      end
+
+      def transaction(scope:, **)
+        verify_pool!
+        keys = scope_keys(scope)
+        raise TypeError, "Nested SCIM unit of work" if Thread.current[@context]
+        @pool.with_connection do |db|
+          raise TypeError, "SCIM requires an outermost transaction" if db.transaction_open?
+          completed = false
+          result = db.transaction do
+            # PostgreSQL locks the directory row; Rails SQLite uses BEGIN IMMEDIATE.
+            @directory.unscoped.where(keys).lock(true).sole
+            Thread.current[@context] = keys
+            value = yield
+            completed = true
+            value
+          ensure
+            Thread.current[@context] = nil
+          end
+          raise TypeError, "SCIM transaction rolled back" unless completed
+          result
+        end
+      rescue ::ActiveRecord::RecordNotFound
+        raise NotFound, "Directory not found"
+      rescue ::ActiveRecord::RecordNotUnique
+        raise Conflict, "Resource conflicts"
+      rescue ::ActiveRecord::RecordInvalid, ::ActiveRecord::RecordNotDestroyed, ::ActiveRecord::InvalidForeignKey
+        raise InvalidRequest, "Invalid resource"
+      end
+
+      def call(kind, scope:, operation:, resource_id:, payload:, query:)
+        verify_pool!
+        keys = scope_keys(scope)
+        if Thread.current[@context]
+          raise Forbidden, "Scope mismatch" unless Thread.current[@context] == keys
+          execute(kind, keys, operation, resource_id, payload, query)
+        elsif %i[list fetch].include?(operation)
+          transaction(scope: scope) { execute(kind, keys, operation, resource_id, payload, query) }
+        else
+          raise TypeError, "SCIM writes require the active unit of work"
+        end
+      end
+
+      private
+
+      def verify_pool!
+        raise TypeError, "SCIM model connection pool changed" unless @models.all? { |m| m.connection_pool.equal?(@pool) }
+      end
+
+      def check_columns!(model, names)
+        missing = names.reject { |n| model.columns_hash[n] && !model.columns_hash[n].null }
+        raise ArgumentError, "Missing or nullable columns on #{model.name}: #{missing.join(', ')}" unless missing.empty?
+      end
+
+      def check_unique!(db, model, columns)
+        unless db.indexes(model.table_name).any? { |i| i.unique && i.where.nil? && i.columns == columns }
+          raise ArgumentError, "Missing unique index on #{model.name}: #{columns.join(', ')}"
+        end
+      end
+
+      def check_fk!(db, model, target, columns, primary)
+        unless db.foreign_keys(model.table_name).any? { |fk| fk.to_table == target.table_name && Array(fk.column) == columns && Array(fk.primary_key) == primary }
+          raise ArgumentError, "Missing scoped foreign key on #{model.name}"
+        end
+      end
+
+      def scope_keys(scope)
+        raise InvalidScope unless scope.instance_of?(Scope)
+        { tenant_key: scope.tenant_key, directory_key: scope.directory_key }.freeze
+      end
+
+      def resource(kind) = { users: @users, groups: @groups }.fetch(kind)
+      def relation(model, keys) = model.unscoped.where(keys)
+      def fold(value) = value.downcase(:fold)
+      def find(r, keys, id) = relation(r.model, keys).find_by!(r.id => id)
+      def label(r) = r.kind == :users ? :user_name : :display_name
+
+      def execute(kind, keys, op, id, payload, query)
+        r = resource(kind)
+        case op
+        when :list then list(r, keys, query)
+        when :fetch then snapshot(r, keys, find(r, keys, id))
+        when :create, :replace, :patch then write(r, keys, op, id, payload)
+        when :remove
+          row = find(r, keys, id)
+          relation(@membership, keys).where((kind == :users ? :user_id : :group_id) => id).delete_all
+          row.destroy!
+          true
+        else raise InvalidRequest
+        end
+      rescue ::ActiveRecord::RecordNotFound
+        raise NotFound, "Resource not found"
+      end
+
+      def snapshot(r, keys, record)
+        id = record.public_send(r.id)
+        result = { id: id, label(r) => record.public_send(r.label) }
+        if r.kind == :users
+          result[:active] = record.public_send(r.active)
+          result[:group_ids] = memberships(keys, :user_id, id, :group_id)
+        else
+          result[:member_ids] = memberships(keys, :group_id, id, :user_id)
+        end
+        result
+      end
+
+      def memberships(keys, column, id, selected)
+        ids = relation(@membership, keys).where(column => id).order(selected).limit(MAX_MEMBERS + 1).pluck(selected)
+        raise InvalidRequest, "Membership limit exceeded" if ids.size > MAX_MEMBERS
+        ids
+      end
+
+      def list(r, keys, query)
+        rows = relation(r.model, keys)
+        case query
+        when ListQuery
+          if query.attribute
+            raise InvalidRequest unless query.attribute == label(r)
+            rows = rows.where(r.folded_label => fold(query.value))
+          end
+        when FilterListQuery
+          raise InvalidRequest unless query.resource_type == (r.kind == :users ? "User" : "Group")
+          rows = rows.where(compiler(r).compile(query.plan))
+        else raise InvalidRequest
+        end
+        total = rows.count
+        records = query.count.zero? ? [] : rows.order(r.id).offset(query.start_index - 1).limit(query.count).to_a
+        ListResult.new(rows: records.map { |record| snapshot(r, keys, record) }, total_results: total)
+      end
+
+      def compiler(r)
+        table = r.model.arel_table
+        members = @membership.arel_table
+        col = Protocol::Filter::ArelCompiler::Collection
+        columns = { ["id"] => table[r.id], [r.kind == :users ? "userName" : "displayName"] => table[r.folded_label] }
+        correlations = { tenant_key: :tenant_key, directory_key: :directory_key }
+        if r.kind == :users
+          columns[["active"]] = table[r.active]
+          collections = { ["groups"] => col.new(members, correlations.merge(user_id: r.id), { ["value"] => members[:group_id] }) }
+        else
+          collections = { ["members"] => col.new(members, correlations.merge(group_id: r.id), { ["value"] => members[:user_id] }) }
+        end
+        dialect = @pool.with_connection { |db| db.adapter_name == "PostgreSQL" ? :postgresql : :sqlite }
+        Protocol::Filter::ArelCompiler.new(table: table, columns: columns, collections: collections, dialect: dialect)
+      end
+
+      def write(r, keys, op, id, payload)
+        record = op == :create ? nil : find(r, keys, id)
+        old = snapshot(r, keys, record) if record
+        id ||= SecureRandom.uuid
+        proposed = if r.kind == :users
+          user_change(old, op, id, payload)
+        else
+          group_change(keys, old, op, id, payload)
+        end
+        name = proposed.fetch(label(r))
+        raise InvalidRequest unless name.is_a?(String) && name.valid_encoding? && !name.strip.empty? && name.bytesize <= 1024 && !name.match?(/[[:cntrl:]]/)
+        attrs = { r.label => name, r.folded_label => fold(name) }
+        if r.kind == :users
+          raise Protocol::WireError.new("Active assignment required by storage", scim_type: "mutability") unless [true, false].include?(proposed[:active])
+          attrs[r.active] = proposed.fetch(:active)
+        end
+        if record
+          record.update!(attrs)
+        else
+          record = r.model.unscoped.create!(keys.merge(attrs).merge(r.id => id))
+        end
+        sync_members(keys, id, proposed.fetch(:member_ids)) if r.kind == :groups
+        snapshot(r, keys, find(r, keys, id))
+      end
+
+      def user_change(old, op, id, payload)
+        row = case op
+        when :create then payload.merge(id: id)
+        when :replace then UserData.apply_replacement(old, payload)
+        when :patch
+          if payload.key?(:mutation)
+            mutation = payload.fetch(:mutation)
+            raise InvalidRequest unless mutation.instance_of?(Protocol::Patch::Application::Prepared) && mutation.resource_type == "User"
+            doc = UserData.to_wire(old.except(:group_ids)).merge("schemas" => [Protocol::UserWire::USER],
+              "groups" => old.fetch(:group_ids).map { |gid| { "value" => gid, "type" => "direct" } })
+            UserData.from_wire(mutation.apply(snapshot: doc).snapshot)
+          else
+            UserData.apply_patch(old, payload)
+          end
+        end
+        raise InvalidRequest unless (row.keys - %i[id user_name active group_ids]).empty? && row[:id] == id
+        row
+      end
+
+      def group_change(keys, old, op, id, payload)
+        scope = Scope.new(**keys)
+        planner = GroupChanges.new(resolve_member: ->(scope:, member_id:) {
+          scope_keys(scope) == keys && relation(@users.model, keys).exists?(@users.id => member_id)
+        })
+        if op == :patch && payload.key?(:mutation)
+          mutation = payload.fetch(:mutation)
+          raise InvalidRequest unless mutation.instance_of?(Protocol::Patch::Application::Prepared) && mutation.resource_type == "Group"
+          doc = JSON.parse(JSON.generate(Protocol::GroupWire.resource(old))).except("meta")
+          result = mutation.apply(snapshot: doc).snapshot
+          payload = Protocol::GroupWire.replacement(result.except("id"))
+          op = :replace
+        end
+        op == :patch ? planner.patch(scope: scope, original: old, payload: payload) :
+          planner.replacement(scope: scope, id: id, payload: payload, current: old ? old.fetch(:member_ids) : [])
+      end
+
+      def sync_members(keys, group_id, ids)
+        rows = relation(@membership, keys).where(group_id: group_id)
+        previous = rows.pluck(:user_id)
+        rows.where(user_id: previous - ids).delete_all
+        (ids - previous).each do |id|
+          raise InvalidRequest, "Group membership limit exceeded" if relation(@membership, keys).where(user_id: id).count >= MAX_MEMBERS
+          @membership.unscoped.create!(keys.merge(group_id: group_id, user_id: id))
+        end
+      end
+    end
+  end
+end

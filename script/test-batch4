@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+export RAILS_ENV=test MT_CPU=2
+: "${SCIMABLE_BATCH3_DATABASE_URL:?Disposable PostgreSQL database URL required}"
+: "${SCIMABLE_BATCH2_PG_URL:?Disposable PostgreSQL URL required}"
+: "${SCIM_LAB_ADMIN_URL:?Disposable reference DB admin URL required}"
+: "${SCIM_LAB_APP_URL:?Disposable reference DB app URL required}"
+: "${SCIMABLE_JSON_GEM:?Verified local JSON archive required}"
+logs="${SCIMABLE_BATCH4_LOG_DIR:-$(mktemp -d)}"
+mkdir -p "$logs"
+logs="$(cd "$logs" && pwd)"
+run() { local name="$1"; shift; "$@" 2>&1 | tee "$logs/$name.log"; }
+export SCIMABLE_BATCH3_LOG_DIR="$logs/batch3"
+run baseline bash script/test-batch3
+run enterprise ruby -Ilib experiments/batch4/acceptance_test.rb
+run guard-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch4/rails_guard_test.rb
+run guard-postgresql ruby -Ilib experiments/batch4/rails_guard_test.rb
+run differential env DATABASE_URL=sqlite3::memory: ruby -Ilib experiments/batch4/differential_test.rb
+run targeted-mutations ruby experiments/batch4/mutation_check.rb
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+paths="$(ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+gem build scimable.gemspec --output "$work/scimable.gem"
+mkdir -p "$work/host/experiments" "$work/host/examples/crmable"
+cp -r experiments/{batch3,batch4} "$work/host/experiments/"
+cp -r examples/crmable/rails "$work/host/examples/crmable/"
+cd "$work/host"
+unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+export GEM_HOME="$work/installed" GEM_PATH="$work/installed:$paths"
+gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+ruby -rscimable/enterprise -e 'abort "Unexpected installation" unless Gem.loaded_specs.fetch("scimable").full_gem_path.start_with?(ENV.fetch("GEM_HOME") + "/gems/"); abort "Unexpected Rails load" if Gem.loaded_specs.key?("rails")'
+run installed-enterprise ruby experiments/batch4/acceptance_test.rb
+run installed-guard-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch4/rails_guard_test.rb
+run installed-guard-postgresql ruby experiments/batch4/rails_guard_test.rb
+printf 'Local Batch 4 implementation checks finished. Formal checker and actual OpenTelemetry SDK are separate evidence gates. Logs: %s\n' "$logs"

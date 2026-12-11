@@ -66,6 +66,8 @@ module Scimable
         document ? json(200, document) : error(404, "Resource not found")
       rescue Unauthorized
         error(401, "Provisioning authentication required", headers: { "www-authenticate" => 'Bearer realm="scim"' })
+      rescue RateLimited
+        error(429, "Provisioning rate limit exceeded")
       rescue Forbidden
         error(403, "Discovery operation denied")
       rescue Protocol::WireError => exception

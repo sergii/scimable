@@ -20,8 +20,10 @@ module Scimable
     class Storage
       SCOPE_COLUMNS = %w[tenant_key directory_key].freeze
       MAX_MEMBERS = Protocol::GroupWire::MAX_MEMBERS
-      def initialize(directory:, membership:, users:, groups:)
+      def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil)
         @directory, @membership, @users, @groups = directory, membership, users, groups
+        raise ArgumentError, "Invalid deprovision guard" unless deprovision_guard.nil? || deprovision_guard.respond_to?(:call)
+        @deprovision_guard = deprovision_guard
         @models = [directory, membership, users.model, groups.model]
         raise ArgumentError, "Distinct ActiveRecord models and tables required" unless @models.uniq.size == 4 && @models.all? { |m| m.is_a?(Class) && m < ::ActiveRecord::Base } && @models.map(&:table_name).uniq.size == 4
         @pool = directory.connection_pool
@@ -144,6 +146,7 @@ module Scimable
         when :create, :replace, :patch then write(r, keys, op, id, payload)
         when :remove
           row = find(r, keys, id)
+          guard_deprovision(keys, :remove) if kind == :users
           relation(@membership, keys).where((kind == :users ? :user_id : :group_id) => id).delete_all
           row.destroy!
           true
@@ -219,6 +222,7 @@ module Scimable
         attrs = { r.label => name, r.folded_label => fold(name) }
         if r.kind == :users
           raise Protocol::WireError.new("Active assignment required by storage", scim_type: "mutability") unless [true, false].include?(proposed[:active])
+          guard_deprovision(keys, :deactivate) if old && old[:active] == true && proposed[:active] == false
           attrs[r.active] = proposed.fetch(:active)
         end
         if record
@@ -228,6 +232,11 @@ module Scimable
         end
         sync_members(keys, id, proposed.fetch(:member_ids)) if r.kind == :groups
         snapshot(r, keys, find(r, keys, id))
+      end
+
+      def guard_deprovision(keys, operation)
+        return unless @deprovision_guard
+        raise Forbidden, "Deprovision denied" unless @deprovision_guard.call(scope: Scope.new(**keys), operation: operation).equal?(true)
       end
 
       def user_change(old, op, id, payload)

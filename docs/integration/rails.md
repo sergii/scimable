@@ -151,3 +151,89 @@ groups = { authorize: group_policy, adapter: group_adapter, unit_of_work: unit_o
 ```
 
 The example assumes both adapters and any mandatory audit/outbox writes use that same database connection and transaction, with no independent commits. Propagate failures rather than rescuing them into success. Never run asynchronous work inside this callback or repeat its block. A host can use the successful block completion to insert durable metadata before commit; do not persist arbitrary response contents. Scimable detects certain broken invocation contracts but cannot attest transaction behavior, rollback or isolation from a callable. Omitting unit_of_work preserves legacy behavior, including the risk of a serialization error after a committed host mutation. Lost responses after commit still require scoped duplicate prevention and retry handling.
+
+## Optional Rails 8.1 integration (Batch 3)
+
+For the dedicated ActiveRecord-backed directory use `require "scimable/rails/engine"`.
+This loads a thin Rails Engine and generators; it does not replace the Rack protocol
+implementation or the historical `Scimable::Rails` alias. The core gem still has
+only its JSON runtime dependency. Add Rails and the database adapter to the host's
+Gemfile. Tested with Ruby 4.0.10, Rails/ActiveRecord 8.1.4.1, SQLite 3.54.1 and
+PostgreSQL 17.12. No broader Ruby/Rails version matrix or live IdP certification.
+
+```bash
+bin/rails generate scimable:install
+bin/rails db:migrate
+bin/rails generate scimable:resource users ScimUser
+bin/rails generate scimable:resource groups ScimGroup
+```
+
+The install generator writes four dedicated models, a concrete versioned migration
+and a non-operational initializer. It does not create a directory or credential,
+install a permissive policy, modify routes, or map existing login accounts. The
+resource generator writes an editable mapping snippet. Supply the host's verified
+credential and authorization collaborators explicitly. After migrations, configure
+and mount the Rack application in the host's route setup (or build after the
+connection pool is initialized):
+
+```ruby
+require "scimable/rails/engine"
+
+config = Scimable::RailsIntegration.configure(
+  authentication: Scimable::Authentication.new(verify: credential_verifier),
+  authorize: resource_policy, # receives resource_type: :users or :groups
+  authorize_discovery: discovery_policy,
+  directory: ScimDirectory,
+  membership: ScimMembership
+) do |c|
+  c.resource :users, model: ScimUser, label: :user_name,
+    folded_label: :name_key, active: :active
+  c.resource :groups, model: ScimGroup, label: :display_name,
+    folded_label: :name_key
+end
+
+app = config.build(mount_path: "/scim/v2")
+Rails.application.config.x.scimable = config
+Rails.application.routes.draw do
+  mount app, at: "/scim/v2"
+end
+```
+
+The host must provision each trusted tenant/directory pair before servicing SCIM.
+The resource policy receives the existing authenticated dispatch arguments plus
+`resource_type:`. The discovery policy remains separate. After configuring a mount,
+run `bin/rails generate scimable:doctor` to check the model mapping, shared pool,
+non-null columns, unique indexes, and composite foreign keys. Missing constraints
+fail mount configuration. The generated migration uses deterministic text collation
+for PostgreSQL; if mapping custom tables, the host must preserve that collation and
+maintain the same Ruby case-folded label key for every writer.
+
+### Bounded storage contract
+
+* Users: `id`, `userName`, `active`, read-only direct `groups`; Groups: `id`,
+  `displayName`, direct User `members`. No profile/enterprise/externalId storage,
+  nested groups, custom HTTP resources, or implicit host account linking.
+* Scoped IDs and case-folded user names are unique per directory. Duplicate Group
+  display names are permitted. Memberships have composite foreign keys to both
+  scoped resources. The generated schema does not install PostgreSQL RLS; it uses
+  explicit scoped queries and relational constraints, not a DB role security boundary.
+* All storage models must be distinct tables on the same pool. Use dedicated models
+  without callbacks that change scopes, bypass constraints or write elsewhere.
+  All other host writers must follow the same directory-lock and folded-key rules.
+  No replica reads, role switching, ambient transactions or distributed commits.
+* Each request uses a directory transaction. PostgreSQL uses a row lock; SQLite
+  uses Rails 8.1's immediate transaction and is intended for local development.
+  Commit follows Rack response validation/serialization. No retry of an ambiguous
+  commit. Explicit deletion removes direct memberships; `active: false` retains
+  memberships. The required storage boolean rejects final unassigned `active`.
+  Generic PATCH is strict; legacy provider coercions are not added to this path.
+* Filters compile through the Batch 2 Arel engine for mapped `id`, `userName`,
+  `active`, `displayName`, `groups.value`, and `members.value`. Unsupported paths
+  fail closed. Page and membership materialization stay bounded. General filter
+  and PATCH discovery flags remain conservative; no universal RFC conformance claim.
+
+The runnable minimal Rails application is `examples/crmable/rails/application.rb`.
+`experiments/batch3/acceptance_test.rb` boots it with disposable credentials and
+migrations, drives the mounted API via Rack requests, and tests both real databases.
+It is not a deployable authentication server or a modification of the separate
+CRMable repository. Do not use acceptance fixture credentials in production.

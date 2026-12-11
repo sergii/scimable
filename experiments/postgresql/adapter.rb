@@ -4,6 +4,7 @@ require "pg"
 require "securerandom"
 require "scimable/rack"
 require_relative "transaction"
+require_relative "filter_query"
 
 # Disposable reference host for core Users and direct Groups only. No provider
 # credentials, extensions, audit delivery, production pool or migrations.
@@ -13,12 +14,20 @@ class PostgresReferenceAdapter
     raise ArgumentError unless transaction || connection_factory.respond_to?(:call)
     @transaction = transaction || PostgresReferenceTransaction.new(connection_factory: connection_factory)
     @kind = kind
+    @filter_query = PostgresReferenceFilterQuery.new(transaction: @transaction, resource_type: kind == :users ? "User" : "Group")
   end
 
   def call(scope:, operation:, resource_id:, payload:, query:)
     @transaction.with_connection(scope: scope, read_only: %i[list fetch].include?(operation)) do |db, keys|
       case operation
-      when :list then list(db, keys, query)
+      when :list
+        if query.instance_of?(Scimable::FilterListQuery)
+          raise Scimable::InvalidRequest unless resource_id.nil? && payload.nil?
+          page = @filter_query.page_for(scope: scope, query: query)
+          Scimable::ListResult.new(rows: materialize_filter_page(db, keys, page.ids), total_results: page.total_results)
+        else
+          list(db, keys, query)
+        end
       when :fetch then fetch(db, keys, resource_id)
       when :create, :replace, :patch then write(db, scope, keys, operation, resource_id, payload)
       when :remove
@@ -52,6 +61,31 @@ class PostgresReferenceAdapter
     return Scimable::ListResult.new(rows: [], total_results: total) if query.count.zero? || query.start_index > total
     rows = db.exec_params("SELECT * FROM #{table} WHERE #{where} ORDER BY id LIMIT $#{params.size + 1} OFFSET $#{params.size + 2}", params + [query.count, query.start_index - 1])
     Scimable::ListResult.new(rows: rows.map { |row| snapshot(db, keys, row) }, total_results: total)
+  end
+
+  # The page IDs were selected in this same scoped transaction. Fetch in
+  # batches, retaining SQL page order and bounding membership materialization.
+  def materialize_filter_page(db, keys, ids)
+    return [] if ids.empty?
+
+    params = keys + ids
+    placeholders = ids.each_index.map { |index| "$#{index + 3}" }.join(",")
+    rows = db.exec_params("SELECT * FROM #{table} WHERE tenant=$1 AND directory=$2 AND id IN (#{placeholders})", params)
+    by_id = rows.to_h { |row| [row.fetch("id"), row] }
+    raise TypeError, "Incomplete filter page" unless by_id.size == ids.size
+
+    if @kind == :users
+      return ids.map { |id| snapshot(db, keys, by_id.fetch(id)) }
+    end
+
+    members = db.exec_params("SELECT group_id, user_id FROM scim_lab.memberships WHERE tenant=$1 AND directory=$2 AND group_id IN (#{placeholders}) ORDER BY group_id, user_id LIMIT 10001", params)
+    raise TypeError, "Filter page membership budget exceeded" if members.ntuples > 10_000
+    grouped = members.group_by { |member| member.fetch("group_id") }
+    ids.map do |id|
+      values = grouped.fetch(id, []).map { |member| member.fetch("user_id") }
+      raise TypeError, "Filter group membership budget exceeded" if values.size > 1000
+      { id: id, display_name: by_id.fetch(id).fetch("display_name"), member_ids: values }
+    end
   end
 
   def fetch(db, keys, id)

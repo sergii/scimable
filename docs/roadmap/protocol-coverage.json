@@ -75,10 +75,10 @@
     {
       "id": "generic_filter",
       "implementation": "partial",
-      "http": "opt_in_pending_verification",
-      "scope": "syntax, semantic compiler, memory evaluator; opt-in Users/Groups resource-specific GET and POST .search via FilterListQuery",
-      "evidence": "unit and PostgreSQL differential subset",
-      "limitations": "new HTTP adapter contract pending CI; production scoped storage mappings, root general filtering and independent acceptance pending; general discovery flag false"
+      "http": "opt_in_fixture_verified_reference_storage_pending",
+      "scope": "syntax, semantic compiler, memory evaluator; opt-in Users/Groups resource-specific GET and POST .search via FilterListQuery; new PostgreSQL reference adapter integration",
+      "evidence": "unit, prior HTTP fixture CI 48774320918, prior PostgreSQL differential subset; new HTTP SQL acceptance pending",
+      "limitations": "reference HTTP storage tests pending; minimal mappings only; production scoped storage, root general filtering and independent generic acceptance pending; general discovery flag false"
     },
     {
       "id": "arel_query_compiler",
@@ -162,8 +162,8 @@
     }
   ],
   "pending_verification": {
-    "increment": "2D.2",
-    "base_commit": "c337926fa9c8fd1d450bd560e496895a57ca6a4f",
-    "scope": "New opt-in generic HTTP filter contract and regression fixtures; no new passing test result claimed"
+    "increment": "2D.3",
+    "base_commit": "edee4726282b29ae52a1a315afaf8b743ff71257",
+    "scope": "New PostgreSQL-backed HTTP filter acceptance, including count/page/readback consistency; no new passing test result claimed"
   }
 }

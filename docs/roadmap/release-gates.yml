@@ -87,6 +87,16 @@
           "postgresql_tests": 24,
           "postgresql_assertions": 873,
           "scope": "Bounded protocol helpers, reference database and legacy HTTP acceptance; general filter/PATCH not wired to HTTP"
+        },
+        {
+          "commit": "edee4726282b29ae52a1a315afaf8b743ff71257",
+          "ci_run": 48774320918,
+          "postgresql_run": 48774320809,
+          "quint_run": 48774320774,
+          "advisory_run": 48774320782,
+          "unit_tests": 262,
+          "unit_assertions": 27625,
+          "scope": "Opt-in generic HTTP filter fixture contract verified; new PostgreSQL HTTP integration still pending, general flags false"
         }
       ]
     },

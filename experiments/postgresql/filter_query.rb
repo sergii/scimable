@@ -26,12 +26,26 @@ class PostgresReferenceFilterQuery
   end
 
   def page(scope:, filter:, start_index: 1, count: 100)
+    execute_page(scope: scope, plan: @compiler.compile(filter), start_index: start_index, count: count)
+  end
+
+  # Trusted Rack integration seam: use the exact schema-bound plan supplied by
+  # the endpoint. Never accept a client-constructed expression or SQL fragment.
+  def page_for(scope:, query:)
+    unless query.instance_of?(Scimable::FilterListQuery) && query.resource_type == @resource_type
+      raise Scimable::InvalidRequest, "Invalid filter query"
+    end
+    execute_page(scope: scope, plan: query.plan, start_index: query.start_index, count: query.count)
+  end
+
+  private
+
+  def execute_page(scope:, plan:, start_index:, count:)
     raise Scimable::InvalidScope unless scope.instance_of?(Scimable::Scope)
     unless start_index.instance_of?(Integer) && start_index.between?(1, 2_147_483_647) &&
         count.instance_of?(Integer) && count.between?(0, 100)
       raise Scimable::InvalidRequest, "Invalid filter page"
     end
-    plan = @compiler.compile(filter)
     builder = SQL.new(@resource_type, [scope.tenant_key, scope.directory_key])
     predicate = builder.compile(plan.expression)
     from = "FROM scim_lab.#{@table} r WHERE r.tenant=$1 AND r.directory=$2 AND (#{predicate})"

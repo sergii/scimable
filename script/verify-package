@@ -45,5 +45,7 @@ ruby -rscimable -e '
   abort "Missing mutation transaction" unless Scimable::MutationTransaction.instance_methods(false).include?(:call)
   abort "Missing scope binding" unless Scimable::Authentication.instance_methods(false).include?(:bound_to)
   abort "Missing compatibility profile" unless Scimable::AuthenticatedPrincipal.instance_methods(false).include?(:compatibility_profile)
+  abort "Missing capability registry" unless Scimable::Rack::Capabilities.instance_methods(false).include?(:service_provider_features)
+  abort "Missing protocol engines" unless [Scimable::Protocol::SchemaRegistry, Scimable::Protocol::Filter::Compiler, Scimable::Protocol::Patch::Application].all?
   puts "Package verified: #{spec.full_name}, #{package_files.size} files, #{spec.licenses.join(", ")}"
 '

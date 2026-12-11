@@ -26,6 +26,25 @@ module Scimable
     end
   end
 
+  # Opt-in list contract for a compiler-produced filter. No client-built ASTs.
+  # The trusted adapter owns scoped execution, ordering, and count/page consistency.
+  class FilterListQuery
+    attr_reader :resource_type, :start_index, :count, :plan
+
+    def initialize(resource_type:, start_index:, count:, plan:)
+      unless %w[User Group].include?(resource_type) && defined?(Protocol::Filter::Evaluator) &&
+          plan.instance_of?(Protocol::Filter::Evaluator) && start_index.instance_of?(Integer) &&
+          start_index.between?(1, 999_999_999) && count.instance_of?(Integer) && count.between?(0, ListQuery::MAX_COUNT)
+        raise InvalidRequest, "Invalid generic filter query"
+      end
+      @resource_type = resource_type.dup.freeze
+      @start_index = start_index
+      @count = count
+      @plan = plan
+      freeze
+    end
+  end
+
   # The adapter owns ordering, filtering and total count within the same scope.
   class ListResult
     attr_reader :rows, :total_results

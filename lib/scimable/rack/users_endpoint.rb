@@ -9,7 +9,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil)
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -17,13 +17,14 @@ module Scimable
             groups_path.bytesize <= 2048 && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(groups_path))
           raise ArgumentError, "Invalid Groups collection path"
         end
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter)
         @groups_path = groups_path&.dup&.freeze
         @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
+        configure_protocol("User", discovery_options)
       end
 
       def discovery_options
-        @options.merge(groups_path: @groups_path).freeze
+        @options.merge(groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?).freeze
       end
 
       private
@@ -35,7 +36,7 @@ module Scimable
         query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
         case operation
         when :list
-          list_query = parse_list_query(query)
+          list_query = generic_filter_query(query) || parse_list_query(query)
           rows, total = collection_page(list_query, collection, dispatch)
           list_response(rows, list_query.start_index, total) { |row| projection.call(row) }
         when :fetch
@@ -43,6 +44,9 @@ module Scimable
           json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
         when :create, :replace, :patch
           Protocol::GroupWire.keys(query, [])
+          if operation == :patch && @patch_engine
+            return generic_patch_response(id, collection, projection, env, principal)
+          end
           body = read_body(env)
           body = without_read_only_groups(body) if @groups_path && operation != :patch
           reject_group_patch(body) if @groups_path && operation == :patch

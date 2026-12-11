@@ -1,8 +1,8 @@
 name: Offline source export
 on:
   push:
-    branches: [experiment/formal-verification]
-    paths: ['.github/workflows/source-bootstrap.yml']
+    branches: [experiment/formal-verification, batch/02-protocol-engine]
+    paths: ['.github/workflows/source-bootstrap.yml', 'experiments/batch2/acceptance_test.rb']
   workflow_dispatch:
 permissions:
   contents: read

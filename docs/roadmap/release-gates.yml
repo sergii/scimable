@@ -47,6 +47,19 @@
           "postgresql_run": 48626709045,
           "quint_run": 48626709040,
           "scope": "CI and reference evidence; fresh advisory scan not yet confirmed"
+        },
+        {
+          "commit": "b0ec21e5b6d8220677a11cd8ef859a1cabc69c48",
+          "merge_commit": "35c27ac5976d915425f65238d247f3810ea94824",
+          "ci_run": 48628482816,
+          "postgresql_run": 48628482855,
+          "quint_run": 48628482916,
+          "advisory_run": 48628482870,
+          "advisory_artifact": 16446965446,
+          "advisory_database": "b1a41cd1d1464a317abc560eec50da5e5000af9e",
+          "core_findings": 0,
+          "rails_findings": 0,
+          "scope": "Locked dependency audit and synthetic/reference acceptance; not production or independent security certification"
         }
       ]
     },
@@ -54,12 +67,78 @@
       "id": "G03",
       "batch": 2,
       "name": "Protocol completeness for declared capabilities",
-      "status": "open",
+      "status": "partial",
       "required": [
         "Native schema resources",
         "Full filter and PATCH acceptance/fuzzing",
         "Computed discovery",
-        "Independent coverage report"
+        "Independent coverage report",
+        "Verify general filter/PATCH through mounted endpoints with scoped storage; retain actual independent failure and skip counts"
+      ],
+      "evidence": [
+        {
+          "commit": "a93812ad344c2c23f688fddf4e9fa54d37734858",
+          "ci_run": 48666141722,
+          "postgresql_run": 48666141714,
+          "quint_run": 48666141695,
+          "advisory_run": 48666141975,
+          "unit_tests": 252,
+          "unit_assertions": 27476,
+          "postgresql_tests": 24,
+          "postgresql_assertions": 873,
+          "scope": "Bounded protocol helpers, reference database and legacy HTTP acceptance; general filter/PATCH not wired to HTTP"
+        },
+        {
+          "commit": "edee4726282b29ae52a1a315afaf8b743ff71257",
+          "ci_run": 48774320918,
+          "postgresql_run": 48774320809,
+          "quint_run": 48774320774,
+          "advisory_run": 48774320782,
+          "unit_tests": 262,
+          "unit_assertions": 27625,
+          "scope": "Opt-in generic HTTP filter fixture contract verified; new PostgreSQL HTTP integration still pending, general flags false"
+        },
+        {
+          "commit": "8df21a2ceb95452cdec18e1d597eb630185818b8",
+          "ci_run": 48783872715,
+          "postgresql_run": 48783872714,
+          "quint_run": 48783872952,
+          "advisory_run": 48783872708,
+          "postgresql_tests": 30,
+          "postgresql_assertions": 1587,
+          "scope": "Bounded opt-in PostgreSQL HTTP filtering verified; new generic HTTP PATCH pending, general flags false"
+        },
+        {
+          "commit": "9f7b94d5bc5fdca6f0947906cc8b62a428c6377b",
+          "ci_run": 48791787685,
+          "postgresql_run": 48791787585,
+          "quint_run": 48791787583,
+          "advisory_run": 48791787734,
+          "postgresql_tests": 36,
+          "postgresql_assertions": 1625,
+          "scope": "Bounded generic Group HTTP PATCH reference acceptance verified; User integration and independent generic acceptance pending, general flags false"
+        },
+        {
+          "commit": "859630bff80fba7e7adb88d2daa651692efc2b44",
+          "ci_run": 48793041495,
+          "ci_conclusion": "failure",
+          "postgresql_run": 48793041436,
+          "quint_run": 48793041368,
+          "advisory_run": 48793041658,
+          "postgresql_tests": 43,
+          "postgresql_assertions": 1685,
+          "scope": "Bounded User and Group HTTP PATCH reference verified; external tool provisioning failed before external tests; generic diagnostic pending"
+        },
+        {
+          "commit": "e3cb7715755af17e771f64cf6736983cb9c161ef",
+          "ci_run": 48796184830,
+          "ci_conclusion": "failure",
+          "postgresql_run": 48796184781,
+          "quint_run": 48796184769,
+          "advisory_run": 48796184904,
+          "artifact": 16527412841,
+          "scope": "Independent generic PATCH raw 187/16, adapted 212/6; no independent filters; diagnostic evidence gate failed; legacy external passed"
+        }
       ]
     },
     {

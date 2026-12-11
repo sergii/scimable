@@ -27,6 +27,16 @@ class PostgresReferenceTransaction
     transaction(scope, read_only: read_only, &work)
   end
 
+  # Generic HTTP PATCH must participate in the endpoint-owned transaction.
+  # Never open and commit a second independent transaction here.
+  def with_active_write_connection(scope:)
+    keys = scope_keys(scope)
+    active = Thread.current[@slot]
+    raise Scimable::InvalidRequest unless active && !active.fetch(:read_only)
+    raise Scimable::InvalidScope unless active.fetch(:keys) == keys
+    yield(active.fetch(:db), keys)
+  end
+
   private
 
   def scope_keys(scope)

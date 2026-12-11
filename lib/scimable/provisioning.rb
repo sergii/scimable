@@ -89,7 +89,7 @@ module Scimable
         raise InvalidRequest, "Unexpected provisioning payload"
       end
 
-      if !query.nil? && (operation != :list || !(query.is_a?(Hash) || query.instance_of?(ListQuery)))
+      if !query.nil? && (operation != :list || !(query.is_a?(Hash) || query.instance_of?(ListQuery) || query.instance_of?(FilterListQuery)))
         raise InvalidRequest, "Unexpected provisioning query"
       end
     end

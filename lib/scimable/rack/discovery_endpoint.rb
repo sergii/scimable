@@ -3,6 +3,8 @@
 require_relative "http_endpoint"
 require_relative "users_endpoint"
 require_relative "groups_endpoint"
+require_relative "../protocol/built_in_schemas"
+require_relative "capabilities"
 
 module Scimable
   module Rack
@@ -11,6 +13,8 @@ module Scimable
     class DiscoveryEndpoint < HttpEndpoint
       CORE = "urn:ietf:params:scim:schemas:core:2.0"
       LIST = Protocol::GroupWire::LIST
+
+      attr_reader :capabilities
 
       def initialize(authentication:, authorize:, users: nil, groups: nil, on_error: nil)
         unless authentication.instance_of?(Authentication) && authorize.respond_to?(:call) &&
@@ -26,6 +30,8 @@ module Scimable
         if @users && @users[:groups_path] && !@groups
           raise ArgumentError, "Group projection requires Groups discovery"
         end
+        @capabilities = Capabilities.new(users: @users, groups: @groups)
+        @registry = Protocol::BuiltInSchemas.registry(users: @users, groups: @groups)
       end
 
       def call(env)
@@ -121,9 +127,7 @@ module Scimable
       def configuration(root)
         {
           schemas: ["#{CORE}:ServiceProviderConfig"],
-          patch: { supported: false }, filter: { supported: false, maxResults: 0 },
-          bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
-          changePassword: { supported: false }, sort: { supported: false }, etag: { supported: false },
+          **@capabilities.service_provider_features,
           authenticationSchemes: [{ type: "oauthbearertoken", name: "Bearer token",
             description: "Bearer credentials verified by the host application; no token issuance by Scimable",
             specUri: "https://www.rfc-editor.org/rfc/rfc6750", primary: true }],
@@ -132,78 +136,11 @@ module Scimable
       end
 
       def resource_types(root)
-        result = {}
-        result["User"] = resource_type(root, "User", Protocol::UserWire::USER) if @users
-        result["Group"] = resource_type(root, "Group", Protocol::GroupWire::GROUP) if @groups
-        result
-      end
-
-      def resource_type(root, name, urn)
-        { schemas: ["#{CORE}:ResourceType"], id: name, name: name, endpoint: "/#{name}s",
-          schema: urn, schemaExtensions: name == "User" && @users.fetch(:enterprise_attributes) ? [{ schema: Protocol::EnterpriseUserAttributes::URN, required: false }] : [], meta: metadata(root, "ResourceType", "ResourceTypes/#{name}") }
+        @registry.resource_type_documents(root: root)
       end
 
       def schemas(root)
-        result = {}
-        if @users
-          urn = Protocol::UserWire::USER
-          result[urn] = schema(root, "User", urn, user_attributes, @users)
-          if @users.fetch(:enterprise_attributes)
-            extension = Protocol::EnterpriseUserAttributes::URN
-            result[extension] = { schemas: ["#{CORE}:Schema"], id: extension, name: "EnterpriseUser",
-              description: "Optional bounded enterprise attributes", attributes: enterprise_attributes,
-              meta: metadata(root, "Schema", "Schemas/#{extension}") }
-          end
-        end
-        if @groups
-          urn = Protocol::GroupWire::GROUP
-          result[urn] = schema(root, "Group", urn, group_attributes, @groups)
-        end
-        result
-      end
-
-      def schema(root, name, urn, attributes, options)
-        # Common attributes are implicit per RFC 7643 section 3.1, not schema-specific fields.
-        description = "Bounded #{name} schema; common externalId attribute #{options.fetch(:external_ids) ? 'enabled' : 'disabled'}"
-        { schemas: ["#{CORE}:Schema"], id: urn, name: name, description: description,
-          attributes: attributes, meta: metadata(root, "Schema", "Schemas/#{urn}") }
-      end
-
-      def attribute(name, type: "string", multi: false, **options)
-        { name: name, type: type, multiValued: multi, required: false, mutability: "readWrite",
-          returned: "default", uniqueness: "none" }.merge(type == "string" ? { caseExact: false } : {}).merge(options)
-      end
-
-      def user_attributes
-        attrs = [attribute("userName", required: true, uniqueness: "server"), attribute("active", type: "boolean")]
-        if @users[:groups_path]
-          attrs << attribute("groups", type: "complex", multi: true, mutability: "readOnly",
-            description: "Direct group memberships", subAttributes: [
-              attribute("value", caseExact: true, mutability: "readOnly"),
-              attribute("$ref", type: "reference", referenceTypes: ["Group"], mutability: "readOnly"),
-              attribute("type", canonicalValues: ["direct"], mutability: "readOnly")])
-        end
-        return attrs unless @users.fetch(:profile_attributes)
-
-        profile = Protocol::UserProfileAttributes
-        attrs += profile::STRINGS.map { |name| attribute(name) }
-        attrs << attribute("name", type: "complex", subAttributes: profile::NAME_FIELDS.map { |name| attribute(name) })
-        profile::COLLECTIONS.each do |name|
-          attrs << attribute(name, type: "complex", multi: true, subAttributes: [attribute("value", required: true),
-            attribute("type"), attribute("primary", type: "boolean")])
-        end
-        attrs
-      end
-
-      def enterprise_attributes
-        Protocol::EnterpriseUserAttributes::STRINGS.map { |name| attribute(name) } +
-          [attribute("manager", type: "complex", subAttributes: [attribute("value", caseExact: true),
-            attribute("$ref", type: "reference", referenceTypes: ["User"])])]
-      end
-
-      def group_attributes
-        [attribute("displayName", required: true), attribute("members", type: "complex", multi: true,
-          description: "Direct user references only", subAttributes: [attribute("value", required: true, caseExact: true, mutability: "immutable")])]
+        @registry.schema_documents(root: root)
       end
 
       def list(rows)

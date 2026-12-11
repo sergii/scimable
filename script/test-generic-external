@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+: "${SCIMABLE_GENERIC_OUTPUT:?New output directory required}"
+python="$(command -v "${SCIMABLE_PYTHON:-python3}")"
+ruby="$(command -v ruby)"
+export PYTHONDONTWRITEBYTECODE=1 RAILS_ENV=test MT_CPU=2
+"$python" -c 'from importlib.metadata import version; assert version("scim2-tester") == "0.6.6"'
+export BUNDLE_GEMFILE="${BUNDLE_GEMFILE:-$root/experiments/scimitar/Gemfile}"
+rails_paths="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+output="$(realpath -m "$SCIMABLE_GENERIC_OUTPUT")"
+mkdir "$output"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+export GEM_HOME="$work/gems" GEM_PATH="$work/gems:$rails_paths"
+gem build scimable.gemspec --output "$work/scimable.gem" | tee "$output/package.log"
+gem install --local --ignore-dependencies --no-document "$work/scimable.gem" | tee -a "$output/package.log"
+args=(--ruby "$ruby" --gem-home "$GEM_HOME" --gem-path "$GEM_PATH" --generic)
+failed=0
+for mode in raw adapted; do
+  if ! "$python" "$root/experiments/external/rfc_run.py" "${args[@]}" --mode "$mode" --output "$output/$mode" > "$output/$mode.log" 2>&1; then
+    failed=1
+  fi
+  tail -n 1 "$output/$mode.log"
+done
+# This is an evidence gate, not a conformance gate. Do not approve a new
+# baseline automatically. Require both complete runs and actual adapter calls.
+if ! "$python" "$root/experiments/external/check_generic_evidence.py" "$output"; then failed=1; fi
+exit "$failed"

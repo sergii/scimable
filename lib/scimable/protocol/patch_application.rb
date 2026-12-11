@@ -170,7 +170,35 @@ module Scimable
             end
           end
 
+          def mutate_extension(verb, id, input)
+            if verb == :remove || input.nil?
+              @schema_membership.transition!(:replace, @membership - [id])
+              @membership = @root.fetch("schemas")
+              return
+            end
+            fail!("invalidValue") unless input.is_a?(Hash)
+            fields = input.dup
+            # Some clients echo an extension-local schemas marker. Accept only
+            # the matching registered URN; never persist the marker.
+            marker = fields.keys.find { |key| key.casecmp?("schemas") }
+            if marker
+              value = fields.delete(marker)
+              fail!("invalidValue") unless value.is_a?(Array) && value.size == 1 &&
+                value.first.is_a?(String) && value.first.casecmp?(id)
+            end
+            fail!("invalidValue") if fields.empty?
+            @schema_membership.activate!(id)
+            @membership = @root.fetch("schemas")
+            fields.each do |name, value|
+              fail!("invalidPath") unless AttributeResolver::NAME.match?(name)
+              mutate(verb, @paths.parse("#{id}:#{name}"), value)
+              check_budget!
+            end
+          end
+
           def mutate(verb, path, input)
+            return mutate_extension(verb, path.schema_id, input) if path.instance_of?(ExtensionPath)
+
             resolution = path.resolution
             descriptors = resolution.descriptors
             key, child = resolution.segments

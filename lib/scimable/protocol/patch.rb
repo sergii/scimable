@@ -11,6 +11,7 @@ module Scimable
       MAX_DEPTH = 16
       MAX_VALUE_NODES = 10_000
       Path = Data.define(:resolution, :selector)
+      ExtensionPath = Data.define(:schema_id)
       Operation = Data.define(:verb, :path, :value)
       # A prepared ordered command list, not an applied resource diff.
       ChangeSet = Data.define(:operations)
@@ -30,7 +31,13 @@ module Scimable
           Patch.invalid! unless input.is_a?(String) && input.bytesize.between?(1, AttributeResolver::MAX_PATH_BYTES)
           text = input.dup.force_encoding(Encoding::UTF_8)
           Patch.invalid! unless text.valid_encoding?
-          return Path.new(resolve(text), nil) unless text.include?("[")
+          unless text.include?("[")
+            extension = @registry.resource_types.fetch(@resource_type).fetch(:schemaExtensions, []).find do |item|
+              text.ascii_only? && item.fetch(:schema).casecmp?(text)
+            end
+            return ExtensionPath.new(extension.fetch(:schema)) if extension
+            return Path.new(resolve(text), nil)
+          end
 
           scanner = StringScanner.new(text)
           base = scanner.scan(/[^\[\]]+/)

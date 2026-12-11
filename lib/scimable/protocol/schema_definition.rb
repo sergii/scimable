@@ -54,5 +54,38 @@ module Scimable
         self
       end
     end
+
+    # Native ResourceType metadata builder. Register the result with actual
+    # schemas in SchemaRegistry; this never creates or advertises an HTTP route.
+    class ResourceTypeDefinition
+      SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:ResourceType"
+      URN = /\Aurn:[A-Za-z0-9][A-Za-z0-9-]*:[A-Za-z0-9._:%-]+\z/i
+      ENDPOINT = /\A\/[A-Za-z][A-Za-z0-9_-]*\z/
+
+      def self.define(id:, schema:, endpoint:, extensions: [], name: id)
+        unless id.is_a?(String) && id.ascii_only? && id.bytesize.between?(1, 128) && AttributeResolver::NAME.match?(id) &&
+            name.is_a?(String) && name.valid_encoding? && !name.empty? && name.bytesize <= 1024 &&
+            valid_urn?(schema) && endpoint.is_a?(String) && endpoint.ascii_only? && endpoint.bytesize <= 1024 && ENDPOINT.match?(endpoint) &&
+            extensions.is_a?(Array) && extensions.size <= 32
+          raise ArgumentError, "Invalid resource type definition"
+        end
+        seen = [schema.downcase]
+        attached = extensions.map do |extension|
+          unless extension.is_a?(Hash) && (extension.keys - %i[schema required]).empty? && valid_urn?(extension[:schema]) &&
+              [true, false].include?(extension.fetch(:required, false)) && !seen.include?(extension[:schema].downcase)
+            raise ArgumentError, "Invalid resource type extension"
+          end
+          seen << extension[:schema].downcase
+          { schema: extension[:schema].dup.freeze, required: extension.fetch(:required, false) }.freeze
+        end.freeze
+        { schemas: [SCHEMA].freeze, id: id.dup.freeze, name: name.dup.freeze,
+          endpoint: endpoint.dup.freeze, schema: schema.dup.freeze, schemaExtensions: attached }.freeze
+      end
+
+      def self.valid_urn?(value)
+        value.is_a?(String) && value.ascii_only? && value.bytesize <= 1024 && URN.match?(value)
+      end
+      private_class_method :valid_urn?
+    end
   end
 end

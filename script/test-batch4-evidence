@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+logs="${SCIMABLE_BATCH4_EVIDENCE_DIR:-$(mktemp -d)}"
+mkdir -p "$logs"
+logs="$(cd "$logs" && pwd)"
+quint=$(bash "$root/script/quint-toolchain" path)
+bash "$root/script/apalache-toolchain" prepare
+[[ $("$quint" --version) == 0.35.0 ]]
+cd "$root"
+OTEL_TRACES_EXPORTER=none ruby -Ilib experiments/batch4/telemetry_sdk_test.rb | tee "$logs/otel-sdk.log"
+cd "$work"
+cp "$root/formal/quint/enterprise_budget.qnt" budget.qnt
+"$quint" typecheck budget.qnt
+"$quint" verify budget.qnt --main EnterpriseBudget --backend apalache --apalache-version 0.62.4 --max-steps 5 --invariants bounded isolated rejectedPreservesState --verbosity 1 --out "$logs/enterprise-budget.json"
+ruby -rjson -e 'r=JSON.parse(File.read(ARGV[0])); abort "Invalid verification evidence" unless r["status"]=="ok" && r["main"]=="EnterpriseBudget" && r["invariants"].sort==%w[bounded isolated rejectedPreservesState].sort && r["errors"]==[]' "$logs/enterprise-budget.json"
+ruby -e 's=File.read("budget.qnt"); target="if (state.used.get(s) < limit) state.used.get(s) + 1 else state.used.get(s)"; abort "Mutant target changed" unless s.scan(target).size==1; File.write("budget-mutant.qnt",s.sub(target,"state.used.get(s) + 1"))'
+status=0
+"$quint" verify budget-mutant.qnt --main EnterpriseBudget --backend apalache --apalache-version 0.62.4 --max-steps 5 --invariants bounded --verbosity 1 --out "$logs/budget-mutant.json" || status=$?
+[[ $status == 1 ]]
+ruby -rjson -e 'r=JSON.parse(File.read(ARGV[0])); abort "Mutant not detected" unless r["status"]=="violation" && r["main"]=="EnterpriseBudget" && r["invariants"]==["bounded"] && r["trace"].is_a?(Array) && r["trace"].size>=2' "$logs/budget-mutant.json"
+printf 'Batch 4 SDK and bounded model evidence passed: %s\n' "$logs"

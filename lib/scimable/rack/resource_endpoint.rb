@@ -14,7 +14,7 @@ module Scimable
     class ResourceEndpoint < HttpEndpoint
       ID = /\A[A-Za-z0-9_-][A-Za-z0-9_.~-]{0,255}\z/
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, filter_adapter: nil, patch_adapter: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil)
         unless authentication.instance_of?(Authentication) && [authorize, adapter].all? { |item| item.respond_to?(:call) }
           raise ArgumentError, "Invalid endpoint configuration"
         end
@@ -28,6 +28,10 @@ module Scimable
         @patch_gateway = Provisioning.new(authorize: authorize, adapter: patch_adapter) if patch_adapter
         configure_error_reporter(on_error)
         @authentication = authentication
+        unless mutation_journal.nil? || (mutation_journal.respond_to?(:call) && unit_of_work.respond_to?(:call))
+          raise ArgumentError, "Mutation journal requires a unit of work"
+        end
+        @mutation_journal = mutation_journal
         @mutation_transaction = MutationTransaction.new(unit_of_work)
         @gateway = Provisioning.new(authorize: authorize, adapter: adapter)
       end
@@ -57,6 +61,8 @@ module Scimable
         dispatch_operation(operation, id, query, collection, dispatch, env, principal)
       rescue Unauthorized
         error(401, "Provisioning authentication required", headers: { "www-authenticate" => 'Bearer realm="scim"' })
+      rescue RateLimited
+        error(429, "Provisioning rate limit exceeded")
       rescue Forbidden
         error(403, "Provisioning operation denied")
       rescue Conflict
@@ -122,7 +128,16 @@ module Scimable
 
       def mutation_response(principal, operation, id, &work)
         @mutation_transaction.call(scope: principal.scope, resource_type: resource_type,
-          operation: operation, resource_id: id, &work)
+          operation: operation, resource_id: id) do
+          response = work.call
+          if @mutation_journal
+            # Persist metadata inside the same transaction, before commit.
+            unless @mutation_journal.call(principal: principal, resource_type: resource_type, operation: operation, resource_id: id, response: response).equal?(true)
+              raise TypeError, "Mutation journal rejected write"
+            end
+          end
+          response
+        end
       end
 
       def dispatcher(principal, operation, id)

@@ -12,7 +12,7 @@ module Scimable
     class Configuration
       attr_reader :storage
 
-      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil)
+      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil, deprovision_guard: nil, mutation_journal: nil)
         unless authentication.instance_of?(Authentication) && [authorize, authorize_discovery].all? { |p| p.respond_to?(:call) }
           raise ArgumentError, "Explicit authentication and authorization are required"
         end
@@ -22,6 +22,8 @@ module Scimable
         @directory = directory
         @membership = membership
         @on_error = on_error
+        @deprovision_guard = deprovision_guard
+        @mutation_journal = mutation_journal
         @resources = {}
       end
 
@@ -36,13 +38,13 @@ module Scimable
       def build(mount_path:, route_scope: nil)
         raise ArgumentError, "Invalid mount path" unless mount_path.is_a?(String) && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(mount_path)
         @storage = Storage.new(directory: @directory, membership: @membership,
-          users: @resources.fetch(:users), groups: @resources.fetch(:groups))
+          users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard)
         @storage.verify!
         @resources.freeze
         users = @storage.endpoint(:users, authorize: @authorize)
         groups = @storage.endpoint(:groups, authorize: @authorize)
         Rack::Application.new(authentication: @authentication, authorize_discovery: @authorize_discovery,
-          users: users.merge(groups_path: "#{mount_path}/Groups"), groups: groups,
+          users: users.merge(groups_path: "#{mount_path}/Groups", mutation_journal: @mutation_journal), groups: groups.merge(mutation_journal: @mutation_journal),
           on_error: @on_error, route_scope: route_scope)
       end
     end

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "provenance": "synthetic regression vectors based on ADR 0020; not captured live provider traffic",
+  "cases": [
+    {"profile":"legacy","value":"False","legacy_accept":true},
+    {"profile":"entra_id","value":"False","legacy_accept":true},
+    {"profile":"okta","value":"False","legacy_accept":false},
+    {"profile":"strict_rfc","value":"False","legacy_accept":false},
+    {"profile":"legacy","value":false,"legacy_accept":true},
+    {"profile":"entra_id","value":false,"legacy_accept":true},
+    {"profile":"okta","value":false,"legacy_accept":true},
+    {"profile":"strict_rfc","value":false,"legacy_accept":true}
+  ]
+}

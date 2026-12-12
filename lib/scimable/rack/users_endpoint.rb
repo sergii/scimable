@@ -9,7 +9,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil)
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -17,7 +17,7 @@ module Scimable
             groups_path.bytesize <= 2048 && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(groups_path))
           raise ArgumentError, "Invalid Groups collection path"
         end
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal)
         @groups_path = groups_path&.dup&.freeze
         @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
         configure_protocol("User", discovery_options)

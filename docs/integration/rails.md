@@ -237,3 +237,42 @@ The runnable minimal Rails application is `examples/crmable/rails/application.rb
 migrations, drives the mounted API via Rack requests, and tests both real databases.
 It is not a deployable authentication server or a modification of the separate
 CRMable repository. Do not use acceptance fixture credentials in production.
+
+## Optional enterprise controls (Batch 4)
+
+Explicitly load `require "scimable/enterprise"`. These are bounded opt-in
+reference helpers; authentication and authorization are still host-owned.
+
+```ruby
+profiles = Scimable::Enterprise::DirectoryProfiles.new([[scope, :strict_rfc]])
+verifier = Scimable::Enterprise::OpaqueCredentials.new(
+  key: host_fingerprint_key, lookup: current_credential_lookup,
+  profiles: profiles
+)
+rate = Scimable::Enterprise::Budget.new(limit: 100, window: 60)
+authentication = Scimable::Authentication.new(verify:
+  Scimable::Enterprise::RateLimitedAuthentication.new(verify: verifier, budget: rate))
+
+guard = Scimable::Enterprise::DeprovisionGuard.new(
+  budget: Scimable::Enterprise::Budget.new(limit: 10, window: 60))
+journal = Scimable::Enterprise::MutationJournal.new(
+  key: host_audit_key, audit: persist_audit, outbox: persist_outbox)
+```
+
+Pass `deprovision_guard: guard, mutation_journal: journal` to
+`RailsIntegration.configure`. Rack-only mounts accept `mutation_journal:` on
+resource endpoints with a real `unit_of_work`. Audit/outbox callbacks must write
+on that same outer database transaction and return exactly true. Do not deliver
+notifications inside the transaction. Use a host-managed shared atomic budget
+across workers; the example numbers are illustrative, not recommended limits.
+Do not substitute process-local limits for edge rate limiting. Wrap the finished
+Rack application with `Enterprise::NetworkAllowlist` using trusted peer metadata,
+and optionally `Enterprise::Telemetry` with a host tracer. The default peer is
+`REMOTE_ADDR`; it deliberately ignores forwarded headers.
+
+`Enterprise::JwtAccess` supports a restricted RS256 access-token profile with a
+host-supplied expiring `JwtAccess::Jwks` snapshot and exact trusted issuer/client/
+subject binding. It does not fetch arbitrary URLs or issue tokens. The host
+controls key retrieval, revocation and client authorization. See the Batch 4
+roadmap for the complete trust boundaries, bounded SDK/formal verification and
+reference test scope. No full RFC, live provider or production certification.

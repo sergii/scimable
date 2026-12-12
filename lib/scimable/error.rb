@@ -7,5 +7,6 @@ module Scimable
   class Unauthorized < Error; end
   class Forbidden < Error; end
   class Conflict < Error; end
+  class RateLimited < Error; end
   class NotFound < Error; end
 end

@@ -216,5 +216,14 @@
       13
     ],
     "note": "Implementation batches merged. Gate status remains independent of CI; no gate is closed or promoted by R1."
+  },
+  "r2_review": {
+    "baseline": "5e378ae7c7df7c247bd1cbbf7d35058844b5c1f1",
+    "report": "docs/security/r2-audit.md",
+    "reviewed_criteria": 10,
+    "classified_threats": 13,
+    "confirmed_findings": 2,
+    "critical_findings_confirmed": 0,
+    "scope": "First-party bounded review only. Focused local red/green regression; full PR CI required. No gate promotion or independent security sign-off."
   }
 }

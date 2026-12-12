@@ -10,7 +10,10 @@
         "test/model_based/tenant_isolation_replay_test.rb",
         "experiments/postgresql/acceptance_test.rb"
       ],
-      "required": "CRMable negative reads, writes, lists and colliding IDs"
+      "required": "CRMable negative reads, writes, lists and colliding IDs",
+      "reference_evidence_leads": [
+        "experiments/batch3/acceptance_test.rb"
+      ]
     },
     {
       "id": "T02",
@@ -20,7 +23,11 @@
         "test/property_based/scoped_contracts_test.rb",
         "experiments/postgresql/acceptance_test.rb"
       ],
-      "required": "Same-tenant different-directory membership and manager references; pooled RLS"
+      "required": "Same-tenant different-directory membership and manager references; pooled RLS",
+      "reference_evidence_leads": [
+        "experiments/batch3/acceptance_test.rb",
+        "experiments/batch5/scale_test.rb"
+      ]
     },
     {
       "id": "T03",
@@ -31,7 +38,10 @@
         "test/scope_binding_test.rb",
         "test/rack_application_test.rb"
       ],
-      "required": "Real credential lifecycle and routed-scope mismatch before dispatch; issuer/algorithm/audience/type/key-rotation and ambiguous binding tests for JWT integration; dynamic route resolution and production integration remain open; static binding covered by focused tests."
+      "required": "Real credential lifecycle and routed-scope mismatch before dispatch; issuer/algorithm/audience/type/key-rotation and ambiguous binding tests for JWT integration; dynamic route resolution and production integration remain open; static binding covered by focused tests.",
+      "reference_evidence_leads": [
+        "experiments/batch4/acceptance_test.rb"
+      ]
     },
     {
       "id": "T04",
@@ -41,14 +51,20 @@
         "test/compatibility_profile_test.rb",
         "test/rack_application_test.rb"
       ],
-      "required": "Pinned directory profile and spoofed-header regression; verify live host directory configuration, full deviation catalog and strict-default migration"
+      "required": "Pinned directory profile and spoofed-header regression; verify live host directory configuration, full deviation catalog and strict-default migration",
+      "reference_evidence_leads": [
+        "experiments/batch4/acceptance_test.rb"
+      ]
     },
     {
       "id": "T05",
       "threat": "Account takeover by identity collision",
       "status": "planned",
       "evidence": [],
-      "required": "No automatic SCIM linking; collision tests and explicit out-of-band ownership-verified migration"
+      "required": "No automatic SCIM linking; collision tests and explicit out-of-band ownership-verified migration",
+      "reference_evidence_leads": [
+        "experiments/batch4/rails_guard_test.rb"
+      ]
     },
     {
       "id": "T06",
@@ -61,7 +77,10 @@
         "test/rack_mutation_transaction_test.rb",
         "experiments/postgresql/transaction_test.rb"
       ],
-      "required": "Production unit of work rollback on snapshot/serialization/commit failure; verify the optional unit_of_work contract against the production-like database, including outermost commit and serialization rollback"
+      "required": "Production unit of work rollback on snapshot/serialization/commit failure; verify the optional unit_of_work contract against the production-like database, including outermost commit and serialization rollback",
+      "reference_evidence_leads": [
+        "experiments/batch5/closure_test.rb"
+      ]
     },
     {
       "id": "T07",
@@ -71,7 +90,11 @@
         "experiments/postgresql/acceptance_test.rb",
         "experiments/postgresql/transaction_test.rb"
       ],
-      "required": "Production retry, ambiguous commit and ETag concurrency tests; same-key/different-fingerprint rejection if post-GA replay is enabled"
+      "required": "Production retry, ambiguous commit and ETag concurrency tests; same-key/different-fingerprint rejection if post-GA replay is enabled",
+      "reference_evidence_leads": [
+        "experiments/batch5/scale_test.rb",
+        "experiments/batch5/closure_test.rb"
+      ]
     },
     {
       "id": "T08",
@@ -80,7 +103,11 @@
       "evidence": [
         "test/error_reporting_test.rb"
       ],
-      "required": "Metadata-only audit, canonical changed paths and host reporter sanitization"
+      "required": "Metadata-only audit, canonical changed paths and host reporter sanitization",
+      "reference_evidence_leads": [
+        "experiments/batch4/acceptance_test.rb",
+        "experiments/batch5/ecosystem_test.rb"
+      ]
     },
     {
       "id": "T09",
@@ -96,21 +123,30 @@
       "threat": "Cursor tampering and cross-scope reuse",
       "status": "planned",
       "evidence": [],
-      "required": "RFC 9865 cursor binding, expiry and reauthorization if implemented; directory/client/query binding, revoked permissions and indistinguishable unauthorized/nonexistent errors"
+      "required": "RFC 9865 cursor binding, expiry and reauthorization if implemented; directory/client/query binding, revoked permissions and indistinguishable unauthorized/nonexistent errors",
+      "reference_evidence_leads": [
+        "experiments/batch5/scale_test.rb"
+      ]
     },
     {
       "id": "T11",
       "threat": "Mass deprovisioning",
       "status": "planned",
       "evidence": [],
-      "required": "Optional host guardrail and administrator exception tests"
+      "required": "Optional host guardrail and administrator exception tests",
+      "reference_evidence_leads": [
+        "experiments/batch4/rails_guard_test.rb"
+      ]
     },
     {
       "id": "T12",
       "threat": "Lost or duplicated durable events",
       "status": "planned",
       "evidence": [],
-      "required": "Outbox commit/rollback/crash/retry/deduplication tests; same-transaction connection and enqueue-failure rollback if using queue alternative"
+      "required": "Outbox commit/rollback/crash/retry/deduplication tests; same-transaction connection and enqueue-failure rollback if using queue alternative",
+      "reference_evidence_leads": [
+        "experiments/batch4/acceptance_test.rb"
+      ]
     },
     {
       "id": "T13",
@@ -121,7 +157,16 @@
         "test/rack_application_test.rb",
         "test/provisioning_test.rb"
       ],
-      "required": "Live host authorization for all mounted routes and root search"
+      "required": "Live host authorization for all mounted routes and root search",
+      "reference_evidence_leads": [
+        "experiments/batch4/acceptance_test.rb",
+        "experiments/batch5/closure_test.rb"
+      ]
     }
-  ]
+  ],
+  "current_evidence": {
+    "commit": "b9cc3e6236f9c835b3f48b485a0e1e150d614a14",
+    "ci_run": 48973559956,
+    "scope": "Reference test evidence only; statuses deliberately unchanged pending R2 threat-model review. Paths are evidence leads, not independent security sign-off."
+  }
 }

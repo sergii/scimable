@@ -1,0 +1,87 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+require "json"
+require "open3"
+require_relative "../tools/quintable/lib/quintable/verification"
+
+ROOT = File.expand_path("..", __dir__)
+MODELS = {
+  "dispatch_finite" => ["DispatchFinite", %w[authorizedDispatch]],
+  "group_plan" => ["GroupPlan", %w[validMembers disjointDelta]],
+  "authentication" => ["Authentication", %w[failClosed validPrincipal]],
+  "active_lifecycle" => ["ActiveLifecycle", %w[assignedBoolean optionalDomain]],
+  "patch_atomicity" => ["PatchAtomicity", %w[validMembers userValuesPaired]],
+  "tenant_isolation" => ["TenantIsolation", %w[otherScopesUnchanged readMatchesScope rejectedPreservesState]],
+  "concurrent_membership" => ["ConcurrentMembership", %w[noLostUpdate validMembers commitMatchesPhase]],
+  "commit_ambiguity" => ["CommitAmbiguity", %w[atMostOnce atomicKeyAndEffect ackRequiresCommit boundedAttempts]]
+}.freeze
+
+quint = File.expand_path(ARGV.fetch(0))
+out = File.expand_path(ARGV.fetch(1))
+abort "Use a new evidence directory" if File.exist?(out)
+limit = Integer(ENV.fetch("SCIMABLE_TLC_TIMEOUT", "180"))
+abort "Timeout must be positive" unless limit.positive?
+version, version_status = Open3.capture2e(quint, "--version")
+abort "Unexpected Quint version" unless version_status.success? && version.strip == "0.35.0"
+FileUtils.mkdir_p(out)
+report = { "schema_version" => 2, "mode" => "explicit_state_experiment",
+           "quint" => version.strip, "quint_sha256" => Digest::SHA256.file(quint).hexdigest,
+           "models" => {}, "production_proof" => "not_attempted",
+           "excluded" => { "dispatch" => { "status" => "not_evaluated", "reason" => "unbounded write counters" } } }
+
+def check(quint, model, main, properties, out, name, limit, backend: "tlc")
+  result_path = File.join(out, "#{name}.json")
+  log_path = File.join(out, "#{name}.log")
+  trace_path = File.join(out, "#{name}.itf.json")
+  command = [quint, "verify", model, "--main", main, "--backend", backend,
+             "--invariants", *properties, "--out", result_path, "--out-itf", trace_path]
+  command += ["--apalache-version", "0.62.4", "--max-steps", "8"] if backend == "apalache"
+  start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  system("timeout", "--kill-after=5s", "#{limit}s", *command, out: log_path, err: [:child, :out])
+  status = $?
+  elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+  evidence = Quintable::Verification.classify(backend: backend, main: main, properties: properties,
+    exit_code: status&.exitstatus,
+    result_json: File.file?(result_path) ? File.read(result_path) : nil,
+    trace_json: File.file?(trace_path) ? File.read(trace_path) : nil,
+    max_steps: backend == "apalache" ? 8 : nil)
+  evidence.merge("model_sha256" => Digest::SHA256.file(model).hexdigest,
+    "elapsed_ms" => elapsed, "command" => command)
+rescue JSON::ParserError, SystemCallError => error
+  { "status" => "not_evaluated", "error" => error.message, "properties" => properties }
+end
+
+MODELS.each do |name, (main, properties)|
+  model = File.join(ROOT, "formal/quint/#{name}.qnt")
+  report["models"][name] = check(quint, model, main, properties, out, name, limit)
+  puts "#{name}: #{report['models'][name]['status']}"
+end
+
+controls = {
+  "stale_write" => ["concurrent_membership", "ConcurrentMembership", "noLostUpdate",
+    "members: state.members.union(Set(a))", "members: state.reads.get(a).union(Set(a))"],
+  "duplicate_effect" => ["commit_ambiguity", "CommitAmbiguity", "atMostOnce",
+    "if (state.durableKey) state.effects else state.effects + 1", "state.effects + 1"]
+}
+report["negative_controls"] = {}
+controls.each do |name, (file, main, property, target, replacement)|
+  source = File.read(File.join(ROOT, "formal/quint/#{file}.qnt"))
+  abort "Negative control target changed: #{name}" unless source.scan(target).size == 1
+  mutant = File.join(out, "#{name}.qnt")
+  File.write(mutant, source.sub(target, replacement))
+  tlc = check(quint, mutant, main, [property], out, name, limit)
+  apalache = check(quint, mutant, main, [property], out, "#{name}_apalache", limit, backend: "apalache")
+  report["negative_controls"][name] = { "tlc" => tlc, "apalache" => apalache }
+  puts "#{name}: TLC #{tlc['status']}; Apalache #{apalache['status']}"
+end
+report["status"] = report["models"].values.all? { |entry| entry["status"] == "passed" } &&
+  report["negative_controls"].values.all? { |entry|
+    %w[violation violation_untraced].include?(entry.dig("tlc", "status")) &&
+      entry.dig("apalache", "status") == "violation"
+  } ? "passed" : "incomplete_or_failed"
+File.write(File.join(out, "report.json.tmp"), JSON.pretty_generate(report) + "\n")
+File.rename(File.join(out, "report.json.tmp"), File.join(out, "report.json"))
+exit(report["status"] == "passed" ? 0 : 1)

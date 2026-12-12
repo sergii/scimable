@@ -24,6 +24,23 @@ installs it in an isolated temporary GEM_HOME, generates fresh traces from a
 non-SCIM counter model, and replays them using only the installed gem. The
 script checks an injected faulty counter as a negative control.
 
+## Verification evidence (experimental)
+
+`require "quintable/verification"` normalizes the observed Quint 0.35.0
+structured output for TLC or Apalache, without installing or running a checker.
+Pass the expected module, exact invariant names, backend, process exit code,
+raw result JSON, and optional ITF JSON to `Quintable::Verification.classify`.
+Apalache requires an explicit positive `max_steps`; TLC must omit it.
+
+Statuses: `passed`, `violation`, `violation_untraced`, `not_evaluated`.
+A violation without an exported ITF never counts as a trace. An initial-state
+violation may have a one-state ITF. The classifier checks shape, declared
+variables, indices and bound, not the truth of transitions or invariant
+violations. The caller owns process execution, artifact identity, model hashes,
+toolchain provisioning and policy. No claim of production proof.
+
+Run `ruby test/verification_test.rb` to exercise the contract offline.
+
 ## Lean audit
 
 `require "quintable/lean_audit"` provides an optional auditor for explicitly

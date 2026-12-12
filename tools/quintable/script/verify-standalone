@@ -8,6 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$root"
 ruby test/quintable_test.rb
 ruby test/lean_audit_test.rb
+ruby test/verification_test.rb
 gem build quintable.gemspec --output "$tmp/quintable.gem"
 # Do not inherit the consumer's Bundler or load path.
 unset RUBYOPT RUBYLIB

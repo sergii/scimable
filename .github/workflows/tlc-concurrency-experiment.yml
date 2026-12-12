@@ -1,0 +1,76 @@
+name: TLC concurrency experiment
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'formal/quint/**'
+      - 'formal/oracles/**'
+      - 'script/apalache-toolchain'
+      - 'tools/quintable/**'
+      - 'script/run-quint-tlc-experiment'
+      - 'script/run-quint-liveness-experiment'
+      - '.github/workflows/tlc-concurrency-experiment.yml'
+permissions:
+  contents: read
+jobs:
+  tlc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Syntax check
+        run: |
+          ruby -c script/run-quint-tlc-experiment
+          ruby tools/quintable/test/verification_test.rb
+      - name: Obtain pinned Quint
+        run: bash script/quint-toolchain fetch
+      - name: Prepare pinned Apalache for independent trace export
+        run: |
+          bash script/apalache-toolchain fetch
+          bash script/apalache-toolchain prepare
+      - name: Check finite models and negative controls
+        run: ruby script/run-quint-tlc-experiment "$(bash script/quint-toolchain path)" "$RUNNER_TEMP/tlc-evidence"
+      - name: Upload raw and classified evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tlc-concurrency-evidence
+          path: ${{ runner.temp }}/tlc-evidence
+          if-no-files-found: warn
+  liveness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Obtain pinned toolchain
+        run: |
+          ruby -c script/run-quint-liveness-experiment
+          bash script/quint-toolchain fetch
+          bash script/apalache-toolchain fetch
+          bash script/apalache-toolchain prepare
+      - name: Typecheck and verify temporal properties
+        run: |
+          quint=$(bash script/quint-toolchain path)
+          "$quint" typecheck formal/quint/retry_liveness.qnt
+          ruby script/run-quint-liveness-experiment "$quint" "$RUNNER_TEMP/liveness-evidence"
+      - name: Upload temporal evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tlc-liveness-evidence
+          path: ${{ runner.temp }}/liveness-evidence
+          if-no-files-found: warn

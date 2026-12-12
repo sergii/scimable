@@ -1,0 +1,84 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+require "json"
+require "open3"
+require_relative "../tools/quintable/lib/quintable"
+
+quint = File.expand_path(ARGV.fetch(0))
+out = File.expand_path(ARGV.fetch(1))
+abort "Use a fresh evidence directory" if File.exist?(out)
+version, status = Open3.capture2e(quint, "--version")
+abort "Unexpected Quint version" unless status.success? && version.strip == "0.35.0"
+FileUtils.mkdir_p(out)
+model = File.expand_path("../formal/quint/retry_liveness.qnt", __dir__)
+source = File.read(model)
+target = 'state.phase == "pending" and state.attempts < 2'
+abort "Mutation target changed" unless source.scan(target).size == 1
+mutant = File.join(out, "retry_stuck.qnt")
+File.write(mutant, source.sub(target, 'state.phase == "pending" and state.attempts == 0'))
+
+# Temporal evidence is separate from the safety classifier: no finite ITF
+# is treated as a liveness witness. Preserve the precise command and raw data.
+def run_check(quint, model, out, name, kind, property, expected)
+  raw = File.join(out, "#{name}.json")
+  log = File.join(out, "#{name}.log")
+  command = [quint, "verify", model, "--main", "RetryLiveness", "--backend", "tlc",
+    kind == "temporal" ? "--temporal" : "--invariants", property, "--out", raw]
+  start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  system("timeout", "--kill-after=5s", "180s", *command, out: log, err: [:child, :out])
+  code = $?.exitstatus
+  data = File.file?(raw) ? Quintable::ITF.parse(File.read(raw)) : {}
+  matched = data.is_a?(Hash) && data["stage"] == "verifying" &&
+    data["main"] == "RetryLiveness" && data["errors"] == []
+  # Quint's temporal field is version-dependent. If present, require exact
+  # identity; otherwise bind the result to this fresh, single-property run.
+  identity = "single_property_invocation"
+  if kind == "temporal" && data.is_a?(Hash) && data.key?("temporal")
+    matched &&= [property, [property]].include?(data["temporal"])
+    identity = "result_and_invocation"
+  elsif kind == "invariant"
+    matched &&= data["invariants"] == [property]
+    identity = "result_and_invocation"
+  end
+  outcome = if matched && code == 0 && data["status"] == "ok"
+    "passed"
+  elsif matched && code == 1 && data["status"] == "violation"
+    "violation_untraced"
+  else
+    "not_evaluated"
+  end
+  puts "#{name}: #{outcome} (expected #{expected})"
+  { "kind" => kind, "property" => property, "status" => outcome,
+    "expected" => expected, "matched_expectation" => outcome == expected,
+    "property_identity" => identity, "exit_code" => code, "command" => command,
+    "model_sha256" => Digest::SHA256.file(model).hexdigest,
+    "result_sha256" => File.file?(raw) ? Digest::SHA256.file(raw).hexdigest : nil,
+    "elapsed_ms" => ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round }
+rescue Quintable::InvalidTrace, SystemCallError => error
+  { "kind" => kind, "property" => property, "status" => "not_evaluated",
+    "expected" => expected, "matched_expectation" => false, "error" => error.message }
+end
+
+checks = [
+  ["safety", model, "invariant", "validState", "passed"],
+  ["terminal_reachable", model, "invariant", "neverTerminal", "violation_untraced"],
+  ["fair_termination", model, "temporal", "fairTermination", "passed"],
+  ["terminal_stability", model, "temporal", "terminalStable", "passed"],
+  ["unfair_termination", model, "temporal", "eventuallyTerminal", "violation_untraced"],
+  ["stuck_safety", mutant, "invariant", "validState", "passed"],
+  ["stuck_fair_termination", mutant, "temporal", "fairTermination", "violation_untraced"]
+]
+records = checks.to_h do |name, path, kind, property, expected|
+  [name, run_check(quint, path, out, name, kind, property, expected)]
+end
+passed = records.values.all? { |entry| entry["matched_expectation"] }
+report = { "schema_version" => 1, "mode" => "temporal_experiment", "backend" => "tlc",
+  "quint" => version.strip, "quint_sha256" => Digest::SHA256.file(quint).hexdigest,
+  "status" => passed ? "passed" : "incomplete_or_failed", "checks" => records,
+  "production_proof" => "not_attempted" }
+File.write(File.join(out, "report.json.tmp"), JSON.pretty_generate(report) + "\n")
+File.rename(File.join(out, "report.json.tmp"), File.join(out, "report.json"))
+exit(passed ? 0 : 1)

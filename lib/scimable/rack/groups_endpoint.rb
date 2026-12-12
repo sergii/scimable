@@ -69,7 +69,8 @@ module Scimable
       end
 
       def filter_value(row, attribute)
-        row[{ display_name: :displayName, external_id: :externalId }.fetch(attribute)]
+        field = { display_name: :displayName, external_id: :externalId }.fetch(attribute)
+        row.fetch(field) { row[field.to_s] }
       end
 
       def valid_id?(value)

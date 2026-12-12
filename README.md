@@ -35,7 +35,9 @@ See the [integration guide](docs/integration/rails.md) for Groups, Discovery, ad
 
 ## Scope
 
-Users and direct Groups, bounded PATCH and equality filters, adapter-side pagination, optional profile and Enterprise attributes. No models, migrations, credential issuance or automatic audit delivery. No full SCIM grammar, bulk, nested groups or ETags.
+Users and direct Groups, native schema discovery, bounded filter/PATCH and index pagination. Optional Rails Engine, generators, scoped ActiveRecord storage and a CRMable reference application. Opt-in conditional writes (ETags), mapped sorting and forward cursor pagination; experimental Bulk with bounded manager cycles. Optional credential verification, metadata audit, outbox contract and enrolled-request replay. The host owns credentials, policy, persistence guarantees and delivery infrastructure.
+
+See [protocol coverage](docs/roadmap/protocol-coverage.json) for limits and [release gates](docs/roadmap/release-gates.yml) for outstanding evidence. No universal RFC conformance, nested groups, live IdP certification or production readiness is claimed. All five implementation batches are merged; release approval is separate.
 
 ## Development
 

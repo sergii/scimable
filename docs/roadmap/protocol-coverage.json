@@ -77,7 +77,7 @@
       "implementation": "partial",
       "http": "opt_in_reference_verified",
       "scope": "syntax, semantic compiler, memory evaluator; opt-in Users/Groups resource-specific GET and POST .search via FilterListQuery; new PostgreSQL reference adapter integration",
-      "evidence": "unit, HTTP fixtures and PostgreSQL HTTP acceptance 48783872714",
+      "evidence": "unit, HTTP fixtures and PostgreSQL HTTP acceptance 48783872714; merged main first-party generic filter probes, independent filter callbacks zero",
       "limitations": "minimal reference storage mappings only; root generic filtering, production adapter and independent generic acceptance pending; general discovery flag false"
     },
     {
@@ -85,7 +85,7 @@
       "implementation": "partial",
       "http": "opt_in_reference_verified",
       "scope": "Explicit mapped Arel compiler and scoped Rails storage",
-      "evidence": "experiments/batch2/acceptance_test.rb; experiments/batch3/acceptance_test.rb",
+      "evidence": "experiments/batch2/acceptance_test.rb; experiments/batch3/acceptance_test.rb; main CI 48973559956, bounded reference acceptance",
       "limitations": "Supported storage mappings only"
     },
     {
@@ -101,15 +101,15 @@
       "implementation": "partial",
       "http": "opt_in_user_group_reference_verified",
       "scope": "schema-bound prepared mutation; verified minimal Group HTTP reference storage; new minimal User HTTP reference adapter",
-      "evidence": "unit and PostgreSQL HTTP acceptance 48793041436; 43 runs / 1685 assertions; independent generic diagnostic pending",
-      "limitations": "minimal User/Group reference mappings; mandatory final active, strict generic booleans, extension/profile storage and independent generic conformance pending; discovery false"
+      "evidence": "unit and PostgreSQL HTTP acceptance 48793041436; 43 runs / 1685 assertions; independent generic diagnostic pending; merged main independent generic PATCH diagnostic 192/11 raw, 217/1 adapted (see current observation)",
+      "limitations": "minimal User/Group reference mappings; mandatory final active, strict generic booleans, extension/profile storage and independent generic conformance incomplete; discovery false"
     },
     {
       "id": "schema_membership",
       "implementation": "partial",
       "http": "opt_in_reference_verified",
       "scope": "Bounded extension transitions and whole-extension paths",
-      "evidence": "experiments/batch2/acceptance_test.rb",
+      "evidence": "experiments/batch2/acceptance_test.rb; main CI 48973559956, bounded reference acceptance",
       "limitations": "No custom HTTP routes or unrestricted storage"
     },
     {
@@ -125,7 +125,7 @@
       "implementation": "partial",
       "http": "experimental_opt_in_not_advertised",
       "scope": "Bounded per-operation transactions, known bulkId paths, atomic two-phase supported manager cycles, error limit",
-      "evidence": "experiments/batch5/scale_test.rb; experiments/batch5/closure_test.rb",
+      "evidence": "experiments/batch5/scale_test.rb; experiments/batch5/closure_test.rb; main CI 48973559956, bounded reference acceptance",
       "limitations": "20 operations, 128 KiB; explicit shared owner for manager cycles; no nested groups or independent conformance"
     },
     {
@@ -133,7 +133,7 @@
       "implementation": "partial",
       "http": "opt_in_reference_verified",
       "scope": "id and primary label, deterministic tie-break",
-      "evidence": "experiments/batch5/scale_test.rb",
+      "evidence": "experiments/batch5/scale_test.rb; main CI 48973559956, bounded reference acceptance",
       "limitations": "Resource GET and POST search only; no arbitrary sort attributes or cursor combination"
     },
     {
@@ -141,7 +141,7 @@
       "implementation": "partial",
       "http": "opt_in_reference_verified",
       "scope": "Full resource content validators and conditional writes inside scoped transaction",
-      "evidence": "experiments/batch5/scale_test.rb",
+      "evidence": "experiments/batch5/scale_test.rb; main CI 48973559956, bounded reference acceptance",
       "limitations": "Opt-in; read plus write permission; bounded tag grammar; host locking contract; no monotonic revision guarantee"
     },
     {
@@ -165,14 +165,16 @@
       "implementation": "partial",
       "http": "opt_in_reference_verified",
       "scope": "Forward id-keyset resource GET and POST search, encrypted context-bound cursor",
-      "evidence": "experiments/batch5/scale_test.rb",
+      "evidence": "experiments/batch5/scale_test.rb; main CI 48973559956, bounded reference acceptance",
       "limitations": "No backward traversal, root cursor, combined sorting or stable snapshot; independent conformance open"
     }
   ],
   "pending_verification": {
     "increment": "2E.2",
     "base_commit": "e3cb7715755af17e771f64cf6736983cb9c161ef",
-    "scope": "Correct synthetic manager reference root and collect separate first-party filter evidence; new tests not yet executed"
+    "scope": "Correct synthetic manager reference root and collect separate first-party filter evidence; new tests not yet executed",
+    "status": "historical_increment_completed_in_bounded_scope",
+    "current_remaining": "Independent generic filter acceptance, remaining raw/adapted failures, broader storage and provider interoperability."
   },
   "independent_generic_observation": {
     "commit": "e3cb7715755af17e771f64cf6736983cb9c161ef",
@@ -202,5 +204,50 @@
     },
     "gate": "failed: no independent filter callbacks"
   },
-  "batch5_evidence_scope": "Bounded local source/installed reference tests; prior evidence_commit and runs retain their original historical scope. No independent provider or full RFC certification."
+  "batch5_evidence_scope": "Merged main CI verifies bounded source/installed reference tests; earlier evidence_commit and runs remain historical. No independent provider or full RFC certification.",
+  "current_evidence": {
+    "main": {
+      "commit": "b9cc3e6236f9c835b3f48b485a0e1e150d614a14",
+      "ci_run": 48973559956,
+      "quint_run": 48973559944,
+      "batch5_job": 150629737280,
+      "executions": 861,
+      "assertions": 40078,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "scope": "Merged main source and isolated installed gem; SQLite/PostgreSQL reference tests. Repeated suite executions, not unique test cases. Separate provider, security, formal and publication gates remain."
+    },
+    "pre_merge": {
+      "commit": "1c521bba6e6d570fa5a69141aa6e6fbdde281417",
+      "ci_run": 48971854230,
+      "postgresql_run": 48971854130,
+      "quint_run": 48971854181,
+      "advisory_run": 48971854098,
+      "scope": "Pre-merge PR #13 CI, PostgreSQL reference, Quint and locked dependency audit workflows succeeded; advisory report contents not re-inspected for R1."
+    }
+  },
+  "current_independent_generic_observation": {
+    "commit": "b9cc3e6236f9c835b3f48b485a0e1e150d614a14",
+    "ci_run": 48973559956,
+    "job": 150630084433,
+    "raw": {
+      "passed": 192,
+      "failed": 11,
+      "skipped": 0,
+      "independent_filter_calls": 0
+    },
+    "adapted": {
+      "passed": 217,
+      "failed": 1,
+      "skipped": 0,
+      "independent_filter_calls": 0
+    },
+    "first_party": {
+      "filter_checks_per_mode": 11,
+      "user_filter_callbacks_per_mode": 2,
+      "group_filter_callbacks_per_mode": 2
+    },
+    "scope": "Expected-results CI gate passed; no independent generic filter coverage or universal RFC conformance."
+  }
 }

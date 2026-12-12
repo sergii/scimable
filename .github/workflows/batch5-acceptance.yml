@@ -1,0 +1,69 @@
+name: Batch 5 acceptance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_DB: scim_lab
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: scim_lab_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d scim_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      SCIM_LAB_ADMIN_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_lab
+      SCIM_LAB_APP_URL: postgresql://scim_app:scim_app_only@127.0.0.1:5432/scim_lab
+      SCIMABLE_BATCH2_PG_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_batch2_local
+      SCIMABLE_BATCH3_DATABASE_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_batch3_local
+      SCIMABLE_BATCH5_LOG_DIR: ${{ runner.temp }}/batch5-logs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: false
+      - name: Install locked development dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BUNDLE_FROZEN=true BUNDLE_PATH__SYSTEM=true
+          bundle install --jobs 4
+          BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" bundle install --jobs 4
+          gem install --no-document pg -v 1.7.1
+          cd "$RUNNER_TEMP"
+          gem fetch json --version 3.2.0
+          echo "SCIMABLE_JSON_GEM=$RUNNER_TEMP/json-3.2.0.gem" >> "$GITHUB_ENV"
+      - name: Prepare disposable databases
+        shell: bash
+        run: |
+          ruby -rpg -e 'db = PG.connect(ENV.fetch("SCIM_LAB_ADMIN_URL")); db.exec(File.read("experiments/postgresql/schema.sql")); db.exec("CREATE ROLE scim_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD " + db.escape_literal("scim_app_only")); db.exec("GRANT USAGE ON SCHEMA scim_lab TO scim_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA scim_lab TO scim_app"); db.exec("CREATE DATABASE scim_batch2_local"); db.exec("CREATE DATABASE scim_batch3_local"); puts db.exec("SHOW server_version").first'
+      - name: Full source and isolated-package acceptance
+        shell: bash
+        run: bash script/test-batch5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: batch5-acceptance-logs
+          path: ${{ runner.temp }}/batch5-logs/
+          if-no-files-found: warn
+          retention-days: 7

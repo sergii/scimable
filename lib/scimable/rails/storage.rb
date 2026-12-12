@@ -20,6 +20,7 @@ module Scimable
     class Storage
       SCOPE_COLUMNS = %w[tenant_key directory_key].freeze
       MAX_MEMBERS = Protocol::GroupWire::MAX_MEMBERS
+      MAX_PAGE_MEMBERS = 10_000
       def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil)
         @directory, @membership, @users, @groups = directory, membership, users, groups
         raise ArgumentError, "Invalid deprovision guard" unless deprovision_guard.nil? || deprovision_guard.respond_to?(:call)
@@ -156,14 +157,14 @@ module Scimable
         raise NotFound, "Resource not found"
       end
 
-      def snapshot(r, keys, record)
+      def snapshot(r, keys, record, member_map: nil)
         id = record.public_send(r.id)
         result = { id: id, label(r) => record.public_send(r.label) }
         if r.kind == :users
           result[:active] = record.public_send(r.active)
-          result[:group_ids] = memberships(keys, :user_id, id, :group_id)
+          result[:group_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :user_id, id, :group_id)
         else
-          result[:member_ids] = memberships(keys, :group_id, id, :user_id)
+          result[:member_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :group_id, id, :user_id)
         end
         result
       end
@@ -188,8 +189,39 @@ module Scimable
         else raise InvalidRequest
         end
         total = rows.count
-        records = query.count.zero? ? [] : rows.order(r.id).offset(query.start_index - 1).limit(query.count).to_a
-        ListResult.new(rows: records.map { |record| snapshot(r, keys, record) }, total_results: total)
+        order = if query.sort
+          column = query.sort.attribute == :id ? r.id : (query.sort.attribute == label(r) ? r.folded_label : raise(InvalidRequest))
+          r.model.arel_table[column].public_send(query.sort.direction)
+        else
+          r.model.arel_table[r.id].asc
+        end
+        if query.cursor
+          rows = rows.where(r.model.arel_table[r.id].gt(query.cursor.after)) if query.cursor.after
+          records = query.count.zero? ? [] : rows.order(r.model.arel_table[r.id].asc).limit(query.count + 1).to_a
+          more = records.size > query.count
+          records = records.first(query.count)
+        else
+          records = query.count.zero? ? [] : rows.order(order, r.model.arel_table[r.id].asc).offset(query.start_index - 1).limit(query.count).to_a
+          more = nil
+        end
+        member_map = page_memberships(r, keys, records)
+        ListResult.new(rows: records.map { |record| snapshot(r, keys, record, member_map: member_map) }, total_results: total, more: more)
+      end
+
+      # One bounded membership read for a page instead of an N+1 query.
+      def page_memberships(r, keys, records)
+        return {} if records.empty?
+        ids = records.map { |record| record.public_send(r.id) }
+        column, selected = r.kind == :users ? %i[user_id group_id] : %i[group_id user_id]
+        pairs = relation(@membership, keys).where(column => ids).order(column, selected).limit(MAX_PAGE_MEMBERS + 1).pluck(column, selected)
+        raise InvalidRequest, "Page membership limit exceeded" if pairs.size > MAX_PAGE_MEMBERS
+        map = {}
+        pairs.each do |id, value|
+          values = (map[id] ||= [])
+          values << value
+          raise InvalidRequest, "Membership limit exceeded" if values.size > MAX_MEMBERS
+        end
+        map
       end
 
       def compiler(r)

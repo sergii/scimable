@@ -89,8 +89,13 @@ jobs:
     needs: protocol
     uses: ./.github/workflows/external-acceptance.yml
 
+  batch5:
+    name: "06 - Batch 5 acceptance"
+    needs: static
+    uses: ./.github/workflows/batch5-acceptance.yml
+
   offline_bundle:
-    name: "06 - Export offline development dependencies"
+    name: "07 - Export offline development dependencies"
     needs: external
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/offline-bundle.yml

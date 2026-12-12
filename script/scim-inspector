@@ -1,0 +1,21 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+$LOAD_PATH.unshift(File.expand_path('../lib', __dir__))
+require 'scimable'
+require_relative '../lib/scimable/diagnostics'
+
+begin
+  abort 'Usage: scim-inspector inspect < envelope.json | replay FIXTURE' unless %w[inspect replay].include?(ARGV.first)
+  case ARGV.shift
+  when 'inspect'
+    abort 'Expected stdin only' unless ARGV.empty?
+    raw = STDIN.read(Scimable::Protocol::GroupWire::MAX_BODY + 1)
+    puts JSON.pretty_generate(Scimable::Diagnostics.inspect_envelope(raw))
+  when 'replay'
+    abort 'Expected one fixture name' unless ARGV.size == 1
+    puts JSON.pretty_generate(Scimable::Diagnostics::Replay.call(ARGV.first))
+  end
+rescue Scimable::Error, Scimable::Protocol::WireError
+  abort 'Invalid diagnostic input'
+end

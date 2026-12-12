@@ -12,7 +12,7 @@ module Scimable
     class Configuration
       attr_reader :storage
 
-      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil, deprovision_guard: nil, mutation_journal: nil)
+      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil, deprovision_guard: nil, mutation_journal: nil, scale: false, cursor_codec: nil, authorize_bulk: nil)
         unless authentication.instance_of?(Authentication) && [authorize, authorize_discovery].all? { |p| p.respond_to?(:call) }
           raise ArgumentError, "Explicit authentication and authorization are required"
         end
@@ -23,6 +23,10 @@ module Scimable
         @membership = membership
         @on_error = on_error
         @deprovision_guard = deprovision_guard
+        raise ArgumentError unless scale.equal?(true) || scale.equal?(false)
+        @scale = scale
+        @cursor_codec = cursor_codec
+        @authorize_bulk = authorize_bulk
         @mutation_journal = mutation_journal
         @resources = {}
       end
@@ -44,8 +48,8 @@ module Scimable
         users = @storage.endpoint(:users, authorize: @authorize)
         groups = @storage.endpoint(:groups, authorize: @authorize)
         Rack::Application.new(authentication: @authentication, authorize_discovery: @authorize_discovery,
-          users: users.merge(groups_path: "#{mount_path}/Groups", mutation_journal: @mutation_journal), groups: groups.merge(mutation_journal: @mutation_journal),
-          on_error: @on_error, route_scope: route_scope)
+          users: users.merge(groups_path: "#{mount_path}/Groups", mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec), groups: groups.merge(mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec),
+          on_error: @on_error, route_scope: route_scope, authorize_bulk: @authorize_bulk)
       end
     end
 

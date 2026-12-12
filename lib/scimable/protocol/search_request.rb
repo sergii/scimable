@@ -11,8 +11,8 @@ module Scimable
 
       module_function
 
-      def normalize(body)
-        GroupWire.keys(body, PARAMETERS)
+      def normalize(body, sort = false, cursor = false)
+        GroupWire.keys(body, PARAMETERS + (sort ? %w[sortBy sortOrder] : []) + (cursor ? %w[cursor] : []))
         GroupWire.fail_wire("Invalid SearchRequest schema", "invalidSyntax") unless body["schemas"] == [SCHEMA]
         body.except("schemas").each_with_object({}) do |(key, value), result|
           result[key] = case key
@@ -25,6 +25,12 @@ module Scimable
               GroupWire.fail_wire("Invalid projection", "invalidValue")
             end
             value.join(",")
+          when "cursor"
+            GroupWire.fail_wire("Invalid cursor", "invalidCursor") unless value.is_a?(String) && value.bytesize <= 1024
+            value
+          when "sortBy", "sortOrder"
+            GroupWire.fail_wire("Invalid sort", "invalidValue") unless value.is_a?(String) && value.bytesize <= 128
+            value
           when "filter"
             GroupWire.fail_wire("Invalid filter", "invalidFilter") unless value.is_a?(String) && value.bytesize <= 2048
             value

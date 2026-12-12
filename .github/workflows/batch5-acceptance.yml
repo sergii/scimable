@@ -29,7 +29,6 @@ jobs:
       SCIM_LAB_APP_URL: postgresql://scim_app:scim_app_only@127.0.0.1:5432/scim_lab
       SCIMABLE_BATCH2_PG_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_batch2_local
       SCIMABLE_BATCH3_DATABASE_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_batch3_local
-      SCIMABLE_BATCH5_LOG_DIR: ${{ runner.temp }}/batch5-logs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,6 +54,8 @@ jobs:
         run: |
           ruby -rpg -e 'db = PG.connect(ENV.fetch("SCIM_LAB_ADMIN_URL")); db.exec(File.read("experiments/postgresql/schema.sql")); db.exec("CREATE ROLE scim_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD " + db.escape_literal("scim_app_only")); db.exec("GRANT USAGE ON SCHEMA scim_lab TO scim_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA scim_lab TO scim_app"); db.exec("CREATE DATABASE scim_batch2_local"); db.exec("CREATE DATABASE scim_batch3_local"); puts db.exec("SHOW server_version").first'
       - name: Full source and isolated-package acceptance
+        env:
+          SCIMABLE_BATCH5_LOG_DIR: ${{ runner.temp }}/batch5-logs
         shell: bash
         run: bash script/test-batch5
       - uses: actions/upload-artifact@v4

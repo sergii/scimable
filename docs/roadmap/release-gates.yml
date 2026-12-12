@@ -11,7 +11,8 @@
         "Unified Rack application CI",
         "Explicit package/namespace migration decision",
         "Stable public contract review"
-      ]
+      ],
+      "current_remaining": "Public API stability and explicit package/namespace migration review."
     },
     {
       "id": "G02",
@@ -61,7 +62,8 @@
           "rails_findings": 0,
           "scope": "Locked dependency audit and synthetic/reference acceptance; not production or independent security certification"
         }
-      ]
+      ],
+      "current_remaining": "Threat-model sign-off, independent security and production credential/transaction evidence, toolchain/advisory triage and private disclosure/release configuration."
     },
     {
       "id": "G03",
@@ -139,7 +141,8 @@
           "artifact": 16527412841,
           "scope": "Independent generic PATCH raw 187/16, adapted 212/6; no independent filters; diagnostic evidence gate failed; legacy external passed"
         }
-      ]
+      ],
+      "current_remaining": "Independent generic filter acceptance is absent; generic adapted PATCH has one failure; broader conformance remains open."
     },
     {
       "id": "G04",
@@ -151,7 +154,8 @@
         "Rails Engine and generators",
         "Scoped ActiveRecord persistence",
         "Live Entra and Okta acceptance; report unavailable access explicitly"
-      ]
+      ],
+      "current_remaining": "Rails reference integration tested; real Entra/Okta and intended deployment acceptance unavailable."
     },
     {
       "id": "G05",
@@ -166,7 +170,8 @@
         "Independent security review",
         "Documented support/release policy",
         "Index pagination GA; atomic ETag checks; optional outbox contract verified where enabled"
-      ]
+      ],
+      "current_remaining": "Reference ETags, guards and journal/outbox contract tested; independent security review, deployment and support policy remain."
     },
     {
       "id": "G06",
@@ -178,7 +183,38 @@
         "Bulk partial outcomes, ordering and circular-reference handling",
         "Optional idempotency-key replay with fingerprint conflict detection",
         "Additional providers and events only after separate acceptance"
-      ]
+      ],
+      "current_remaining": "Bounded reference cursor/Bulk/replay tested; independent interoperability and broader cycles/providers/events remain open; not a GA prerequisite."
     }
-  ]
+  ],
+  "current_baseline": {
+    "main": {
+      "commit": "b9cc3e6236f9c835b3f48b485a0e1e150d614a14",
+      "ci_run": 48973559956,
+      "quint_run": 48973559944,
+      "batch5_job": 150629737280,
+      "executions": 861,
+      "assertions": 40078,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "scope": "Merged main source and isolated installed gem; SQLite/PostgreSQL reference tests. Repeated suite executions, not unique test cases. Separate provider, security, formal and publication gates remain."
+    },
+    "pre_merge": {
+      "commit": "1c521bba6e6d570fa5a69141aa6e6fbdde281417",
+      "ci_run": 48971854230,
+      "postgresql_run": 48971854130,
+      "quint_run": 48971854181,
+      "advisory_run": 48971854098,
+      "scope": "Pre-merge PR #13 CI, PostgreSQL reference, Quint and locked dependency audit workflows succeeded; advisory report contents not re-inspected for R1."
+    },
+    "implementation_prs": [
+      7,
+      8,
+      10,
+      11,
+      13
+    ],
+    "note": "Implementation batches merged. Gate status remains independent of CI; no gate is closed or promoted by R1."
+  }
 }

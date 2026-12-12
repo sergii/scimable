@@ -61,9 +61,9 @@ module Scimable
         input&.read(Protocol::GroupWire::MAX_BODY + 1)
       end
 
-      def search_query(env)
+      def search_query(env, sort: false, cursor: false)
         Protocol::GroupWire.keys(parse_query(env.fetch("QUERY_STRING", "")), [])
-        Protocol::SearchRequest.normalize(read_body(env))
+        Protocol::SearchRequest.normalize(read_body(env), sort, cursor)
       end
 
       def list_response(rows, start, total)

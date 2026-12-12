@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+export MT_CPU=2 RAILS_ENV=test
+: "${SCIMABLE_BATCH3_DATABASE_URL:?Disposable PostgreSQL database required}"
+logs="${SCIMABLE_BATCH5_LOG_DIR:-$(mktemp -d)}"
+mkdir -p "$logs"
+logs="$(cd "$logs" && pwd)"
+run() { local name="$1"; shift; "$@" 2>&1 | tee "$logs/$name.log"; }
+export SCIMABLE_BATCH4_LOG_DIR="$logs/batch4"
+run baseline bash script/test-batch4
+run scale-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/scale_test.rb
+run scale-pg ruby -Ilib experiments/batch5/scale_test.rb
+run ecosystem ruby -Ilib experiments/batch5/ecosystem_test.rb
+run closure-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/closure_test.rb
+run closure-pg ruby -Ilib experiments/batch5/closure_test.rb
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+paths="$(ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+gem build scimable.gemspec --output "$work/scimable.gem"
+mkdir -p "$work/host/experiments" "$work/host/examples/crmable"
+cp -r experiments/{batch3,batch5} "$work/host/experiments/"
+cp -r examples/crmable/rails "$work/host/examples/crmable/"
+cd "$work/host"
+unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+export GEM_HOME="$work/installed" GEM_PATH="$work/installed:$paths"
+gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+ruby -rscimable -e 'abort "Unexpected installation" unless Gem.loaded_specs.fetch("scimable").full_gem_path.start_with?(ENV.fetch("GEM_HOME") + "/gems/")'
+run installed-scale-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/scale_test.rb
+run installed-scale-pg ruby experiments/batch5/scale_test.rb
+run installed-ecosystem ruby experiments/batch5/ecosystem_test.rb
+run installed-closure-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/closure_test.rb
+run installed-closure-pg ruby experiments/batch5/closure_test.rb
+printf 'Batch 5 bounded local acceptance: %s\n' "$logs"

@@ -276,3 +276,144 @@ subject binding. It does not fetch arbitrary URLs or issue tokens. The host
 controls key retrieval, revocation and client authorization. See the Batch 4
 roadmap for the complete trust boundaries, bounded SDK/formal verification and
 reference test scope. No full RFC, live provider or production certification.
+
+## Optional bounded scale features (Batch 5)
+
+Add `scale: true` to `RailsIntegration.configure` to enable content-derived
+ETags and mapped sorting for the dedicated Rails directory store. No database
+migration is needed. `If-Match` checks a full resource representation under
+its write transaction, after mutation authorization and with read permission.
+The host must keep the same directory lock through commit. ETags are content
+validators, not monotonic revisions or exact operation IDs; identical content
+can return the same tag after intervening changes. Full resource responses
+include `ETag` and `meta.version`; projected responses omit the HTTP tag unless
+identical to the full document. Full conditional GET supports `If-None-Match`.
+Conditional projected GET and unsupported conditional headers fail closed.
+Only server-generated strong hexadecimal tags (and `*`) are supported for
+writes. Other writers must obey the same storage-lock convention.
+
+Use `sortBy=id|userName` on Users or `sortBy=id|displayName` on Groups and
+`sortOrder=ascending|descending`. Label order uses the stored Ruby-folded
+key and id ascending for ties. Sorting is bounded to configured resource
+collection GET and POST `.search` queries; no arbitrary attribute or root sort.
+
+For forward keyset pagination, pass an explicitly configured
+`cursor_codec: Scimable::Protocol::Cursor.new(key: host_cursor_key, ttl: 300)`
+with a separately managed random 32-byte secret. Request `cursor=` for the first
+page, then `nextCursor` with the exact same other query values. Tokens use AES-256-GCM,
+bind the tenant/directory, principal, profile, collection and query, and expire.
+The host owns key rotation (old tokens become invalid), secure key storage and
+clock. Index pagination remains default; cursor order is id ascending only,
+with no `startIndex` or sorting combination, no reverse page, no stable snapshot
+across writes. Reauthorize every page. `totalResults` is the current count, not
+a guarantee of a stable result set. The reference adapter bounds member reads
+to 1,000 per resource and 10,000 per page, returning an error rather than truncating.
+
+For experimental bounded Bulk, supply `authorize_bulk: bulk_policy` in the
+mount configuration (separate from discovery and per-resource authorization).
+Each operation uses its usual transactional adapter and policy; the job is not
+one transaction. Accepts only relative Users/Groups resource paths, at most
+20 operations and 128 KiB, supported canonical `bulkId` locations, and a
+positive `failOnErrors`. Authentication is performed once, subrequests are
+bound to that trusted principal, and each write still has its own policy.
+Forward dependencies can be scheduled before the referring operation. An optional
+`cycle_unit_of_work:` on `Scimable::Rack::Application` must be the exact same
+callable as the participating Users endpoint's `unit_of_work:`. It enables
+atomic two-phase creation of supported enterprise User manager cycles. Each
+strongly connected component is one transaction: create temporary rows without
+cyclic manager references, resolve the assigned IDs, reauthorize the complete
+resolved create payload and apply ordinary authorized PATCH operations. The
+component rolls back on any failure, including journal failure; downstream
+operations never receive a rolled-back ID. Both phases' journal events commit
+together, and the returned version is the final representation's ETag. Explicit
+host policies must permit both staging and final writes; adapters, journals and
+all side effects must remain in the same actual transaction. The host may reject
+self-management or organizational cycles. Atomic component failures may count
+more than one error against `failOnErrors`. A failed component is not retried.
+The stock Rails schema has no manager storage or nested Group membership, so
+cycles are enabled only on an explicit enterprise-capable host. Unsupported
+cycles fail closed. General Bulk discovery remains false; no universal RFC
+interoperability or automatic job retry is claimed.
+
+`require "scimable/diagnostics"` loads an offline metadata inspector and
+synthetic replay helper. The repository command `script/scim-inspector inspect`
+reads a bounded JSON envelope from stdin and outputs only allowlisted metadata;
+`script/scim-inspector replay invalid-user` shows a canned dry-run plan. The Ruby
+replay API accepts a disposable in-process Rack app and requires explicit
+`execute: true`. Never point it at production; it does not accept URLs, arbitrary
+recorded requests or real credentials.
+
+`require "scimable/outbound"` loads a bounded command/transport contract.
+The host chooses a registered destination and credentials from the scope,
+implements secure transport and durable delivery/reconciliation, and supplies
+one callable transport. A delivery ID is a correlation hint, not remote
+idempotency. Unknown outcomes (including transport exceptions, timeouts,
+429 and 5xx) require reconciliation; no automatic retry. No network client,
+provider registration or cross-tenant account mapping is supplied.
+
+
+### Durable production replay (explicit enrollment)
+
+This is a separate Ruby API, not an automatically mounted endpoint and not the
+synthetic `Diagnostics::Replay` CLI. It supports original `POST`, `PUT`, `PATCH`
+and `DELETE` on configured Users/Groups resource paths, including `If-Match`.
+It accepts a bounded JSON envelope with `method`, `path`, `body` (the exact
+JSON request body as a string; omit for DELETE), and optional `ifMatch`. No
+arbitrary target URL, credentials in the envelope, query, Bulk or network client.
+
+```ruby
+require "scimable/rails/replay_ledger"
+
+# Host migration: dedicated table with all five columns NOT NULL and a unique
+# index on [:tenant_key, :directory_key, :replay_key]. Use a text receipt column.
+# The model must share the storage adapter's actual connection pool.
+ledger = Scimable::RailsIntegration::ReplayLedger.new(
+  model: ScimReplayReceipt,
+  connection_pool: ScimDirectory.connection_pool
+)
+service = app.production_replay(
+  unit_of_work: config.storage.method(:transaction),
+  ledger: ledger,
+  key: replay_secret, # random stable 32-byte secret, separate from other keys
+  root: "/scim/v2",
+  authorize: replay_policy # receives principal:, request:, mode:
+)
+raw = JSON.generate(method: "POST", path: "/Users",
+  body: JSON.generate(schemas: [Scimable::Protocol::UserWire::USER], userName: "Example"))
+# Create and persist a unique stable request_id before the original execution.
+original = service.record(raw: raw, credential: verified_input_token, request_id: request_id)
+# Default is dry-run. Explicit replay returns the original committed receipt.
+receipt = service.replay(raw: raw, credential: verified_input_token,
+  request_id: request_id, execute: true)
+```
+
+`record` is only for original, not previously executed requests. Never call
+`record` on historical untracked traffic. Reusing the same enrolled key and
+identical request returns the saved receipt, without dispatching the resource
+mutation again. A changed envelope/actor/profile conflicts; a different scope
+cannot read the receipt. `replay` **never dispatches a write**, even when the
+receipt is missing (`:unknown`). Successful 200/201/204 responses are encrypted
+using AES-256-GCM (with authenticated request fingerprint) and stored in the same
+outer resource transaction alongside journal writes. A failed receipt write or
+resource failure aborts the mutation transaction; failed responses are not cached.
+The original response body and supported headers are returned only after fresh
+credential verification and explicit current replay policy. The policy must
+check current resource permission for both original calls and receipt reads.
+The ordinary resource policy is also required during actual mutation dispatch.
+Do not log request objects or full receipts. The ledger stores pseudonymous
+keys/fingerprints and encrypted response data, not the original request body.
+
+The host must keep the same secret/key namespace and durable ledger for the
+advertised replay lifetime, retain unique keys and never recycle a request ID.
+Changing keys, removing receipts, split database transactions, or out-of-band
+resource writers invalidate any exactly-once claim. Retention, access controls,
+backups, secret rotation/migration, table size quotas, and incident response
+are host-owned. The same directory-lock discipline as the resource adapter is
+required. The reference ledger checks the active connection/constraints but
+cannot prove arbitrary host transaction callbacks committed. No automatic retry
+of unknown remote outcomes, or retroactive guarantee for untracked production
+requests. The original `record` method can be retried with the identical key
+under the documented atomic storage contract; `replay` is lookup-only. Tests
+cover both SQLite and PostgreSQL, including competing enrollment, rollback,
+receipt integrity, authorization, conditional updates and original receipts
+for deleted resources. The reference implementation is not a production audit.

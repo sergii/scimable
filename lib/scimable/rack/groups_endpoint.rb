@@ -8,36 +8,34 @@ module Scimable
     # Collaborators must be thread-safe and enforce scoped persistence.
     class GroupsEndpoint < ResourceEndpoint
       Wire = Protocol::GroupWire
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil)
         raise ArgumentError, "Invalid Groups endpoint configuration" unless external_ids.equal?(true) || external_ids.equal?(false)
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal, versioned: versioned, sorting: sorting, cursor_codec: cursor_codec)
         @external_ids = external_ids
         configure_protocol("Group", discovery_options)
       end
 
       def discovery_options
-        { external_ids: @external_ids, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil? }.freeze
+        { external_ids: @external_ids, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl }.freeze
       end
 
       private
 
       def resource_type = :group
 
-      def dispatch_operation(operation, id, query, collection, dispatch, env, principal)
+      def dispatch_operation(operation, id, query, collection, dispatch, env, principal, shared_transaction: nil)
         projection = projection_for(query)
-        query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
+        query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless %i[list remove].include?(operation)
         case operation
         when :list
-          list_query = generic_filter_query(query) || parse_list_query(query)
-          rows, total = collection_page(list_query, collection, dispatch)
-          list_response(rows, list_query.start_index, total) { |row| projection.call(row) }
+          resource_list_response(query, collection, dispatch, principal, projection)
         when :fetch
           Wire.keys(query, [])
-          json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
+          version_response(200, resource(dispatch.call, collection, expected_id: id), projection, env)
         when :create, :replace, :patch
           Wire.keys(query, [])
           if operation == :patch && @patch_engine
-            return generic_patch_response(id, collection, projection, env, principal)
+            return generic_patch_response(id, collection, projection, env, principal, shared_transaction: shared_transaction)
           end
           body = read_body(env)
           payload = if operation == :patch
@@ -46,14 +44,14 @@ module Scimable
             Wire.replacement(body, external_ids: @external_ids, expected_id: id)
           end
           validate_payload(payload)
-          mutation_response(principal, operation, id) do
+          mutation_response(principal, operation, id, shared_transaction: shared_transaction) do
             document = resource(dispatch.call(payload: payload), collection, expected_id: id)
             headers = operation == :create ? { "location" => document.fetch(:meta).fetch(:location) } : {}
-            json(operation == :create ? 201 : 200, projection.call(document), headers)
+            version_response(operation == :create ? 201 : 200, document, projection, env, headers)
           end
         when :remove
           Wire.keys(query, [])
-          mutation_response(principal, operation, id) do
+          mutation_response(principal, operation, id, shared_transaction: shared_transaction) do
             dispatch.call
             [204, { "cache-control" => "no-store" }, []]
           end
@@ -64,10 +62,10 @@ module Scimable
         Protocol::AttributeProjection.new(query, core_schema: Wire::GROUP)
       end
 
-      def parse_list_query(query)
+      def parse_list_query(query, sort: nil, cursor: nil)
         start, count, filter = Wire.list_query(query, external_ids: @external_ids)
         attribute, value = filter if filter
-        ListQuery.new(start_index: start, count: count, attribute: attribute && { "displayname" => :display_name, "externalid" => :external_id }.fetch(attribute), value: value)
+        ListQuery.new(start_index: start, count: count, attribute: attribute && { "displayname" => :display_name, "externalid" => :external_id }.fetch(attribute), value: value, sort: sort, cursor: cursor)
       end
 
       def filter_value(row, attribute)

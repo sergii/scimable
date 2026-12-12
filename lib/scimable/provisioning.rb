@@ -29,14 +29,14 @@ module Scimable
     end
 
     # Trusted host entry point for an already authenticated principal.
-    def call_authenticated(principal:, operation:, resource_id: nil, payload: nil, query: nil)
+    def call_authenticated(principal:, operation:, resource_id: nil, payload: nil, query: nil, &before_dispatch)
       raise Unauthorized unless principal.instance_of?(AuthenticatedPrincipal)
-      dispatch(principal.scope, principal, operation, resource_id, payload, query)
+      dispatch(principal.scope, principal, operation, resource_id, payload, query, &before_dispatch)
     end
 
     private
 
-    def dispatch(scope, principal, operation, resource_id, payload, query)
+    def dispatch(scope, principal, operation, resource_id, payload, query, &before_dispatch)
       validate_request(operation, resource_id, payload, query)
 
       arguments = {
@@ -52,6 +52,7 @@ module Scimable
         raise Forbidden, "Provisioning operation denied"
       end
 
+      before_dispatch&.call
       @adapter.call(**arguments)
     end
 

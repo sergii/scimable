@@ -82,11 +82,11 @@
     },
     {
       "id": "arel_query_compiler",
-      "implementation": "not_implemented",
-      "http": "none",
-      "scope": "scheduled Rails integration",
-      "evidence": "unavailable",
-      "limitations": "no Arel compiler"
+      "implementation": "partial",
+      "http": "opt_in_reference_verified",
+      "scope": "Explicit mapped Arel compiler and scoped Rails storage",
+      "evidence": "experiments/batch2/acceptance_test.rb; experiments/batch3/acceptance_test.rb",
+      "limitations": "Supported storage mappings only"
     },
     {
       "id": "legacy_patch",
@@ -107,10 +107,10 @@
     {
       "id": "schema_membership",
       "implementation": "partial",
-      "http": "none",
-      "scope": "bounded optional extension transitions",
-      "evidence": "unit",
-      "limitations": "whole-extension URN path and automatic deactivation pending"
+      "http": "opt_in_reference_verified",
+      "scope": "Bounded extension transitions and whole-extension paths",
+      "evidence": "experiments/batch2/acceptance_test.rb",
+      "limitations": "No custom HTTP routes or unrestricted storage"
     },
     {
       "id": "index_pagination",
@@ -122,27 +122,27 @@
     },
     {
       "id": "bulk",
-      "implementation": "not_implemented",
-      "http": "false",
-      "scope": "not enabled",
-      "evidence": "unavailable",
-      "limitations": "post-GA"
+      "implementation": "partial",
+      "http": "experimental_opt_in_not_advertised",
+      "scope": "Bounded per-operation transactions, known bulkId paths, atomic two-phase supported manager cycles, error limit",
+      "evidence": "experiments/batch5/scale_test.rb; experiments/batch5/closure_test.rb",
+      "limitations": "20 operations, 128 KiB; explicit shared owner for manager cycles; no nested groups or independent conformance"
     },
     {
       "id": "sort",
-      "implementation": "not_implemented",
-      "http": "false",
-      "scope": "not enabled",
-      "evidence": "unavailable",
-      "limitations": "explicit sortBy/sortOrder pending"
+      "implementation": "partial",
+      "http": "opt_in_reference_verified",
+      "scope": "id and primary label, deterministic tie-break",
+      "evidence": "experiments/batch5/scale_test.rb",
+      "limitations": "Resource GET and POST search only; no arbitrary sort attributes or cursor combination"
     },
     {
       "id": "etag",
-      "implementation": "not_implemented",
-      "http": "false",
-      "scope": "not enabled",
-      "evidence": "unavailable",
-      "limitations": "pre-GA"
+      "implementation": "partial",
+      "http": "opt_in_reference_verified",
+      "scope": "Full resource content validators and conditional writes inside scoped transaction",
+      "evidence": "experiments/batch5/scale_test.rb",
+      "limitations": "Opt-in; read plus write permission; bounded tag grammar; host locking contract; no monotonic revision guarantee"
     },
     {
       "id": "change_password",
@@ -159,6 +159,14 @@
       "scope": "mock/emulator evidence only",
       "evidence": "unavailable",
       "limitations": "real provider acceptance pending"
+    },
+    {
+      "id": "cursor_pagination",
+      "implementation": "partial",
+      "http": "opt_in_reference_verified",
+      "scope": "Forward id-keyset resource GET and POST search, encrypted context-bound cursor",
+      "evidence": "experiments/batch5/scale_test.rb",
+      "limitations": "No backward traversal, root cursor, combined sorting or stable snapshot; independent conformance open"
     }
   ],
   "pending_verification": {
@@ -193,5 +201,6 @@
       "mandatory_active_host_policy": 1
     },
     "gate": "failed: no independent filter callbacks"
-  }
+  },
+  "batch5_evidence_scope": "Bounded local source/installed reference tests; prior evidence_commit and runs retain their original historical scope. No independent provider or full RFC certification."
 }

@@ -34,7 +34,7 @@ module Scimable
       end
 
       def authenticate(header)
-        match = header.is_a?(String) && header.bytesize <= MAX_CREDENTIAL && /\ABearer ([^\s,]+)\z/i.match(header)
+        match = header.is_a?(String) && header.bytesize <= MAX_CREDENTIAL && header.ascii_only? && /\ABearer ([^\s,]+)\z/i.match(header)
         raise Unauthorized unless match
         @authentication.call(match[1])
       end

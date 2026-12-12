@@ -8,5 +8,6 @@ module Scimable
   class Forbidden < Error; end
   class Conflict < Error; end
   class RateLimited < Error; end
+  class PreconditionFailed < Error; end
   class NotFound < Error; end
 end

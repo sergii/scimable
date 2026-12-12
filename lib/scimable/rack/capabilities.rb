@@ -17,6 +17,11 @@ module Scimable
         @resource_types = filters.keys.freeze
         @generic_filter_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_filter_adapter].equal?(true) }.keys.freeze
         @generic_patch_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_patch_adapter].equal?(true) }.keys.freeze
+        mounts = [users, groups].compact
+        @versioned = mounts.all? { |v| v[:versioned].equal?(true) }
+        @sorting = mounts.all? { |v| v[:sorting].equal?(true) }
+        timeouts = mounts.map { |v| v[:cursor_timeout] }
+        @cursor_timeout = timeouts.min if timeouts.all? { |v| v.is_a?(Integer) }
         freeze
       end
 
@@ -26,8 +31,12 @@ module Scimable
         {
           patch: { supported: false }, filter: { supported: false, maxResults: 0 },
           bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
-          changePassword: { supported: false }, sort: { supported: false }, etag: { supported: false }
-        }
+          changePassword: { supported: false }, sort: { supported: @sorting }, etag: { supported: @versioned }
+        }.tap do |features|
+          if @cursor_timeout
+            features[:pagination] = { cursor: true, index: true, defaultPaginationMethod: "index", defaultPageSize: 100, maxPageSize: 100, cursorTimeout: @cursor_timeout }
+          end
+        end
       end
 
       private

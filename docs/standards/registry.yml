@@ -39,16 +39,17 @@
       ],
       "evidence": [
         "test/rack_endpoints_test.rb",
-        "test/rack_application_test.rb"
+        "test/rack_application_test.rb",
+        "experiments/batch5/scale_test.rb"
       ],
-      "notes": "Bounded filters/PATCH; bulk deferred; no full compliance claim.",
+      "notes": "Bounded opt-in filters/PATCH, conditional writes, mapped sorting and experimental Bulk; no full compliance claim.",
       "url": "https://www.rfc-editor.org/rfc/rfc7644"
     },
     {
       "rfc": 9865,
       "title": "Cursor-based pagination",
-      "status": "planned",
-      "stage": "post_ga",
+      "status": "partial",
+      "stage": "post_ga_experimental",
       "sections": [
         "2",
         "2.1",
@@ -59,8 +60,12 @@
         "5.2",
         "5.3"
       ],
-      "notes": "Optional post-GA. Opaque URL-safe handles or protected tokens; bind tenant/directory, authorized client, resource/query/order and expiry. Reauthorize each request. HMAC alone does not conceal plaintext. Do not advertise until implemented and verified.",
-      "url": "https://www.rfc-editor.org/rfc/rfc9865"
+      "notes": "Opt-in forward id-keyset Users/Groups GET and POST search; encrypted scoped tokens, expiry, per-page authorization and discovery. No reverse cursor, root search, combined sort/cursor or stable snapshot. Independent conformance remains open.",
+      "url": "https://www.rfc-editor.org/rfc/rfc9865",
+      "evidence": [
+        "lib/scimable/protocol/cursor.rb",
+        "experiments/batch5/scale_test.rb"
+      ]
     },
     {
       "rfc": 9944,

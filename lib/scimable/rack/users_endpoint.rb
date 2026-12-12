@@ -9,7 +9,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil)
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -17,35 +17,43 @@ module Scimable
             groups_path.bytesize <= 2048 && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(groups_path))
           raise ArgumentError, "Invalid Groups collection path"
         end
-        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal)
+        super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal, versioned: versioned, sorting: sorting, cursor_codec: cursor_codec)
         @groups_path = groups_path&.dup&.freeze
         @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
         configure_protocol("User", discovery_options)
       end
 
       def discovery_options
-        @options.merge(groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?).freeze
+        @options.merge(groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
+      end
+
+      # Explicit cycle strategy must re-check the complete resolved create
+      # payload, not only the temporary first-phase representation.
+      def authorize_cycle_create!(principal:, data:, collection:, shared_transaction:)
+        shared_transaction.validate!(@unit_of_work, principal)
+        body = @groups_path ? without_read_only_groups(data) : data
+        payload = UserData.from_wire(Wire.replacement(body, reference_root: collection, **@options))
+        raise Forbidden unless @authorize.call(scope: principal.scope, principal: principal, operation: :create,
+          resource_id: nil, payload: payload, query: nil).equal?(true)
       end
 
       private
 
       def resource_type = :user
 
-      def dispatch_operation(operation, id, query, collection, dispatch, env, principal)
+      def dispatch_operation(operation, id, query, collection, dispatch, env, principal, shared_transaction: nil)
         projection = projection_for(query)
-        query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless operation == :remove
+        query = query.except(*Protocol::AttributeProjection::PARAMETERS) unless %i[list remove].include?(operation)
         case operation
         when :list
-          list_query = generic_filter_query(query) || parse_list_query(query)
-          rows, total = collection_page(list_query, collection, dispatch)
-          list_response(rows, list_query.start_index, total) { |row| projection.call(row) }
+          resource_list_response(query, collection, dispatch, principal, projection)
         when :fetch
           Protocol::GroupWire.keys(query, [])
-          json(200, projection.call(resource(dispatch.call, collection, expected_id: id)))
+          version_response(200, resource(dispatch.call, collection, expected_id: id), projection, env)
         when :create, :replace, :patch
           Protocol::GroupWire.keys(query, [])
           if operation == :patch && @patch_engine
-            return generic_patch_response(id, collection, projection, env, principal)
+            return generic_patch_response(id, collection, projection, env, principal, shared_transaction: shared_transaction)
           end
           body = read_body(env)
           body = without_read_only_groups(body) if @groups_path && operation != :patch
@@ -57,14 +65,14 @@ module Scimable
             Wire.replacement(body, expected_id: id, reference_root: collection, **@options)
           end
           native_payload = operation == :patch ? UserData.patch_from_wire(payload) : UserData.from_wire(payload)
-          mutation_response(principal, operation, id) do
+          mutation_response(principal, operation, id, shared_transaction: shared_transaction) do
             document = resource(dispatch.call(payload: native_payload), collection, expected_id: id)
             headers = operation == :create ? { "location" => document.fetch("meta").fetch("location") } : {}
-            json(operation == :create ? 201 : 200, projection.call(document), headers)
+            version_response(operation == :create ? 201 : 200, document, projection, env, headers)
           end
         when :remove
           Protocol::GroupWire.keys(query, [])
-          mutation_response(principal, operation, id) do
+          mutation_response(principal, operation, id, shared_transaction: shared_transaction) do
             dispatch.call
             [204, { "cache-control" => "no-store" }, []]
           end
@@ -76,10 +84,10 @@ module Scimable
           extensions: @options.fetch(:enterprise_attributes) ? [Protocol::EnterpriseUserAttributes::URN] : [])
       end
 
-      def parse_list_query(query)
+      def parse_list_query(query, sort: nil, cursor: nil)
         start, count, filter = Wire.list_query(query, external_ids: @options.fetch(:external_ids))
         attribute, value = filter if filter
-        ListQuery.new(start_index: start, count: count, attribute: attribute && { "userName" => :user_name, "externalId" => :external_id }.fetch(attribute), value: value)
+        ListQuery.new(start_index: start, count: count, attribute: attribute && { "userName" => :user_name, "externalId" => :external_id }.fetch(attribute), value: value, sort: sort, cursor: cursor)
       end
 
       def filter_value(row, attribute)

@@ -9,8 +9,8 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil)
-        unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active].all? { |value| value.equal?(true) || value.equal?(false) }
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false)
+        unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active, ignore_okta_create_password].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
         unless groups_path.nil? || (groups_path.is_a?(String) && groups_path.ascii_only? &&
@@ -18,6 +18,7 @@ module Scimable
           raise ArgumentError, "Invalid Groups collection path"
         end
         super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal, versioned: versioned, sorting: sorting, cursor_codec: cursor_codec)
+        @ignore_okta_create_password = ignore_okta_create_password
         @groups_path = groups_path&.dup&.freeze
         @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
         configure_protocol("User", discovery_options)
@@ -32,6 +33,7 @@ module Scimable
       def authorize_cycle_create!(principal:, data:, collection:, shared_transaction:)
         shared_transaction.validate!(@unit_of_work, principal)
         body = @groups_path ? without_read_only_groups(data) : data
+        body = without_okta_create_password(body, principal)
         payload = UserData.from_wire(Wire.replacement(body, reference_root: collection, **@options))
         raise Forbidden unless @authorize.call(scope: principal.scope, principal: principal, operation: :create,
           resource_id: nil, payload: payload, query: nil).equal?(true)
@@ -57,6 +59,7 @@ module Scimable
           end
           body = read_body(env)
           body = without_read_only_groups(body) if @groups_path && operation != :patch
+          body = without_okta_create_password(body, principal) if operation == :create
           reject_group_patch(body) if @groups_path && operation == :patch
           payload = if operation == :patch
             Wire.patch(body, expected_id: id, reference_root: collection, **@options,
@@ -99,6 +102,20 @@ module Scimable
         return body unless body.is_a?(Hash)
         keys = body.keys.select { |key| key.casecmp?("groups") }
         Wire.fail_wire("Duplicate groups attribute", "invalidValue") if keys.size > 1
+        body.except(*keys)
+      end
+
+      # Explicit create-only compatibility for an authenticated Okta directory.
+      # Never forward the unused password to policy, storage or the response.
+      def without_okta_create_password(body, principal)
+        return body unless @ignore_okta_create_password && principal.compatibility_profile == :okta && body.is_a?(Hash)
+        keys = body.keys.select { |key| key.casecmp?("password") }
+        return body if keys.empty?
+        Wire.fail_wire("Invalid password attribute", "invalidValue") unless keys.one?
+        value = body.fetch(keys.first)
+        unless value.is_a?(String) && value.valid_encoding? && value.bytesize.between?(1, 1024)
+          Wire.fail_wire("Invalid password attribute", "invalidValue")
+        end
         body.except(*keys)
       end
 

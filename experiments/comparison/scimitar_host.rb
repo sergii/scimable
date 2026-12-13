@@ -5,6 +5,7 @@ require "rails"
 require "action_controller/railtie"
 require "active_record/railtie"
 require "scimitar"
+require_relative "database"
 
 # Native reference host: use Scimitar's ActiveRecord controller and mappings.
 # The host supplies tenant authentication, model scope and database constraints.
@@ -20,7 +21,7 @@ class ComparisonApplication < Rails::Application
   config.active_record.maintain_test_schema = false
 end
 ComparisonApplication.initialize!
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
+ComparisonDatabase.connect!({ adapter: "sqlite3", database: ":memory:" })
 ActiveRecord::Schema.verbose = false
 ActiveRecord::Schema.define do
   create_table :comparison_users do |t|
@@ -72,11 +73,22 @@ class ComparisonGroup < ActiveRecord::Base
   validates :scope_key, :display_name, presence: true
   def self.scim_resource_type = Scimitar::Resources::Group
   def self.scim_attributes_map
+    lookup = if ENV["COMPARISON_PROFILE"] == "batch-lookup"
+      # Documented native batch mapping: one scoped relation for all requested IDs.
+      # Check every distinct requested ID; never silently drop unknown members.
+      { find_all_with: ->(entries) {
+        ids = entries.map { |entry| entry.fetch("value").to_s }.uniq
+        rows = ComparisonUser.where(scope_key: ComparisonScope.current, id: ids).to_a
+        raise ActiveRecord::RecordNotFound unless rows.map { |row| row.id.to_s }.sort == ids.sort
+        rows
+      } }
+    else
+      { find_with: ->(entry) {
+        ComparisonUser.where(scope_key: ComparisonScope.current).find_by!(id: entry.fetch("value"))
+      } }
+    end
     { id: :id, displayName: :display_name,
-      members: [{ list: :comparison_users, using: { value: :id },
-        find_with: ->(entry) {
-          ComparisonUser.where(scope_key: ComparisonScope.current).find_by!(id: entry.fetch("value"))
-        } }] }
+      members: [{ list: :comparison_users, using: { value: :id } }.merge(lookup)] }
   end
   def self.scim_mutable_attributes = nil
   def self.scim_queryable_attributes = { 'id' => { column: :id }, 'displayName' => { column: :display_name } }

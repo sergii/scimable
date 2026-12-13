@@ -4,7 +4,7 @@ require "json"
 require "rack/mock"
 require "uri"
 provider = ENV.fetch("COMPARISON_PROVIDER")
-abort "Unknown comparison provider" unless %w[scimable scimitar].include?(provider)
+abort "Unknown comparison provider" unless %w[scimable scimitar scimaenaga].include?(provider)
 require_relative "#{provider}_host"
 
 # One wire-level contract, with no provider-specific response rewriting.
@@ -25,11 +25,13 @@ class Comparison
     raise ContractFailure, label unless condition
   end
 
-  def request(method, path, token: "a", body: nil, expect: 200)
+  def request(method, path, token: "a", body: nil, expect: 200, headers: {})
     options = { "HTTP_ACCEPT" => "application/scim+json", "CONTENT_TYPE" => "application/scim+json",
       input: body ? JSON.generate(body) : "" }
-    options["HTTP_AUTHORIZATION"] = "Bearer #{token}" if token
-    response = @http.request(method, "/scim/v2#{path}", options)
+    credential = ComparisonHost.respond_to?(:credential) ? ComparisonHost.credential(token) : token
+    options["HTTP_AUTHORIZATION"] = "Bearer #{credential}" if credential
+    response = @http.request(method, "/scim/v2#{path}", options.merge(headers))
+    @last_headers = response.headers
     @trace << { method: method, resource: path.split(/[\/?]/)[1], expected: Array(expect), actual: response.status }
     if response.status == 500
       # Fixtures are synthetic. Record only fixed diagnostic categories, never raw errors.
@@ -46,8 +48,8 @@ class Comparison
       @trace.last[:diagnostic] = category
     end
     assert(Array(expect).include?(response.status), "#{method} expected #{expect.inspect}, got #{response.status}#{@trace.last[:diagnostic] ? " (#{@trace.last[:diagnostic]})" : ""}")
-    if response.status == 204
-      assert(response.body.empty?, "204 response has a body")
+    if [204, 304].include?(response.status)
+      assert(response.body.empty?, "empty response has a body")
       return nil
     end
     begin
@@ -194,12 +196,14 @@ class Comparison
       doc = list("Users", 'userName co "example.test"', count: 0)
       assert(doc["totalResults"] == 2 && doc["Resources"].empty?, "count-zero mismatch")
     end
+    extended_scenarios if ENV["COMPARISON_SUITE"] == "extended"
     @results
   end
 end
 
+require_relative "extended" if ENV["COMPARISON_SUITE"] == "extended"
 results = Comparison.new.run
-report = { provider: provider, version: ComparisonHost.version, ruby: RUBY_VERSION, rails: Rails.version,
+report = { provider: provider, profile: ENV.fetch("COMPARISON_PROFILE", "native"), suite: ENV.fetch("COMPARISON_SUITE", "baseline"), database: ActiveRecord::Base.connection_pool.with_connection { |db| db.adapter_name }, version: ComparisonHost.version, ruby: RUBY_VERSION, rails: Rails.version,
   commit: ENV.fetch("GITHUB_SHA", "local"), scenarios: results }
 File.write(ENV.fetch("COMPARISON_OUTPUT"), JSON.pretty_generate(report) + "\n")
 puts "#{provider}: #{results.group_by { |r| r[:outcome] }.transform_values(&:length)}"

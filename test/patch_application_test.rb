@@ -248,4 +248,28 @@ class PatchApplicationTest < Minitest::Test
     error = assert_raises(P::WireError) { @engine.prepare(raw: raw.call(user_echo), echoed_group_id: "u1").apply(snapshot: @row) }
     assert_equal "mutability", error.scim_type
   end
+  def test_okta_group_member_display_is_non_authoritative
+    engine = PATCH::Application.new(registry: @registry, resource_type: "Group")
+    row = { "id" => "g1", "schemas" => [GROUP], "displayName" => "Team", "members" => [] }
+    operation = op("add", "members", [{ "value" => "u1", "display" => "Ignored label" }])
+    raw = ->(*ops) { JSON.generate("schemas" => [PATCH::SCHEMA], "Operations" => ops) }
+    error = assert_raises(P::WireError) { engine.prepare(raw: raw.call(operation)).apply(snapshot: row) }
+    assert_equal "invalidValue", error.scim_type
+    prepared = engine.prepare(raw: raw.call(operation), echoed_group_id: "g1")
+    result = prepared.apply(snapshot: row)
+    assert_equal [{ "value" => "u1" }], result.snapshot.fetch("members")
+    refute_includes JSON.generate(prepared.changeset.operations.first.value), "Ignored label"
+    refute prepared.apply(snapshot: result.snapshot).changed
+    [
+      op("add", "members", [{ "value" => "u1", "display" => 123 }]),
+      op("add", "members", [{ "value" => "u1", "display" => "x" * 1025 }]),
+      op("add", "members", [{ "value" => "u1", "display" => "x\n" }]),
+      op("add", "members", [{ "value" => "u1", "display" => "x", "unknown" => true }]),
+      op("add", "members", [{ "value" => "u1", "display" => "x", "DISPLAY" => "y" }]),
+      op("replace", "members", [{ "value" => "u1", "display" => "x" }])
+    ].each do |invalid|
+      assert_raises(P::WireError) { engine.prepare(raw: raw.call(invalid), echoed_group_id: "g1").apply(snapshot: row) }
+    end
+    assert_empty row.fetch("members")
+  end
 end

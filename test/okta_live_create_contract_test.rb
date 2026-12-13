@@ -67,7 +67,7 @@ class OktaLiveCreateContractTest < Minitest::Test
         },
         unit_of_work: ->(**, &work) { work.call },
         groups_path: "/scim/v2/Groups"
-      }.merge(options))
+      }.merge(options), groups: { authorize: ->(**) { true }, adapter: ->(**) { raise "Unexpected group operation" } })
   end
 
   def request(application, payload)

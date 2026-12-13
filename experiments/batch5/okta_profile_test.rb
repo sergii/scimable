@@ -134,4 +134,26 @@ class OktaProfileStorageTest < Minitest::Test
     assert_equal renamed, request("GET", path)
     assert_equal other, request("GET", other_path, token: "b")
   end
+  # Reconstructed from the redacted live Okta PATCH in run #7.
+  def test_okta_add_member_ignores_display_but_enforces_scope
+    person = request("POST", "/Users", data: fixture, expected: 201)
+    foreign = request("POST", "/Users", token: "b", data: fixture.except("password"), expected: 201)
+    group = request("POST", "/Groups", data: { schemas: [GROUP], displayName: "Team" }, expected: 201)
+    path = "/Groups/#{group.fetch('id')}"
+    operation = { op: "add", path: "members", value: [{ value: person.fetch("id"), display: "Ignored label" }] }
+    changed = patch(path, operation)
+    assert_equal [{ "value" => person.fetch("id") }], changed.fetch("members")
+    assert_equal changed, patch(path, operation)
+    assert_equal changed, request("GET", path)
+    assert_equal 1, CRMable::Membership.count
+    patch(path, { op: "replace", path: "displayName", value: "Rollback" },
+      { op: "add", path: "members", value: [{ value: foreign.fetch("id"), display: "Ignored label" }] }, expected: 400)
+    assert_equal changed, request("GET", path)
+    refute_includes JSON.generate(changed), "Ignored label"
+    strict_group = request("POST", "/Groups", token: "b", data: { schemas: [GROUP], displayName: "Strict" }, expected: 201)
+    strict_path = "/Groups/#{strict_group.fetch('id')}"
+    patch(strict_path, { op: "add", path: "members", value: [{ value: foreign.fetch("id"), display: "Ignored label" }] }, token: "b", expected: 400)
+    assert_equal strict_group, request("GET", strict_path, token: "b")
+    assert_equal 1, CRMable::Membership.count
+  end
 end

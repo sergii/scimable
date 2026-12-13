@@ -189,6 +189,7 @@ report = { provider: provider, version: ComparisonHost.version, ruby: RUBY_VERSI
   commit: ENV.fetch("GITHUB_SHA", "local"), scenarios: results }
 File.write(ENV.fetch("COMPARISON_OUTPUT"), JSON.pretty_generate(report) + "\n")
 puts "#{provider}: #{results.group_by { |r| r[:outcome] }.transform_values(&:length)}"
+results.each { |row| puts "COMPARISON #{provider} #{row.fetch(:id)} #{row.fetch(:outcome)} #{row[:reason]}" }
 # A boot/fixture error is not a measured capability failure.
 abort "Comparison infrastructure error" if results.any? { |r| r[:outcome] == "ERROR" }
 abort "Comparison baseline unavailable" unless results.find { |r| r[:id] == "USER-01" }[:outcome] == "PASS"

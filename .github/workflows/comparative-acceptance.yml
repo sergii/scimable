@@ -36,7 +36,7 @@ jobs:
           COMPARISON_PROVIDER=scimable COMPARISON_OUTPUT="$PWD/comparison-results/scimable.json" bundle exec ruby -Ilib experiments/comparison/run.rb || rc=1
           COMPARISON_PROVIDER=scimitar COMPARISON_OUTPUT="$PWD/comparison-results/scimitar.json" bundle exec ruby experiments/comparison/run.rb || rc=1
           if [ -f comparison-results/scimable.json ] && [ -f comparison-results/scimitar.json ]; then
-            ruby experiments/comparison/matrix.rb comparison-results/scimable.json comparison-results/scimitar.json | tee comparison-results/matrix.md >> "$GITHUB_STEP_SUMMARY" || rc=1
+            ruby experiments/comparison/matrix.rb comparison-results/scimable.json comparison-results/scimitar.json | tee comparison-results/matrix.md | tee -a "$GITHUB_STEP_SUMMARY" || rc=1
           else
             rc=1
           fi

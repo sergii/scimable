@@ -6,6 +6,8 @@ require "fileutils"
 require "securerandom"
 require_relative "../../examples/crmable/rails/application"
 require "rails/generators"
+require "generators/scimable/install/install_generator"
+require "scimable/version"
 
 module ComparisonHost
   ROOT = "/scim/v2"

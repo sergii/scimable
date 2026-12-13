@@ -74,6 +74,19 @@ class OktaProfileStorageTest < Minitest::Test
     assert_empty request("GET", "/Users?#{URI.encode_www_form(filter: 'externalId eq "external-a"')}").fetch("Resources")
     request("GET", path, token: "b", expected: 404)
     request("GET", "/Users/#{sibling.fetch('id')}", expected: 404)
+    echoed = created.merge("name" => { "givenName" => "Provider update", "familyName" => "User" },
+      "meta" => { "resourceType" => "User", "location" => "https://example.test/untrusted-location" })
+    replaced = request("PUT", path, data: echoed)
+    assert_equal "Provider update", replaced.dig("name", "givenName")
+    assert_equal id, replaced.fetch("id")
+    assert_equal created.fetch("meta"), replaced.fetch("meta")
+    assert_equal replaced, request("GET", path)
+    assert_equal "Provider update", record.reload.scim_profile.dig("name", "givenName")
+    refute_includes JSON.generate(@authorized), "untrusted-location"
+    refute_includes JSON.generate(record.attributes), "untrusted-location"
+    request("PUT", path, data: echoed.merge("id" => sibling.fetch("id")), expected: 400)
+    request("PUT", path, data: echoed, token: "b", expected: 400)
+    assert_equal replaced, request("GET", path)
     changed = patch(path, { op: "replace", path: "name.givenName", value: "Changed" },
       { op: "replace", path: "externalId", value: "External-B" })
     assert_equal "Changed", changed.dig("name", "givenName")

@@ -69,6 +69,34 @@ class OktaLiveCreateContractTest < Minitest::Test
     assert_equal 1, @calls.size
   end
 
+  # Reconstructed from the shape-only live PUT diagnostic, not its raw values.
+  def test_okta_put_accepts_echoed_server_metadata_without_forwarding_it
+    mount = app(profile_attributes: true, external_ids: true)
+    path = "/Users/fixture-user"
+    payload = FIXTURE.except("password").merge("id" => "fixture-user",
+      "meta" => { "resourceType" => "User", "location" => "https://example.test/untrusted-location" })
+    status, _, body = request(mount, payload, method: "PUT", path: path)
+    assert_equal 200, status, body.join
+    row = JSON.parse(body.join)
+    assert_equal "fixture-user", row.fetch("id")
+    assert_equal "/scim/v2/Users/fixture-user", row.dig("meta", "location")
+    assert_equal "User", row.dig("meta", "resourceType")
+    assert_equal 1, @calls.size
+    assert_equal :replace, @calls.first.first
+    refute @calls.first.last.key?(:meta)
+    refute_includes JSON.generate(@calls), "untrusted-location"
+    assert_equal 400, request(mount, payload, method: "PUT", path: path, token: "strict").first
+    assert_equal 400, request(mount, payload.merge("id" => "different-user"), method: "PUT", path: path).first
+    assert_equal 400, request(mount, payload.merge("Meta" => {}), method: "PUT", path: path).first
+    assert_equal 400, request(mount, payload.merge("meta" => "bad"), method: "PUT", path: path).first
+    assert_equal 400, request(mount, payload.merge("meta" => { "unknown" => "value" }), method: "PUT", path: path).first
+    assert_equal 400, request(mount, payload.merge("meta" => { "location" => 123 }), method: "PUT", path: path).first
+    assert_equal 400, request(mount, payload.merge("meta" => { "location" => "x" * 2049 }), method: "PUT", path: path).first
+    assert_equal 400, request(mount, payload.merge("password" => "unused"), method: "PUT", path: path).first
+    assert_equal 400, request(mount, payload.except("id")).first
+    assert_equal 1, @calls.size
+  end
+
   private
 
   def app(**options)

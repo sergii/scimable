@@ -60,6 +60,7 @@ module Scimable
           body = read_body(env)
           body = without_read_only_groups(body) if @groups_path && operation != :patch
           body = without_okta_create_password(body, principal) if operation == :create
+          body = without_okta_echoed_meta(body, principal) if operation == :replace
           reject_group_patch(body) if @groups_path && operation == :patch
           payload = if operation == :patch
             Wire.patch(body, expected_id: id, reference_root: collection, **@options,
@@ -115,6 +116,20 @@ module Scimable
         value = body.fetch(keys.first)
         unless value.is_a?(String) && value.valid_encoding? && value.bytesize.between?(1, 1024)
           Wire.fail_wire("Invalid password attribute", "invalidValue")
+        end
+        body.except(*keys)
+      end
+
+      # A real Okta PUT echoes the server's read-only metadata. Keep the
+      # strict profile unchanged and never use client metadata as a selector.
+      def without_okta_echoed_meta(body, principal)
+        return body unless principal.compatibility_profile == :okta && body.is_a?(Hash)
+        keys = body.keys.select { |key| key.casecmp?("meta") }
+        return body if keys.empty?
+        Wire.fail_wire("Duplicate meta attribute", "invalidValue") unless keys.one?
+        meta = Protocol::UserProfileAttributes.canonical(body.fetch(keys.first), %w[resourceType location])
+        unless meta.all? { |_, value| value.is_a?(String) && value.valid_encoding? && value.bytesize.between?(1, 2048) && !value.match?(/[[:cntrl:]]/) }
+          Wire.fail_wire("Invalid metadata", "invalidValue")
         end
         body.except(*keys)
       end

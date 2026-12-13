@@ -16,7 +16,7 @@ class ComparisonApplication < Rails::Application
   config.secret_key_base = "synthetic-comparison-only"
   config.logger = Logger.new(File::NULL)
   config.hosts.clear
-  config.action_dispatch.show_exceptions = :none
+  config.action_dispatch.show_exceptions = :rescuable
   config.action_controller.allow_forgery_protection = false
   config.active_record.maintain_test_schema = false
 end

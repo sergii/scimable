@@ -12,6 +12,7 @@ module ComparisonDatabase
       ENV["DATABASE_URL"] = url
       ActiveRecord::Base.establish_connection(url)
     else
+      ENV['DATABASE_URL'] = sqlite if sqlite.is_a?(String)
       ActiveRecord::Base.establish_connection(sqlite)
     end
     abort "Expected empty comparison database" unless ActiveRecord::Base.connection_pool.with_connection { |db| db.tables.empty? }

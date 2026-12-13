@@ -43,6 +43,7 @@ class Comparison
       when /undefined method/i then "undefined_method"
       when /key not found/i then "missing_key"
       when /no such column/i then "unknown_column"
+      when /operator does not exist|UndefinedFunction/i then "database_operator"
       else "other"
       end
       @trace.last[:diagnostic] = category

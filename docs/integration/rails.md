@@ -119,7 +119,7 @@ Enforce TLS, limits, credential lifecycle, scoped database constraints, transact
 
 ## Protocol limits
 
-Equality filters only (`userName`, `displayName`, optional `externalId`); bounded PATCH, including supported Entra-style active strings and filtered email replacement; attribute projection and POST search. Root search supports resource type equality only. Discovery is authenticated and advertises conservative capabilities. References are relative. Body limit 128 KiB, query/credential 8 KiB, 100 PATCH operations, 1,000 members per wire array. No full filter/PATCH grammar, bulk, nested groups, ETags or password sync.
+Equality filters only (`userName`, `displayName`, optional `externalId`); bounded PATCH, including supported Entra-style active strings and filtered email replacement; attribute projection and POST search. Root search supports resource type equality only. Discovery is authenticated and advertises conservative capabilities. References are relative. Body limit 128 KiB, query/credential 8 KiB, 100 PATCH operations, 1,000 members per wire array. The default storage-neutral endpoint profile does not advertise full filter/PATCH grammar. Nested groups and password synchronization are not supported. Opt-in Rails scale features (ETags, sorting, cursor and experimental Bulk) are described below; these are not defaults.
 
 Verify the intended real provider and production host before deployment. The [PostgreSQL experiment](../../experiments/postgresql/README.md) covers core Users and Groups in a disposable database, not a complete production adapter.
 
@@ -129,7 +129,7 @@ For a SCIM mount dedicated to one directory, pass a trusted configured `Scimable
 
 ### Trusted provider profile (alpha)
 
-The host verifier may construct an AuthenticatedPrincipal with compatibility_profile: :strict_rfc (recommended for new integrations), :entra_id, :okta or :legacy (default for existing alpha integrations). Choose it only from trusted directory configuration. The current profile affects only whether the narrow existing string-boolean active PATCH normalization is permitted. No profile can be selected using User-Agent or request fields. A profile label is not proof of vendor interoperability or full RFC coverage. Existing adapters require no changes.
+The host verifier may construct an AuthenticatedPrincipal with compatibility_profile: :strict_rfc (recommended for new integrations), :entra_id, :okta or :legacy (default for existing alpha integrations). Choose it only from trusted directory configuration. Profiles gate narrowly scoped compatibility normalizations. The Okta profile also handles observed Group PATCH shapes (pathless matching echoed ID and member display metadata) through the authenticated route; it does not relax cross-scope member resolution or general read-only attribute protection. No profile can be selected using User-Agent or request fields. A profile label is not proof of vendor interoperability or full RFC coverage. Existing adapters require no changes.
 
 ### Optional mutation unit of work (alpha)
 
@@ -159,19 +159,16 @@ This loads a thin Rails Engine and generators; it does not replace the Rack prot
 implementation or the historical `Scimable::Rails` alias. The core gem still has
 only its JSON runtime dependency. Add Rails and the database adapter to the host's
 Gemfile. Tested with Ruby 4.0.10, Rails/ActiveRecord 8.1.4.1, SQLite 3.54.1 and
-PostgreSQL 17.12. No broader Ruby/Rails version matrix or live IdP certification.
+PostgreSQL 17.12. No broader Ruby/Rails version matrix or live IdP certification. See the [R5 evidence ledger](https://github.com/sergii/scimable/blob/main/docs/roadmap/r5-release-readiness.md) for the verified live Okta lab and unverified Entra.
 
 ```bash
 bin/rails generate scimable:install
 bin/rails db:migrate
-bin/rails generate scimable:resource users ScimUser
-bin/rails generate scimable:resource groups ScimGroup
 ```
 
 The install generator writes four dedicated models, a concrete versioned migration
 and a non-operational initializer. It does not create a directory or credential,
-install a permissive policy, modify routes, or map existing login accounts. The
-resource generator writes an editable mapping snippet. Supply the host's verified
+install a permissive policy, modify routes, or map existing login accounts. The optional `scimable:resource users ScimUser` and `scimable:resource groups ScimGroup` generators write editable mapping snippets; the default mapping below can be used directly instead. Supply the host's verified
 credential and authorization collaborators explicitly. After migrations, configure
 and mount the Rack application in the host's route setup (or build after the
 connection pool is initialized):
@@ -226,7 +223,7 @@ maintain the same Ruby case-folded label key for every writer.
   Commit follows Rack response validation/serialization. No retry of an ambiguous
   commit. Explicit deletion removes direct memberships; `active: false` retains
   memberships. The required storage boolean rejects final unassigned `active`.
-  Generic PATCH is strict; legacy provider coercions are not added to this path.
+  Generic PATCH validates the schema-aware mutation; only explicit trusted profile compatibility rules apply.
 * Filters compile through the Batch 2 Arel engine for mapped `id`, `userName`,
   `active`, `displayName`, `groups.value`, and `members.value`. Unsupported paths
   fail closed. Page and membership materialization stay bounded. General filter

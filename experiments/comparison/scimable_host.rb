@@ -8,12 +8,13 @@ require_relative "../../examples/crmable/rails/application"
 require "rails/generators"
 require "generators/scimable/install/install_generator"
 require "scimable/version"
+require "scimable/protocol/cursor"
+require_relative "database"
 
 module ComparisonHost
   ROOT = "/scim/v2"
   DB = Dir.mktmpdir("r4-scimable-")
-  ENV["DATABASE_URL"] = "sqlite3:#{DB}/comparison.sqlite3"
-  ActiveRecord::Base.establish_connection(ENV.fetch("DATABASE_URL"))
+  ComparisonDatabase.connect!("sqlite3:#{DB}/comparison.sqlite3")
   ActiveRecord::Migration.verbose = false
   Dir.mktmpdir do |destination|
     Scimable::Generators::InstallGenerator.start([], destination_root: destination)
@@ -26,7 +27,16 @@ module ComparisonHost
     Scimable::AuthenticatedPrincipal.new(scope: scope, actor_ref: token, compatibility_profile: :okta) if scope
   })
   CRMable::Application.initialize!
-  CONFIG = CRMable.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true })
+  CONFIG = if ENV["COMPARISON_SUITE"] == "extended"
+    Scimable::RailsIntegration.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true },
+      directory: CRMable::Directory, membership: CRMable::Membership, scale: true,
+      cursor_codec: Scimable::Protocol::Cursor.new(key: "r4-comparison-key".ljust(32, "x"), ttl: 120), authorize_bulk: ->(**) { true }) do |c|
+      c.resource :users, model: CRMable::User, label: :user_name, folded_label: :name_key, active: :active
+      c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
+    end
+  else
+    CRMable.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true })
+  end
   APP = CONFIG.build(mount_path: ROOT)
   CRMable::Application.routes.draw { mount APP, at: ROOT }
 

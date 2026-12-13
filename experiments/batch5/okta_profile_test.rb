@@ -105,4 +105,33 @@ class OktaProfileStorageTest < Minitest::Test
     assert_equal replaced, request("GET", path)
     assert_equal 2, CRMable::User.count
   end
+  # Shape-only observation from the real Okta Group PATCH failure on 2026-12-13.
+  # IDs and names are synthetic. The storage path is the same as CRMable's lab.
+  def test_okta_pathless_group_replace_echoes_matching_id_only
+    person = request("POST", "/Users", data: fixture, expected: 201)
+    group = request("POST", "/Groups", data: { schemas: [GROUP], displayName: "Team", members: [{ value: person.fetch("id") }] }, expected: 201)
+    id = group.fetch("id")
+    path = "/Groups/#{id}"
+    echo = { op: "replace", value: { id: id, displayName: "Team" } }
+    assert_equal group, patch(path, echo)
+    renamed = patch(path, { op: "replace", value: { id: id, displayName: "Renamed" } })
+    assert_equal group.merge("displayName" => "Renamed"), renamed
+    assert_equal renamed, request("GET", path)
+    patch(path, { op: "replace", path: "displayName", value: "Rollback" },
+      { op: "replace", value: { id: "different-group", displayName: "Wrong" } }, expected: 400)
+    patch(path, { op: "replace", path: "id", value: id }, expected: 400)
+    patch(path, { op: "replace", value: { "id" => id, "ID" => id, "displayName" => "Wrong" } }, expected: 400)
+    assert_equal renamed, request("GET", path)
+    assert_equal 1, CRMable::Membership.count
+    other = request("POST", "/Groups", token: "b", data: { schemas: [GROUP], displayName: "Other" }, expected: 201)
+    other_id = other.fetch("id")
+    other_path = "/Groups/#{other_id}"
+    error = patch(other_path, { op: "replace", value: { id: other_id, displayName: "Wrong" } }, token: "b", expected: 400)
+    assert_equal "mutability", error.fetch("scimType")
+    assert_equal other, request("GET", other_path, token: "b")
+    patch(path, { op: "replace", value: { id: other_id, displayName: "Wrong" } }, expected: 400)
+    patch(other_path, { op: "replace", value: { id: other_id, displayName: "Wrong" } }, expected: 404)
+    assert_equal renamed, request("GET", path)
+    assert_equal other, request("GET", other_path, token: "b")
+  end
 end

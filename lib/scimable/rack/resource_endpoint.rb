@@ -136,7 +136,8 @@ module Scimable
       end
 
       def generic_patch_response(id, collection, projection, env, principal, shared_transaction: nil)
-        mutation = @patch_engine.prepare(raw: read_raw_body(env))
+        echoed_group_id = id if resource_type == :group && principal.compatibility_profile == :okta
+        mutation = @patch_engine.prepare(raw: read_raw_body(env), echoed_group_id: echoed_group_id)
         payload = { mutation: mutation }.freeze
         mutation_response(principal, :patch, id, shared_transaction: shared_transaction) do
           row = @patch_gateway.call_authenticated(principal: principal, operation: :patch, resource_id: id, payload: payload) do

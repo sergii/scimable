@@ -2,13 +2,13 @@
 
 module Scimable
   module RailsIntegration
-    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active) do
-      def initialize(kind:, model:, id:, label:, folded_label:, active: nil)
-        columns = [id, label, folded_label, active].compact
+    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile) do
+      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil)
+        columns = [id, label, folded_label, active, external_id, profile].compact
         unless %i[users groups].include?(kind) && model.is_a?(Class) && model < ::ActiveRecord::Base &&
             columns.all? { |v| v.is_a?(Symbol) && /\A[a-z_][a-z0-9_]*\z/.match?(v.to_s) } &&
             columns.uniq.size == columns.size && (columns & %i[tenant_key directory_key]).empty? &&
-            (kind == :users ? !active.nil? : active.nil?)
+            (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil?)
           raise ArgumentError, "Invalid resource mapping"
         end
         super
@@ -34,8 +34,10 @@ module Scimable
 
       def endpoint(kind, authorize:)
         adapter = ->(**args) { call(kind, **args) }
-        { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
+        options = { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
           filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
+        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: !@users.profile.nil?) if kind == :users
+        options
       end
 
       # Fail before exposing a mount if its basic persistence constraints are absent.
@@ -55,6 +57,14 @@ module Scimable
             check_unique!(db, r.model, SCOPE_COLUMNS + [r.id.to_s])
             check_unique!(db, r.model, SCOPE_COLUMNS + [r.folded_label.to_s]) if r.kind == :users
             check_fk!(db, r.model, @directory, SCOPE_COLUMNS, SCOPE_COLUMNS)
+          end
+          if @users.external_id
+            column = @users.model.columns_hash[@users.external_id.to_s]
+            raise ArgumentError, "External ID requires a nullable string or text column" unless column && column.null && %i[string text].include?(column.type)
+          end
+          if @users.profile
+            column = @users.model.columns_hash[@users.profile.to_s]
+            raise ArgumentError, "Profile requires a non-null JSON or JSONB column" unless column && !column.null && %i[json jsonb].include?(column.type)
           end
           check_columns!(@membership, SCOPE_COLUMNS + %w[group_id user_id])
           check_unique!(db, @membership, SCOPE_COLUMNS + %w[group_id user_id])
@@ -162,11 +172,23 @@ module Scimable
         result = { id: id, label(r) => record.public_send(r.label) }
         if r.kind == :users
           result[:active] = record.public_send(r.active)
+          result[:external_id] = UserData::WIRE.attribute("externalId", record.public_send(r.external_id)) if r.external_id
+          result.merge!(read_profile(record.public_send(r.profile))) if r.profile
           result[:group_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :user_id, id, :group_id)
         else
           result[:member_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :group_id, id, :user_id)
         end
         result
+      end
+
+      def read_profile(value)
+        # Stored JSON contains only the normalized, enabled wire attributes.
+        normalized = Protocol::UserProfileAttributes.canonical(value, Protocol::UserProfileAttributes::KEYS)
+        UserData.from_wire(normalized.to_h { |key, item|
+          [key, Protocol::UserProfileAttributes.normalize(key, item)]
+        }.compact)
+      rescue Protocol::WireError, TypeError
+        raise TypeError, "Invalid stored User profile"
       end
 
       def memberships(keys, column, id, selected)
@@ -180,8 +202,13 @@ module Scimable
         case query
         when ListQuery
           if query.attribute
-            raise InvalidRequest unless query.attribute == label(r)
-            rows = rows.where(r.folded_label => fold(query.value))
+            if query.attribute == label(r)
+              rows = rows.where(r.folded_label => fold(query.value))
+            elsif query.attribute == :external_id && r.external_id
+              rows = rows.where(r.external_id => query.value)
+            else
+              raise InvalidRequest
+            end
           end
         when FilterListQuery
           raise InvalidRequest unless query.resource_type == (r.kind == :users ? "User" : "Group")
@@ -232,6 +259,7 @@ module Scimable
         correlations = { tenant_key: :tenant_key, directory_key: :directory_key }
         if r.kind == :users
           columns[["active"]] = table[r.active]
+          columns[["externalId"]] = table[r.external_id] if r.external_id
           collections = { ["groups"] => col.new(members, correlations.merge(user_id: r.id), { ["value"] => members[:group_id] }) }
         else
           collections = { ["members"] => col.new(members, correlations.merge(group_id: r.id), { ["value"] => members[:user_id] }) }
@@ -256,6 +284,11 @@ module Scimable
           raise Protocol::WireError.new("Active assignment required by storage", scim_type: "mutability") unless [true, false].include?(proposed[:active])
           guard_deprovision(keys, :deactivate) if old && old[:active] == true && proposed[:active] == false
           attrs[r.active] = proposed.fetch(:active)
+          attrs[r.external_id] = UserData::WIRE.attribute("externalId", proposed[:external_id]) if r.external_id
+          if r.profile
+            wire = UserData.to_wire(proposed).slice(*Protocol::UserProfileAttributes::KEYS)
+            attrs[r.profile] = wire.to_h { |key, value| [key, Protocol::UserProfileAttributes.normalize(key, value)] }.compact
+          end
         end
         if record
           record.update!(attrs)
@@ -286,7 +319,10 @@ module Scimable
             UserData.apply_patch(old, payload)
           end
         end
-        raise InvalidRequest unless (row.keys - %i[id user_name active group_ids]).empty? && row[:id] == id
+        allowed = %i[id user_name active group_ids]
+        allowed += [:external_id] if @users.external_id
+        allowed += Protocol::UserProfileAttributes::KEYS.map { |key| UserData::ROOT.fetch(key) } if @users.profile
+        raise InvalidRequest unless (row.keys - allowed).empty? && row[:id] == id
         row
       end
 

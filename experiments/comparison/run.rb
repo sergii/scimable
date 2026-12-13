@@ -31,7 +31,21 @@ class Comparison
     options["HTTP_AUTHORIZATION"] = "Bearer #{token}" if token
     response = @http.request(method, "/scim/v2#{path}", options)
     @trace << { method: method, resource: path.split(/[\/?]/)[1], expected: Array(expect), actual: response.status }
-    assert(Array(expect).include?(response.status), "#{method} expected #{expect.inspect}, got #{response.status}")
+    if response.status == 500
+      # Fixtures are synthetic. Record only fixed diagnostic categories, never raw errors.
+      error = JSON.parse(response.body) rescue {}
+      detail = error.is_a?(Hash) ? error.fetch("detail", "").to_s : ""
+      category = case detail
+      when /unique constraint|unique violation|recordnotunique/i then "unique_constraint"
+      when /Malformed scim_queryable_attributes/i then "host_query_mapping"
+      when /undefined method/i then "undefined_method"
+      when /key not found/i then "missing_key"
+      when /no such column/i then "unknown_column"
+      else "other"
+      end
+      @trace.last[:diagnostic] = category
+    end
+    assert(Array(expect).include?(response.status), "#{method} expected #{expect.inspect}, got #{response.status}#{@trace.last[:diagnostic] ? " (#{@trace.last[:diagnostic]})" : ""}")
     if response.status == 204
       assert(response.body.empty?, "204 response has a body")
       return nil
@@ -189,7 +203,10 @@ report = { provider: provider, version: ComparisonHost.version, ruby: RUBY_VERSI
   commit: ENV.fetch("GITHUB_SHA", "local"), scenarios: results }
 File.write(ENV.fetch("COMPARISON_OUTPUT"), JSON.pretty_generate(report) + "\n")
 puts "#{provider}: #{results.group_by { |r| r[:outcome] }.transform_values(&:length)}"
-results.each { |row| puts "COMPARISON #{provider} #{row.fetch(:id)} #{row.fetch(:outcome)} #{row[:reason]}" }
+results.each do |row|
+  puts "COMPARISON #{provider} #{row.fetch(:id)} #{row.fetch(:outcome)} #{row[:reason]}"
+  puts "TRACE #{provider} #{row.fetch(:id)} #{JSON.generate(row.fetch(:http))}" unless row.fetch(:outcome) == "PASS"
+end
 # A boot/fixture error is not a measured capability failure.
 abort "Comparison infrastructure error" if results.any? { |r| r[:outcome] == "ERROR" }
 abort "Comparison baseline unavailable" unless results.find { |r| r[:id] == "USER-01" }[:outcome] == "PASS"

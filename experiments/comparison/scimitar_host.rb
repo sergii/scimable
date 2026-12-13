@@ -62,7 +62,7 @@ class ComparisonUser < ActiveRecord::Base
   def self.scim_attributes_map = { id: :id, userName: :user_name, active: :active,
     groups: [{ list: :comparison_groups, using: { value: :id, display: :display_name } }] }
   def self.scim_mutable_attributes = nil
-  def self.scim_queryable_attributes = { id: :id, userName: :user_name, active: :active }
+  def self.scim_queryable_attributes = { 'id' => { column: :id }, 'userName' => { column: :user_name }, 'active' => { column: :active } }
   include Scimitar::Resources::Mixin
 end
 
@@ -79,7 +79,7 @@ class ComparisonGroup < ActiveRecord::Base
         } }] }
   end
   def self.scim_mutable_attributes = nil
-  def self.scim_queryable_attributes = { id: :id, displayName: :display_name }
+  def self.scim_queryable_attributes = { 'id' => { column: :id }, 'displayName' => { column: :display_name } }
   include Scimitar::Resources::Mixin
 end
 

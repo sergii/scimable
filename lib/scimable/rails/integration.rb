@@ -12,7 +12,7 @@ module Scimable
     class Configuration
       attr_reader :storage
 
-      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil, deprovision_guard: nil, mutation_journal: nil, scale: false, cursor_codec: nil, authorize_bulk: nil)
+      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil, deprovision_guard: nil, mutation_journal: nil, scale: false, cursor_codec: nil, authorize_bulk: nil, ignore_okta_create_password: false)
         unless authentication.instance_of?(Authentication) && [authorize, authorize_discovery].all? { |p| p.respond_to?(:call) }
           raise ArgumentError, "Explicit authentication and authorization are required"
         end
@@ -27,15 +27,17 @@ module Scimable
         @scale = scale
         @cursor_codec = cursor_codec
         @authorize_bulk = authorize_bulk
+        raise ArgumentError unless [true, false].include?(ignore_okta_create_password)
+        @ignore_okta_create_password = ignore_okta_create_password
         @mutation_journal = mutation_journal
         @resources = {}
       end
 
       # A model is trusted host code. Only these mapped fields are exposed.
-      def resource(kind, model:, id: :scim_id, label:, folded_label:, active: nil)
+      def resource(kind, model:, id: :scim_id, label:, folded_label:, active: nil, external_id: nil, profile: nil)
         raise ArgumentError, "Duplicate resource" if @resources.key?(kind)
         @resources[kind] = Resource.new(kind: kind, model: model, id: id, label: label,
-          folded_label: folded_label, active: active)
+          folded_label: folded_label, active: active, external_id: external_id, profile: profile)
         self
       end
 
@@ -48,7 +50,7 @@ module Scimable
         users = @storage.endpoint(:users, authorize: @authorize)
         groups = @storage.endpoint(:groups, authorize: @authorize)
         Rack::Application.new(authentication: @authentication, authorize_discovery: @authorize_discovery,
-          users: users.merge(groups_path: "#{mount_path}/Groups", mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec), groups: groups.merge(mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec),
+          users: users.merge(ignore_okta_create_password: @ignore_okta_create_password, groups_path: "#{mount_path}/Groups", mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec), groups: groups.merge(mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec),
           on_error: @on_error, route_scope: route_scope, authorize_bulk: @authorize_bulk)
       end
     end

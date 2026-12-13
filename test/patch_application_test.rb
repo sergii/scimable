@@ -218,4 +218,34 @@ class PatchApplicationTest < Minitest::Test
     assert_equal [USER], row["schemas"]
   end
 
+  def test_okta_echoed_group_id_is_a_route_assertion_not_a_mutation
+    engine = PATCH::Application.new(registry: @registry, resource_type: "Group")
+    row = { "id" => "g1", "schemas" => [GROUP], "displayName" => "Team", "members" => [{ "value" => "u1" }] }
+    echo = { "op" => "replace", "value" => { "id" => "g1", "displayName" => "Team" } }
+    raw = ->(*ops) { JSON.generate("schemas" => [PATCH::SCHEMA], "Operations" => ops) }
+    error = assert_raises(P::WireError) { engine.prepare(raw: raw.call(echo)).apply(snapshot: row) }
+    assert_equal "mutability", error.scim_type
+    prepared = engine.prepare(raw: raw.call(echo), echoed_group_id: "g1")
+    refute prepared.apply(snapshot: row).changed
+    assert_equal row, prepared.apply(snapshot: row).snapshot
+    refute prepared.changeset.operations.first.value.key?("id")
+    renamed = echo.merge("value" => { "ID" => "g1", "displayName" => "Renamed" })
+    assert_equal row.merge("displayName" => "Renamed"), engine.prepare(raw: raw.call(renamed), echoed_group_id: "g1").apply(snapshot: row).snapshot
+    [echo.merge("value" => { "id" => "other", "displayName" => "Wrong" }),
+      echo.merge("value" => { "id" => nil, "displayName" => "Wrong" }),
+      echo.merge("value" => { "id" => "g1" }),
+      echo.merge("op" => "add"),
+      echo.merge("value" => echo.fetch("value").merge("meta" => {})),
+      op("replace", "id", "g1")].each do |operation|
+      error = assert_raises(P::WireError) { engine.prepare(raw: raw.call(operation), echoed_group_id: "g1").apply(snapshot: row) }
+      assert_equal "mutability", error.scim_type
+    end
+    duplicate = echo.merge("value" => echo.fetch("value").merge("ID" => "g1"))
+    error = assert_raises(P::WireError) { engine.prepare(raw: raw.call(duplicate), echoed_group_id: "g1") }
+    assert_equal "invalidValue", error.scim_type
+    assert_equal "Team", row.fetch("displayName")
+    user_echo = { "op" => "replace", "value" => { "id" => "u1", "displayName" => "Other" } }
+    error = assert_raises(P::WireError) { @engine.prepare(raw: raw.call(user_echo), echoed_group_id: "u1").apply(snapshot: @row) }
+    assert_equal "mutability", error.scim_type
+  end
 end

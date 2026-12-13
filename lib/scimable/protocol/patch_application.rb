@@ -33,8 +33,23 @@ module Scimable
           freeze
         end
 
-        def prepare(raw:)
-          Prepared.new(self, @parser.parse(raw))
+        def prepare(raw:, echoed_group_id: nil)
+          changeset = @parser.parse(raw)
+          # Only the authenticated Okta Group HTTP seam supplies the trusted route ID.
+          # Normalize the observed pathless replace shape after strict parser validation.
+          if @resource_type == "Group" && !echoed_group_id.nil?
+            operations = changeset.operations.map do |operation|
+              value = operation.value
+              next operation unless operation.verb == :replace && operation.path.nil? &&
+                value.is_a?(Hash) && value.keys.map(&:downcase).sort == %w[displayname id]
+
+              key = value.keys.find { |name| name.casecmp?("id") }
+              Patch.invalid!("mutability") unless value.fetch(key).is_a?(String) && value.fetch(key) == echoed_group_id
+              Operation.new(operation.verb, operation.path, value.except(key).freeze)
+            end.freeze
+            changeset = ChangeSet.new(operations)
+          end
+          Prepared.new(self, changeset)
         end
 
         def apply(raw:, snapshot:)

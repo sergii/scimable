@@ -25,7 +25,7 @@ class OktaLiveCreateContractTest < Minitest::Test
     @calls = []
     scope = Scimable::Scope.new(tenant_key: "tenant", directory_key: "okta")
     @auth = Scimable::Authentication.new(verify: ->(token) {
-      Scimable::AuthenticatedPrincipal.new(scope: scope, actor_ref: "provider-okta", compatibility_profile: :okta) if token == "valid"
+      Scimable::AuthenticatedPrincipal.new(scope: scope, actor_ref: "provider", compatibility_profile: token == "valid" ? :okta : :strict_rfc) if %w[valid strict].include?(token)
     })
   end
 
@@ -55,6 +55,20 @@ class OktaLiveCreateContractTest < Minitest::Test
     assert_equal 1, @calls.size
   end
 
+  def test_explicit_okta_create_compatibility_does_not_forward_password
+    mount = app(profile_attributes: true, external_ids: true, ignore_okta_create_password: true)
+    status, _, body = request(mount, FIXTURE)
+    assert_equal 201, status, body.join
+    refute_includes body.join, FIXTURE.fetch("password")
+    refute_includes JSON.generate(@calls), FIXTURE.fetch("password")
+    assert_equal 400, request(mount, FIXTURE, token: "strict").first
+    assert_equal 400, request(mount, FIXTURE.merge("password" => 123)).first
+    assert_equal 400, request(mount, FIXTURE.merge("Password" => "duplicate")).first
+    assert_equal 400, request(mount, FIXTURE.merge("unknown" => "value")).first
+    assert_equal 400, request(mount, FIXTURE.except("groups"), method: "PUT", path: "/Users/fixture-user").first
+    assert_equal 1, @calls.size
+  end
+
   private
 
   def app(**options)
@@ -62,7 +76,7 @@ class OktaLiveCreateContractTest < Minitest::Test
       users: {
         authorize: ->(**) { true },
         adapter: ->(operation:, payload:, **) {
-          @calls << operation
+          @calls << [operation, payload]
           payload.merge(id: "fixture-user", group_ids: [])
         },
         unit_of_work: ->(**, &work) { work.call },
@@ -70,9 +84,9 @@ class OktaLiveCreateContractTest < Minitest::Test
       }.merge(options), groups: { authorize: ->(**) { true }, adapter: ->(**) { raise "Unexpected group operation" } })
   end
 
-  def request(application, payload)
-    application.call("REQUEST_METHOD" => "POST", "SCRIPT_NAME" => "/scim/v2", "PATH_INFO" => "/Users",
-      "QUERY_STRING" => "", "HTTP_AUTHORIZATION" => "Bearer valid", "CONTENT_TYPE" => "application/scim+json",
+  def request(application, payload, token: "valid", method: "POST", path: "/Users")
+    application.call("REQUEST_METHOD" => method, "SCRIPT_NAME" => "/scim/v2", "PATH_INFO" => path,
+      "QUERY_STRING" => "", "HTTP_AUTHORIZATION" => "Bearer #{token}", "CONTENT_TYPE" => "application/scim+json",
       "rack.input" => StringIO.new(JSON.generate(payload)))
   end
 end

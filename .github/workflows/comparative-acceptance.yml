@@ -1,0 +1,50 @@
+name: Comparative acceptance
+on:
+  pull_request:
+    paths: ['experiments/comparison/**', '.github/workflows/comparative-acceptance.yml', 'lib/**', 'experiments/scimitar/Gemfile*', 'examples/crmable/rails/**']
+  push:
+    branches: [main]
+    paths: ['experiments/comparison/**', '.github/workflows/comparative-acceptance.yml', 'lib/**', 'experiments/scimitar/Gemfile*', 'examples/crmable/rails/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RAILS_ENV: test
+      BUNDLE_FROZEN: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: false
+      - name: Install locked Rails and Scimitar dependencies
+        run: BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" bundle install --jobs 4
+      - name: Execute independent native hosts
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p comparison-results
+          export BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile"
+          rc=0
+          COMPARISON_PROVIDER=scimable COMPARISON_OUTPUT="$PWD/comparison-results/scimable.json" bundle exec ruby -Ilib experiments/comparison/run.rb || rc=1
+          COMPARISON_PROVIDER=scimitar COMPARISON_OUTPUT="$PWD/comparison-results/scimitar.json" bundle exec ruby experiments/comparison/run.rb || rc=1
+          if [ -f comparison-results/scimable.json ] && [ -f comparison-results/scimitar.json ]; then
+            ruby experiments/comparison/matrix.rb comparison-results/scimable.json comparison-results/scimitar.json | tee comparison-results/matrix.md >> "$GITHUB_STEP_SUMMARY" || rc=1
+          else
+            rc=1
+          fi
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparative-acceptance
+          path: comparison-results/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+abort "Test environment required" unless ENV["RAILS_ENV"] == "test"
+require "tmpdir"
+require "fileutils"
+require "securerandom"
+require_relative "../../examples/crmable/rails/application"
+require "rails/generators"
+
+module ComparisonHost
+  ROOT = "/scim/v2"
+  DB = Dir.mktmpdir("r4-scimable-")
+  ENV["DATABASE_URL"] = "sqlite3:#{DB}/comparison.sqlite3"
+  ActiveRecord::Base.establish_connection(ENV.fetch("DATABASE_URL"))
+  ActiveRecord::Migration.verbose = false
+  Dir.mktmpdir do |destination|
+    Scimable::Generators::InstallGenerator.start([], destination_root: destination)
+    load Dir.glob("#{destination}/db/migrate/*_install_scimable.rb").fetch(0)
+    InstallScimable.new.migrate(:up)
+  end
+  SCOPES = %w[a b].to_h { |key| [key, Scimable::Scope.new(tenant_key: key, directory_key: "one")] }.freeze
+  AUTH = Scimable::Authentication.new(verify: ->(token) {
+    scope = SCOPES[token]
+    Scimable::AuthenticatedPrincipal.new(scope: scope, actor_ref: token, compatibility_profile: :okta) if scope
+  })
+  CRMable::Application.initialize!
+  CONFIG = CRMable.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true })
+  APP = CONFIG.build(mount_path: ROOT)
+  CRMable::Application.routes.draw { mount APP, at: ROOT }
+
+  def self.app = CRMable::Application
+  def self.version = Scimable::VERSION
+  def self.reset
+    [CRMable::Membership, CRMable::Group, CRMable::User, CRMable::Directory].each(&:delete_all)
+    SCOPES.each_value { |s| CRMable::Directory.create!(tenant_key: s.tenant_key, directory_key: s.directory_key) }
+  end
+  at_exit do
+    ActiveRecord::Base.connection_pool.disconnect!
+    FileUtils.remove_entry(DB)
+  end
+end

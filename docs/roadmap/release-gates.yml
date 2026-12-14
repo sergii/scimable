@@ -273,11 +273,20 @@
     "decision": "Unpublished alpha candidate; do not publish or promote GA gates without explicit review.",
     "report": "docs/roadmap/r5-release-readiness.md",
     "remaining": [
-      "Fresh generated Rails host with isolated package and documented commands",
-      "Review public API/namespace and alpha compatibility policy",
+      "Public API/namespace and alpha compatibility policy; dedicated helper acceptance and maintainer support review",
       "Fresh release-candidate audit and toolchain triage",
       "Verify private reporting and publisher account/tag/environment protection",
       "Explicit alpha publication approval"
-    ]
+    ],
+    "evidence": {
+      "pr": 25,
+      "merge_commit": "93f87e8523b1c17cc7318010be93b977d4654d1d",
+      "fresh_run": 49237658555,
+      "ci_run": 49237658552,
+      "audit_run": 49237658646,
+      "post_merge_ci": 49238376482,
+      "post_merge_quint": 49238376431,
+      "scope": "Installed-gem API-only Rails 8.1 SQLite, idempotent generator, migrations, safe defaults, doctor and scoped CRUD; no production attestation."
+    }
   }
 }

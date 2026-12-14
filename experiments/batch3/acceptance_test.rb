@@ -221,6 +221,34 @@ class Batch3AcceptanceTest < Minitest::Test
     end
   end
 
+  def test_dedicated_mapping_uses_same_contract_and_requires_explicit_security
+    mapping = { users: CRMable::User, groups: CRMable::Group,
+      directory: CRMable::Directory, membership: CRMable::Membership }
+    permissions = { authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true } }
+    config = Scimable::RailsIntegration.dedicated(**mapping, **permissions, scale: true)
+    app = config.build(mount_path: ROOT)
+    assert_instance_of Scimable::RailsIntegration::Configuration, config
+    assert config.storage.verify!
+    http = Rack::MockRequest.new(->(env) { app.call(env.merge("SCRIPT_NAME" => ROOT)) })
+    result = http.post("/Users", "HTTP_AUTHORIZATION" => "Bearer a", "CONTENT_TYPE" => "application/scim+json",
+      input: JSON.generate(schemas: [USER], userName: "Dedicated"))
+    assert_equal 201, result.status
+    id = JSON.parse(result.body).fetch("id")
+    assert_equal "Dedicated", request("GET", "/Users/#{id}").fetch("userName")
+    assert result["etag"], "Scale option was not forwarded"
+    assert_equal 404, http.get("/Users/#{id}", "HTTP_AUTHORIZATION" => "Bearer c").status
+    assert_equal 401, http.get("/Users").status
+    permissions.each_key do |missing|
+      assert_raises(ArgumentError) { Scimable::RailsIntegration.dedicated(**mapping, **permissions.reject { |k, _| k == missing }) }
+    end
+    assert_raises(ArgumentError) { Scimable::RailsIntegration.dedicated(**mapping.merge(users: CRMable::Group), **permissions).build(mount_path: ROOT) }
+    assert_raises(ArgumentError) { Scimable::RailsIntegration.dedicated(**mapping, **permissions.merge(authorize: nil)) }
+    denied = Scimable::RailsIntegration.dedicated(**mapping, **permissions.merge(authorize: ->(**) { false }, authorize_discovery: ->(**) { false })).build(mount_path: ROOT)
+    denied_http = Rack::MockRequest.new(->(env) { denied.call(env.merge("SCRIPT_NAME" => ROOT)) })
+    assert_equal 403, denied_http.get("/Users", "HTTP_AUTHORIZATION" => "Bearer a").status
+    assert_equal 403, denied_http.get("/Schemas", "HTTP_AUTHORIZATION" => "Bearer a").status
+  end
+
   def test_generators_and_doctor
     assert CONFIG.storage.verify!
     Dir.mktmpdir do |destination|

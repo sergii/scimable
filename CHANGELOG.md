@@ -20,6 +20,10 @@
 - Batch 4 (#11): optional opaque/JWT credential verification, pinned directory profiles, collision/deprovision guards, rate/IP boundaries, metadata journal, optional outbox contract and bounded verification.
 - Batch 5 (#13): opt-in ETags, mapped sorting, forward cursor pagination, experimental Bulk, bounded group queries, inspector, enrolled-request replay and outbound transport contract.
 
+### Developer experience
+
+- Add an explicit `Scimable::RailsIntegration.dedicated` convention helper for generated storage models; existing configurable resource DSL and Rack contracts remain unchanged.
+
 ### Provider and comparison evidence
 
 - Live Okta user and direct Group lifecycle verified with independent HTTP readback in CRMable; narrow provider-specific Group PATCH fixes (#21, #22).

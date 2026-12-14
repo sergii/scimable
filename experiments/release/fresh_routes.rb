@@ -28,12 +28,9 @@ policy = ->(principal:, scope:, resource_type:, operation:, **) {
     %i[users groups].include?(resource_type) &&
     %i[list fetch create replace patch remove].include?(operation)
 }
-config = Scimable::RailsIntegration.configure(authentication: auth,
+config = Scimable::RailsIntegration.dedicated(authentication: auth,
   authorize: policy, authorize_discovery: ->(principal:) { scopes[principal.actor_ref].equal?(principal.scope) },
-  directory: ScimDirectory, membership: ScimMembership) do |c|
-  c.resource :users, model: ScimUser, label: :user_name, folded_label: :name_key, active: :active
-  c.resource :groups, model: ScimGroup, label: :display_name, folded_label: :name_key
-end
+  directory: ScimDirectory, membership: ScimMembership, users: ScimUser, groups: ScimGroup)
 app = config.build(mount_path: "/scim/v2")
 Rails.application.config.x.scimable = config
 Rails.application.routes.draw { mount app, at: "/scim/v2" }

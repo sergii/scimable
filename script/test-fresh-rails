@@ -27,7 +27,29 @@ gem "sqlite3", "~> 2.0"
 gem "scimable", "= $version", require: "scimable/rails/engine"
 GEMS
 export BUNDLE_GEMFILE="$PWD/Gemfile"
+# Bundler cannot obtain the checksum of this unpublished gem from RubyGems.
+# Bind the temporary lock entry to the exact locally built archive, retaining
+# checksum validation for every other dependency and frozen mode at runtime.
+mkdir -p vendor/cache
+cp "$work/scimable.gem" "vendor/cache/scimable-$version.gem"
 BUNDLE_FROZEN=false bundle lock --local
+ruby -rdigest -e '
+  path, version, archive = ARGV
+  lock = File.read(path)
+  before, checksums = lock.split("\nCHECKSUMS\n", 2)
+  abort "Missing checksum section" unless checksums
+  key = "  scimable (#{version})"
+  lines = checksums.lines
+  matches = lines.each_index.select { |i| lines[i].chomp == key || lines[i].start_with?(key + " sha256=") }
+  abort "Expected one candidate checksum entry" unless matches.one?
+  digest = Digest::SHA256.file(archive).hexdigest
+  index = matches.first
+  expected = "#{key} sha256=#{digest}\n"
+  abort "Candidate checksum mismatch" unless lines[index].chomp == key || lines[index] == expected
+  lines[index] = expected
+  File.write(path, before + "\nCHECKSUMS\n" + lines.join)
+  puts "FRESH_CANDIDATE_CHECKSUM PASS"
+' Gemfile.lock "$version" "vendor/cache/scimable-$version.gem"
 bundle check
 bundle exec rails generate scimable:install
 bundle exec rails generate scimable:install

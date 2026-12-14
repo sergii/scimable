@@ -249,12 +249,40 @@ class Batch3AcceptanceTest < Minitest::Test
     assert_equal 403, denied_http.get("/Schemas", "HTTP_AUTHORIZATION" => "Bearer a").status
   end
 
+  def test_install_generator_refuses_legacy_and_custom_layouts_before_writes
+    cases = {
+      "app/models/scim_user.rb" => "class ScimUser < ApplicationRecord; end\n",
+      "app/models/scim.rb" => "class Scim; end\n",
+      "app/models/scim/user.rb" => "module Scim; class User; end; end\n",
+      "db/migrate/20260101000000_install_scimable.rb" => "# Existing migration\n"
+    }
+    cases.each do |path, content|
+      Dir.mktmpdir do |destination|
+        target = File.join(destination, path)
+        FileUtils.mkdir_p(File.dirname(target))
+        File.write(target, content)
+        generator = Scimable::Generators::InstallGenerator.new([], {}, destination_root: destination)
+        error = assert_raises(::Thor::Error) { generator.install_files }
+        assert_includes error.message, "No files changed"
+        assert_equal content, File.read(target)
+        refute File.exist?(File.join(destination, "app/models/scim/directory.rb"))
+        refute File.exist?(File.join(destination, "config/initializers/scimable.rb"))
+      end
+    end
+  end
+
   def test_generators_and_doctor
     assert CONFIG.storage.verify!
     Dir.mktmpdir do |destination|
       Scimable::Generators::InstallGenerator.start([], destination_root: destination)
       Scimable::Generators::InstallGenerator.start([], destination_root: destination)
       assert_equal 1, Dir.glob("#{destination}/db/migrate/*_install_scimable.rb").size
+      %w[directory user group membership].each do |kind|
+        file = File.join(destination, "app/models/scim/#{kind}.rb")
+        assert File.file?(file)
+        assert_includes File.read(file), "module Scim"
+        refute File.exist?(File.join(destination, "app/models/scim_#{kind}.rb"))
+      end
       Scimable::Generators::ResourceGenerator.start(%w[users CRMable::User], destination_root: destination)
       assert_includes File.read(File.join(destination, "config/scimable/users.rb")), "CRMable::User"
       refute File.exist?(File.join(destination, "config/routes.rb"))

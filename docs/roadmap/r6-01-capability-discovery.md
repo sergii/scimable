@@ -1,6 +1,6 @@
 # R6.1 - Capability discovery
 
-Status: implementation submitted, CI evidence pending.
+Status: bounded diagnostic increment merged; general advertisement remains deferred.
 Baseline: 7aa46f48fb69e9bbaebb8a9bd05aebcec6b9a185.
 
 ## Scope and observed boundary
@@ -27,3 +27,7 @@ Diagnostic metadata is not a principal-specific authorization result or independ
 - Deferred: truthful broader general support only after R6.7-10 mapping, protocol and independent interoperability coverage. This batch does not claim discovery-driven clients can discover all bounded operations.
 
 When PR checks pass, record exact run evidence and close this bounded diagnostic increment; remaining interoperability gaps stay explicit. Do not confuse R6.1 completion with full general PATCH/filter capability.
+
+## Verified checkpoint
+
+PR #30 merged at 96aa1662f635d437300fd448cda047d41945c975, all 16 checks passed. Full CI 49402880897, comparison 49402880794, extended comparison 49402880559, fresh Rails 49402880543, rehearsal 49402880555 and audit 49402880367. This is configuration diagnostics and bounded acceptance, not general PATCH/filter/Bulk conformance.

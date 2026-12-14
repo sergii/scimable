@@ -22,6 +22,8 @@
 
 ### Developer experience
 
+- Default fresh installs generate application-owned namespaced `Scim::*` models over unchanged tables; existing explicit model mappings remain supported. Conflicting legacy/custom layouts require manual review.
+
 - Add an explicit `Scimable::RailsIntegration.dedicated` convention helper for generated storage models; existing configurable resource DSL and Rack contracts remain unchanged.
 
 ### Provider and comparison evidence

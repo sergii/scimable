@@ -58,11 +58,25 @@ ruby -rdigest -e '
   puts "FRESH_CANDIDATE_CHECKSUM PASS"
 ' Gemfile.lock "$version" "vendor/cache/scimable-$version.gem"
 bundle check
+# A legacy model is a deliberate conflict, not permission to create parallel models.
+printf 'class ScimUser < ApplicationRecord; end\n' > app/models/scim_user.rb
+bundle exec rails generate scimable:install > "$work/legacy-generator.log" 2>&1 || true
+grep -F "Existing SCIM model layout" "$work/legacy-generator.log"
+test ! -e app/models/scim/user.rb
+test ! -e config/initializers/scimable.rb
+test "$(find db/migrate -name '*_install_scimable.rb' | wc -l)" -eq 0
+rm app/models/scim_user.rb
 bundle exec rails generate scimable:install
 bundle exec rails generate scimable:install
+for kind in directory user group membership; do
+  test -f "app/models/scim/$kind.rb"
+  test ! -e "app/models/scim_$kind.rb"
+done
+bundle exec rails zeitwerk:check
+echo "FRESH_NAMESPACED_GENERATOR PASS"
 test "$(find db/migrate -name '*_install_scimable.rb' | wc -l)" -eq 1
 bundle exec rails db:migrate
-bundle exec rails runner 'abort "Unexpected automatic route" if Rails.application.routes.routes.any? { |route| route.path.spec.to_s.include?("/scim") }; abort "Unexpected directory" unless ScimDirectory.count.zero?; puts "FRESH_INSTALL_SAFE_DEFAULTS PASS"'
+bundle exec rails runner 'abort "Unexpected automatic route" if Rails.application.routes.routes.any? { |route| route.path.spec.to_s.include?("/scim") }; abort "Unexpected directory" unless Scim::Directory.count.zero?; puts "FRESH_INSTALL_SAFE_DEFAULTS PASS"'
 cp "$root/experiments/release/fresh_routes.rb" config/routes.rb
 export SCIMABLE_TEST_TOKEN_A="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32)')"
 export SCIMABLE_TEST_TOKEN_B="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32)')"

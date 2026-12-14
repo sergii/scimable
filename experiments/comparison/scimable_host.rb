@@ -27,6 +27,7 @@ module ComparisonHost
       db.add_column :scim_users, :scim_profile, :json, null: false, default: {}
       db.add_column :scim_users, :scim_enterprise, :json, null: false, default: {}
       db.add_column :scim_users, :scim_manager_id, :string
+      db.add_column :scim_users, :scim_extensions, :json, null: false, default: {}
       db.add_foreign_key :scim_users, :scim_users, column: %i[tenant_key directory_key scim_manager_id], primary_key: %i[tenant_key directory_key scim_id]
     end
   end
@@ -47,7 +48,8 @@ module ComparisonHost
     Scimable::RailsIntegration.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true },
       directory: CRMable::Directory, membership: CRMable::Membership) do |c|
       c.resource :users, model: CRMable::User, label: :user_name, folded_label: :name_key, active: :active,
-        external_id: :external_id, profile: :scim_profile, enterprise: :scim_enterprise, manager_id: :scim_manager_id
+        external_id: :external_id, profile: :scim_profile, enterprise: :scim_enterprise, manager_id: :scim_manager_id,
+        extensions: :scim_extensions, extension_schemas: [Scimable::Protocol::SchemaDefinition.define(id: "urn:example:scim:schemas:extension:badge:2.0:User", name: "BadgeUser") { |schema| schema.attribute("badgeCode") }]
       c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
     end
   else

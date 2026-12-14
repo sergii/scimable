@@ -7,7 +7,9 @@ module Scimable
     class Capabilities
       attr_reader :resource_types, :equality_filter_attributes, :generic_filter_resource_types, :generic_patch_resource_types
 
-      def initialize(users:, groups:)
+      def initialize(users:, groups:, bulk_enabled: false)
+        raise ArgumentError, "Invalid Bulk capability" unless [true, false].include?(bulk_enabled)
+        @bulk_enabled = bulk_enabled
         filters = {}
         filters["User"] = equality_fields("userName", users) if users
         filters["Group"] = equality_fields("displayName", groups) if groups
@@ -17,11 +19,13 @@ module Scimable
         @resource_types = filters.keys.freeze
         @generic_filter_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_filter_adapter].equal?(true) }.keys.freeze
         @generic_patch_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_patch_adapter].equal?(true) }.keys.freeze
-        mounts = [users, groups].compact
-        @versioned = mounts.all? { |v| v[:versioned].equal?(true) }
-        @sorting = mounts.all? { |v| v[:sorting].equal?(true) }
-        timeouts = mounts.map { |v| v[:cursor_timeout] }
-        @cursor_timeout = timeouts.min if timeouts.all? { |v| v.is_a?(Integer) }
+        mounts = { "User" => users, "Group" => groups }.compact
+        @versioned_resources = mounts.select { |_, v| v[:versioned].equal?(true) }.keys.freeze
+        @sorting_resources = mounts.select { |_, v| v[:sorting].equal?(true) }.keys.freeze
+        @cursor_timeouts = mounts.filter_map { |name, v| [name, v[:cursor_timeout]] if v[:cursor_timeout].is_a?(Integer) }.to_h.freeze
+        @versioned = @versioned_resources == @resource_types
+        @sorting = @sorting_resources == @resource_types
+        @cursor_timeout = @cursor_timeouts.values.min if @cursor_timeouts.keys == @resource_types
         freeze
       end
 
@@ -37,6 +41,26 @@ module Scimable
             features[:pagination] = { cursor: true, index: true, defaultPaginationMethod: "index", defaultPageSize: 100, maxPageSize: 100, cursorTimeout: @cursor_timeout }
           end
         end
+      end
+
+      # Host diagnostics only: configuration is not independent verification.
+      # Return detached metadata; never expose credentials or adapter objects.
+      # Bounded PATCH/filter paths exist even without a generic adapter.
+      def feature_status
+        wire = service_provider_features
+        {
+          patch: { implementation: :bounded, enabled_resources: @resource_types.dup,
+            generic_adapter_resources: @generic_patch_resource_types.dup, advertised: wire.dig(:patch, :supported) },
+          filter: { implementation: :bounded, enabled_resources: @resource_types.dup,
+            generic_adapter_resources: @generic_filter_resource_types.dup,
+            equality_attributes: @equality_filter_attributes.transform_values(&:dup), advertised: wire.dig(:filter, :supported) },
+          bulk: { implementation: :experimental, enabled: @bulk_enabled, advertised: wire.dig(:bulk, :supported) },
+          change_password: { implementation: :not_implemented, enabled: false, advertised: wire.dig(:changePassword, :supported) },
+          sort: { implementation: :bounded, enabled_resources: @sorting_resources.dup, advertised: wire.dig(:sort, :supported) },
+          etag: { implementation: :bounded, enabled_resources: @versioned_resources.dup, advertised: wire.dig(:etag, :supported) },
+          cursor: { implementation: :bounded, enabled_resources: @cursor_timeouts.keys,
+            resource_timeouts: @cursor_timeouts.dup, advertised: wire.dig(:pagination, :cursor).equal?(true) }
+        }.transform_values { |status| status.merge(verification: :not_attested) }
       end
 
       private

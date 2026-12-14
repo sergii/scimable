@@ -348,11 +348,16 @@
     }
   },
   "r6": {
-    "status": "planned",
+    "status": "in_progress",
     "report": "docs/roadmap/r6-integration-and-parity.md",
     "adr": "docs/adr/0022-integration-modes.md",
     "rfc": "docs/rfc/0040-integration-modes.md",
     "next": "R6.1",
-    "gate_policy": "No new runtime capabilities claimed; R5 security/publication requirements remain open."
+    "gate_policy": "No new runtime capabilities claimed; R5 security/publication requirements remain open.",
+    "capability_discovery": {
+      "status": "ci_pending",
+      "report": "docs/roadmap/r6-01-capability-discovery.md",
+      "scope": "Host diagnostic configuration versus standard wire advertisement. No general PATCH/filter/Bulk flag promotion; runtime verification not attested."
+    }
   }
 }

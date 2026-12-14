@@ -47,6 +47,44 @@ class CapabilitiesTest < Minitest::Test
     assert_equal false, capabilities.service_provider_features.dig(:patch, :supported)
   end
 
+  def test_mixed_resource_flags_and_detached_diagnostics
+    users = { external_ids: true, generic_filter_adapter: true, generic_patch_adapter: true,
+      versioned: true, sorting: true, cursor_timeout: 30 }
+    groups = { external_ids: false, cursor_timeout: 10 }
+    caps = Capabilities.new(users: users, groups: groups, bulk_enabled: true)
+    status = caps.feature_status
+    assert_equal %w[User Group], status.dig(:patch, :enabled_resources)
+    assert_equal ["User"], status.dig(:patch, :generic_adapter_resources)
+    assert_equal ["User"], status.dig(:filter, :generic_adapter_resources)
+    assert_equal ["User"], status.dig(:etag, :enabled_resources)
+    assert_equal ["User"], status.dig(:sort, :enabled_resources)
+    assert_equal({ "User" => 30, "Group" => 10 }, status.dig(:cursor, :resource_timeouts))
+    assert_equal 10, caps.service_provider_features.dig(:pagination, :cursorTimeout)
+    %i[patch filter etag sort bulk change_password].each { |name| refute status.dig(name, :advertised) }
+    assert status.dig(:bulk, :enabled)
+    assert status.dig(:cursor, :advertised)
+    assert status.values.all? { |item| item.fetch(:verification) == :not_attested }
+    status[:patch][:enabled_resources].clear
+    status[:filter][:equality_attributes]["User"].clear
+    status[:cursor][:resource_timeouts].clear
+    assert_equal %w[User Group], caps.feature_status.dig(:patch, :enabled_resources)
+    assert_equal %w[userName externalId], caps.feature_status.dig(:filter, :equality_attributes, "User")
+    assert_equal({ "User" => 30, "Group" => 10 }, caps.feature_status.dig(:cursor, :resource_timeouts))
+  end
+
+  def test_single_and_mixed_cursor_mounts
+    users = { external_ids: false, versioned: true, sorting: true, cursor_timeout: 30 }
+    groups = { external_ids: false }
+    single = Capabilities.new(users: users, groups: nil)
+    %i[etag sort cursor].each { |name| assert single.feature_status.dig(name, :advertised) }
+    mixed = Capabilities.new(users: users, groups: groups)
+    %i[etag sort cursor].each { |name| refute mixed.feature_status.dig(name, :advertised) }
+    assert_equal ["User"], mixed.feature_status.dig(:cursor, :enabled_resources)
+    refute mixed.service_provider_features.key?(:pagination)
+    refute mixed.feature_status.dig(:bulk, :enabled)
+    assert_raises(ArgumentError) { Capabilities.new(users: users, groups: nil, bulk_enabled: "true") }
+  end
+
   def test_no_resources_is_rejected
     assert_raises(ArgumentError) { Capabilities.new(users: nil, groups: nil) }
   end

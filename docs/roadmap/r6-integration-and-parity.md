@@ -26,7 +26,7 @@ Status: planned. Current baseline: Scimable 7163625ea79e38921f6b3a7dabe9c876c9ce
 | R6.18 | P1 | Scimable | Shared embedded/dedicated acceptance plus security and reload tests |
 | R6.19 | P1 | Scimable/CRMable | Comparative DX and native Scimitar parity evidence, integration code and setup effort |
 
-Start with R6.1 as a bounded discovery contract review/test increment, not blindly enabling general flags. Establish the symmetric evidence baseline R6.5 before parity implementation. R6.14 design/config contract precedes R6.15/16; coordinate R6.7-11 with the shared mapping contract rather than separate engines. R6.17 follows adapter readiness; R6.18/19 require both working modes. Do not treat every row as a mandatory feature for alpha. Reassess sequencing at each gate; no scope expansion within a batch.
+Start with [R6.1](r6-01-capability-discovery.md) as a bounded discovery contract review/test increment, not blindly enabling general flags. Establish the symmetric evidence baseline R6.5 before parity implementation. R6.14 design/config contract precedes R6.15/16; coordinate R6.7-11 with the shared mapping contract rather than separate engines. R6.17 follows adapter readiness; R6.18/19 require both working modes. Do not treat every row as a mandatory feature for alpha. Reassess sequencing at each gate; no scope expansion within a batch.
 
 ## CRMable integration invariants
 

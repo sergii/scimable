@@ -16,7 +16,7 @@ module Scimable
 
       attr_reader :capabilities
 
-      def initialize(authentication:, authorize:, users: nil, groups: nil, on_error: nil)
+      def initialize(authentication:, authorize:, users: nil, groups: nil, on_error: nil, bulk_enabled: false)
         unless authentication.instance_of?(Authentication) && authorize.respond_to?(:call) &&
             (users.nil? || users.instance_of?(UsersEndpoint)) && (groups.nil? || groups.instance_of?(GroupsEndpoint)) && (users || groups)
           raise ArgumentError, "Invalid discovery configuration"
@@ -30,7 +30,7 @@ module Scimable
         if @users && @users[:groups_path] && !@groups
           raise ArgumentError, "Group projection requires Groups discovery"
         end
-        @capabilities = Capabilities.new(users: @users, groups: @groups)
+        @capabilities = Capabilities.new(users: @users, groups: @groups, bulk_enabled: bulk_enabled)
         @registry = Protocol::BuiltInSchemas.registry(users: @users, groups: @groups)
       end
 

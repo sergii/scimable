@@ -15,7 +15,7 @@ gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
 export SCIMABLE_INSTALLED_ROOT="$(ruby -e 'puts Gem::Specification.find_by_name("scimable", ARGV.fetch(0)).full_gem_path' "$version")"
 export SCIMABLE_CHECKOUT="$root"
 cd "$work"
-bundle exec rails new fresh --minimal --skip-bundle --skip-git --skip-bootsnap --skip-docker --skip-kamal --database=sqlite3
+bundle exec rails new fresh --api --minimal --skip-asset-pipeline --skip-javascript --skip-bundle --skip-git --skip-bootsnap --skip-docker --skip-kamal --database=sqlite3
 cd fresh
 # Use the same Rails and SQLite lock baseline; the only new gem is the exact
 # installed package. No source path or Git dependency is supplied.

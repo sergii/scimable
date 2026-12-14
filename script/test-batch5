@@ -19,6 +19,8 @@ run okta-profile-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experimen
 run okta-profile-pg ruby -Ilib experiments/batch5/okta_profile_test.rb
 run enterprise-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/enterprise_test.rb
 run enterprise-pg ruby -Ilib experiments/batch5/enterprise_test.rb
+run extensions-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/custom_extensions_test.rb
+run extensions-pg ruby -Ilib experiments/batch5/custom_extensions_test.rb
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 paths="$(ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
@@ -40,4 +42,6 @@ run installed-okta-profile-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby exper
 run installed-okta-profile-pg ruby experiments/batch5/okta_profile_test.rb
 run installed-enterprise-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/enterprise_test.rb
 run installed-enterprise-pg ruby experiments/batch5/enterprise_test.rb
+run installed-extensions-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/custom_extensions_test.rb
+run installed-extensions-pg ruby experiments/batch5/custom_extensions_test.rb
 printf 'Batch 5 bounded local acceptance: %s\n' "$logs"

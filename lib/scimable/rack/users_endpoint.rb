@@ -2,6 +2,7 @@
 
 require_relative "resource_endpoint"
 require_relative "../user_data"
+require_relative "../protocol/custom_extensions"
 
 module Scimable
   module Rack
@@ -9,7 +10,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false, custom_extensions: [])
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active, ignore_okta_create_password].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -18,6 +19,8 @@ module Scimable
           raise ArgumentError, "Invalid Groups collection path"
         end
         super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal, versioned: versioned, sorting: sorting, cursor_codec: cursor_codec)
+        @custom_extensions = Protocol::CustomExtensions.new(custom_extensions)
+        raise ArgumentError, "Custom extensions require a generic PATCH adapter" unless @custom_extensions.empty? || patch_adapter
         @ignore_okta_create_password = ignore_okta_create_password
         @groups_path = groups_path&.dup&.freeze
         @options = { external_ids: external_ids, profile_attributes: profile_attributes, enterprise_attributes: enterprise_attributes, allow_unassigned_active: allow_unassigned_active }.freeze
@@ -25,7 +28,7 @@ module Scimable
       end
 
       def discovery_options
-        @options.merge(groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
+        @options.merge(custom_extensions: @custom_extensions.schemas, groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
       end
 
       # Explicit cycle strategy must re-check the complete resolved create
@@ -34,7 +37,9 @@ module Scimable
         shared_transaction.validate!(@unit_of_work, principal)
         body = @groups_path ? without_read_only_groups(data) : data
         body = without_okta_create_password(body, principal)
+        body, extensions = @custom_extensions.split(body)
         payload = UserData.from_wire(Wire.replacement(body, reference_root: collection, **@options))
+        payload[:extensions] = extensions unless @custom_extensions.empty?
         raise Forbidden unless @authorize.call(scope: principal.scope, principal: principal, operation: :create,
           resource_id: nil, payload: payload, query: nil).equal?(true)
       end
@@ -62,6 +67,7 @@ module Scimable
           body = without_okta_create_password(body, principal) if operation == :create
           body = without_okta_echoed_meta(body, principal) if operation == :replace
           reject_group_patch(body) if @groups_path && operation == :patch
+          body, extensions = @custom_extensions.split(body) unless operation == :patch
           payload = if operation == :patch
             Wire.patch(body, expected_id: id, reference_root: collection, **@options,
               accept_string_active: %i[legacy entra_id].include?(principal.compatibility_profile))
@@ -69,6 +75,7 @@ module Scimable
             Wire.replacement(body, expected_id: id, reference_root: collection, **@options)
           end
           native_payload = operation == :patch ? UserData.patch_from_wire(payload) : UserData.from_wire(payload)
+          native_payload[:extensions] = extensions unless @custom_extensions.empty? || operation == :patch
           mutation_response(principal, operation, id, shared_transaction: shared_transaction) do
             document = resource(dispatch.call(payload: native_payload), collection, expected_id: id)
             headers = operation == :create ? { "location" => document.fetch("meta").fetch("location") } : {}
@@ -85,7 +92,7 @@ module Scimable
 
       def projection_for(query)
         Protocol::AttributeProjection.new(query, core_schema: Wire::USER,
-          extensions: @options.fetch(:enterprise_attributes) ? [Protocol::EnterpriseUserAttributes::URN] : [])
+          extensions: (@options.fetch(:enterprise_attributes) ? [Protocol::EnterpriseUserAttributes::URN] : []) + @custom_extensions.ids)
       end
 
       def parse_list_query(query, sort: nil, cursor: nil)
@@ -156,6 +163,7 @@ module Scimable
       end
 
       def resource(row, collection, expected_id: nil)
+        extensions = @custom_extensions.normalize(row.fetch(:extensions, {}))
         row = UserData.to_wire(row)
         unless row.is_a?(Hash) && row["id"].is_a?(String) && row["id"].ascii_only? && ID.match?(row["id"]) &&
             (!expected_id || expected_id == row["id"]) && row.key?("userName") && (row.key?("active") ? (row["active"].equal?(true) || row["active"].equal?(false)) : @options.fetch(:allow_unassigned_active))
@@ -173,6 +181,8 @@ module Scimable
           manager = document.dig(extension, "manager")
           manager["$ref"] = "#{collection}/#{manager.fetch("value")}" if manager
         end
+        document.merge!(extensions)
+        schemas.concat(extensions.keys)
         document["groups"] = group_projection(row) if @groups_path
         document.merge("schemas" => schemas, "id" => id, "meta" => { "resourceType" => "User", "location" => "#{collection}/#{id}" })
       rescue Protocol::WireError

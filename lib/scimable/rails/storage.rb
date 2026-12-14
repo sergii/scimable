@@ -2,17 +2,19 @@
 
 module Scimable
   module RailsIntegration
-    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile, :enterprise, :manager_id) do
-      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil)
-        columns = [id, label, folded_label, active, external_id, profile, enterprise, manager_id].compact
+    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile, :enterprise, :manager_id, :extensions, :extension_schemas) do
+      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil, extensions: nil, extension_schemas: [])
+        columns = [id, label, folded_label, active, external_id, profile, enterprise, manager_id, extensions].compact
+        extension_schemas = Protocol::CustomExtensions.new(extension_schemas).schemas
         unless %i[users groups].include?(kind) && model.is_a?(Class) && model < ::ActiveRecord::Base &&
             columns.all? { |v| v.is_a?(Symbol) && /\A[a-z_][a-z0-9_]*\z/.match?(v.to_s) } &&
             columns.uniq.size == columns.size && (columns & %i[tenant_key directory_key]).empty? &&
-            (enterprise.nil? == manager_id.nil?) &&
-            (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil? && enterprise.nil?)
+            (enterprise.nil? == manager_id.nil?) && (extensions.nil? == extension_schemas.empty?) &&
+            (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil? && enterprise.nil? && extensions.nil?)
           raise ArgumentError, "Invalid resource mapping"
         end
-        super
+        super(kind: kind, model: model, id: id, label: label, folded_label: folded_label, active: active, external_id: external_id,
+          profile: profile, enterprise: enterprise, manager_id: manager_id, extensions: extensions, extension_schemas: extension_schemas)
       end
     end
 
@@ -26,6 +28,7 @@ module Scimable
         @directory, @membership, @users, @groups = directory, membership, users, groups
         raise ArgumentError, "Invalid deprovision guard" unless deprovision_guard.nil? || deprovision_guard.respond_to?(:call)
         @deprovision_guard = deprovision_guard
+        @custom_extensions = Protocol::CustomExtensions.new(users.extension_schemas)
         @models = [directory, membership, users.model, groups.model]
         raise ArgumentError, "Distinct ActiveRecord models and tables required" unless @models.uniq.size == 4 && @models.all? { |m| m.is_a?(Class) && m < ::ActiveRecord::Base } && @models.map(&:table_name).uniq.size == 4
         @pool = directory.connection_pool
@@ -37,7 +40,7 @@ module Scimable
         adapter = ->(**args) { call(kind, **args) }
         options = { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
           filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
-        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: !@users.profile.nil?, enterprise_attributes: !@users.enterprise.nil?) if kind == :users
+        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: !@users.profile.nil?, enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas) if kind == :users
         options
       end
 
@@ -72,7 +75,11 @@ module Scimable
             manager = @users.model.columns_hash[@users.manager_id.to_s]
             raise ArgumentError, "Enterprise requires a non-null JSON or JSONB column" unless column && !column.null && %i[json jsonb].include?(column.type)
             raise ArgumentError, "Manager requires a nullable string or text column" unless manager && manager.null && %i[string text].include?(manager.type)
-            check_fk!(db, @users.model, @users.model, SCOPE_COLUMNS + [@users.manager_id.to_s], SCOPE_COLUMNS + [@users.id.to_s])
+            check_fk!(db, @users.model, @users.model, SCOPE_COLUMNS + [@users.manager_id.to_s], SCOPE_COLUMNS + [@users.id.to_s], restrictive: true)
+          end
+          if @users.extensions
+            column = @users.model.columns_hash[@users.extensions.to_s]
+            raise ArgumentError, "Extensions require a non-null JSON or JSONB column" unless column && !column.null && %i[json jsonb].include?(column.type)
           end
           check_columns!(@membership, SCOPE_COLUMNS + %w[group_id user_id])
           check_unique!(db, @membership, SCOPE_COLUMNS + %w[group_id user_id])
@@ -140,8 +147,8 @@ module Scimable
         end
       end
 
-      def check_fk!(db, model, target, columns, primary)
-        unless db.foreign_keys(model.table_name).any? { |fk| fk.to_table == target.table_name && Array(fk.column) == columns && Array(fk.primary_key) == primary }
+      def check_fk!(db, model, target, columns, primary, restrictive: false)
+        unless db.foreign_keys(model.table_name).any? { |fk| fk.to_table == target.table_name && Array(fk.column) == columns && Array(fk.primary_key) == primary && (!restrictive || ([nil, :restrict, :no_action].include?(fk.on_delete) && [nil, :restrict, :no_action].include?(fk.on_update))) }
           raise ArgumentError, "Missing scoped foreign key on #{model.name}"
         end
       end
@@ -183,6 +190,7 @@ module Scimable
           result[:external_id] = UserData::WIRE.attribute("externalId", record.public_send(r.external_id)) if r.external_id
           result.merge!(read_profile(record.public_send(r.profile))) if r.profile
           result.merge!(read_enterprise(record, r)) if r.enterprise
+          result[:extensions] = read_extensions(record.public_send(r.extensions)) if r.extensions
           result[:group_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :user_id, id, :group_id)
         else
           result[:member_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :group_id, id, :user_id)
@@ -198,6 +206,12 @@ module Scimable
         }.compact)
       rescue Protocol::WireError, TypeError
         raise TypeError, "Invalid stored User profile"
+      end
+
+      def read_extensions(value)
+        @custom_extensions.normalize(value)
+      rescue Protocol::WireError
+        raise TypeError, "Invalid stored custom extensions"
       end
 
       def read_enterprise(record, resource)
@@ -321,6 +335,7 @@ module Scimable
             attrs[r.profile] = wire.to_h { |key, value| [key, Protocol::UserProfileAttributes.normalize(key, value)] }.compact
           end
           attrs.merge!(enterprise_columns(r, keys, id, proposed)) if r.enterprise
+          attrs[r.extensions] = @custom_extensions.normalize(proposed.fetch(:extensions, {})) if r.extensions
         end
         if record
           record.update!(attrs)
@@ -339,7 +354,10 @@ module Scimable
       def user_change(old, op, id, payload)
         row = case op
         when :create then payload.merge(id: id)
-        when :replace then UserData.apply_replacement(old, payload)
+        when :replace
+          replacement = UserData.apply_replacement(old, payload)
+          replacement[:extensions] = payload.fetch(:extensions, {}) if @users.extensions
+          replacement
         when :patch
           if payload.key?(:mutation)
             mutation = payload.fetch(:mutation)
@@ -348,7 +366,13 @@ module Scimable
             schemas << Protocol::EnterpriseUserAttributes::URN if old[:enterprise]
             doc = UserData.to_wire(old.except(:group_ids)).merge("schemas" => schemas,
               "groups" => old.fetch(:group_ids).map { |gid| { "value" => gid, "type" => "direct" } })
-            UserData.from_wire(mutation.apply(snapshot: doc).snapshot)
+            extensions = old.fetch(:extensions, {})
+            doc["schemas"].concat(extensions.keys)
+            doc.merge!(extensions)
+            result = mutation.apply(snapshot: doc).snapshot
+            row = UserData.from_wire(result)
+            row[:extensions] = @custom_extensions.normalize(result.slice(*@custom_extensions.ids)) if @users.extensions
+            row
           else
             UserData.apply_patch(old, payload)
           end
@@ -356,6 +380,7 @@ module Scimable
         allowed = %i[id user_name active group_ids]
         allowed += [:external_id] if @users.external_id
         allowed += [:enterprise] if @users.enterprise
+        allowed += [:extensions] if @users.extensions
         allowed += Protocol::UserProfileAttributes::KEYS.map { |key| UserData::ROOT.fetch(key) } if @users.profile
         raise InvalidRequest unless (row.keys - allowed).empty? && row[:id] == id
         row

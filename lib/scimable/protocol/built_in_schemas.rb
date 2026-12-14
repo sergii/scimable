@@ -33,8 +33,12 @@ module Scimable
       end
 
       def resource_type(name, urn)
-        { schemas: ["#{CORE}:ResourceType"], id: name, name: name, endpoint: "/#{name}s",
-          schema: urn, schemaExtensions: name == "User" && @users.fetch(:enterprise_attributes) ? [{ schema: Protocol::EnterpriseUserAttributes::URN, required: false }] : [] }
+        extensions = []
+        if name == "User"
+          extensions << { schema: Protocol::EnterpriseUserAttributes::URN, required: false } if @users.fetch(:enterprise_attributes)
+          extensions.concat(@users.fetch(:custom_extensions, []).map { |schema| { schema: schema.fetch(:id), required: false } })
+        end
+        { schemas: ["#{CORE}:ResourceType"], id: name, name: name, endpoint: "/#{name}s", schema: urn, schemaExtensions: extensions }
       end
 
       def schemas
@@ -46,6 +50,9 @@ module Scimable
             extension = Protocol::EnterpriseUserAttributes::URN
             result[extension] = { schemas: ["#{CORE}:Schema"], id: extension, name: "EnterpriseUser",
               description: "Optional bounded enterprise attributes", attributes: enterprise_attributes }
+          end
+          @users.fetch(:custom_extensions, []).each do |descriptor|
+            result[descriptor.fetch(:id)] = descriptor
           end
         end
         if @groups

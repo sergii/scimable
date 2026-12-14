@@ -14,7 +14,7 @@ actual = reports.map { |r| "#{r.fetch('provider')}/#{r.fetch('profile', 'native'
 abort "Missing or duplicate provider profiles" unless actual == expected
 abort "Different commits or toolchains" unless %w[commit ruby rails suite database].all? { |k| reports.map { |r| r.fetch(k) }.uniq.one? }
 ids = reports.first.fetch("scenarios").map { |row| row.fetch("id") }
-abort "Missing or duplicate scenarios" unless ids.size == (extended ? 28 : parity ? 26 : 14) && ids.uniq == ids
+abort "Missing or duplicate scenarios" unless ids.size == (extended ? 28 : parity ? 27 : 14) && ids.uniq == ids
 reports.each do |report|
   scenarios = report.fetch("scenarios")
   abort "Different scenarios" unless scenarios.map { |row| row.fetch("id") } == ids

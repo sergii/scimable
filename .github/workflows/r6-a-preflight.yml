@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  extended:
+  parity:
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 'e0f0cecbad89c2ec1455296502f16b4efb5631bf'
+          ref: 'ffc5d6de5f56a3106a35fe972cea1be6015f3d25'
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0.10'

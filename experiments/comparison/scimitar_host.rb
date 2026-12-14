@@ -143,9 +143,6 @@ end
 Scimitar.engine_configuration = Scimitar::EngineConfiguration.new(
   custom_authenticator: proc { %w[a b].include?(ComparisonScope.current) }
 )
-if ENV["COMPARISON_SUITE"] == "parity"
-  Scimitar::Engine.set_default_resources([Scimitar::Resources::User, Scimitar::Resources::Group, ComparisonDeviceResource])
-end
 ComparisonApplication.routes.draw do
   resources = { "Users" => "comparison_users", "Groups" => "comparison_groups" }
   resources["Devices"] = "comparison_devices" if ENV["COMPARISON_SUITE"] == "parity"

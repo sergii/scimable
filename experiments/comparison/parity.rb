@@ -78,8 +78,6 @@ class Comparison
       assert(request("GET", p).dig(BADGE, "badgeCode") == "red-8", "custom patch mismatch")
     end
     scenario("CUSTOM-03", "Custom resource lifecycle and scoped lookup") do
-      types = request("GET", "/ResourceTypes")
-      assert(types.fetch("Resources", []).any? { |r| r["endpoint"] == "/Devices" && r["schema"] == DEVICE }, "device resource not discovered")
       d = request("POST", "/Devices", expect: 201, body: { schemas: [DEVICE], displayName: "Laptop" })
       p = path("Devices", d)
       request("GET", p, token: "b", expect: 404)
@@ -87,6 +85,10 @@ class Comparison
       assert(request("GET", p)["displayName"] == "Desktop", "device rename mismatch")
       request("DELETE", p, expect: 204)
       request("GET", p, expect: 404)
+    end
+    scenario("CUSTOM-04", "Custom resource discovery independent of execution") do
+      types = request("GET", "/ResourceTypes")
+      assert(types.fetch("Resources", []).any? { |r| r["endpoint"] == "/Devices" && r["schema"] == DEVICE }, "device resource not discovered")
     end
     scenario("META-01", "Mapped creation and modification timestamps", setup: -> { user }) do |u|
       p = path("Users", u)

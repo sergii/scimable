@@ -237,8 +237,12 @@ authorization separate.
 ### Bounded storage contract
 
 * Users: `id`, `userName`, `active`, read-only direct `groups`; Groups: `id`,
-  `displayName`, direct User `members`. No profile/enterprise/externalId storage,
-  nested groups, custom HTTP resources, or implicit host account linking.
+  `displayName`, direct User `members`. Explicit User mappings may additionally
+  store `externalId` in a nullable string/text column and bounded profile
+  attributes in a mapped JSON column; the generated schema and `dedicated`
+  helper do not enable these mappings. Enterprise extension persistence,
+  nested groups, custom HTTP resources and implicit host account linking are
+  not supported by the reference Rails storage.
 * Scoped IDs and case-folded user names are unique per directory. Duplicate Group
   display names are permitted. Memberships have composite foreign keys to both
   scoped resources. The generated schema does not install PostgreSQL RLS; it uses
@@ -254,7 +258,8 @@ authorization separate.
   memberships. The required storage boolean rejects final unassigned `active`.
   Generic PATCH validates the schema-aware mutation; only explicit trusted profile compatibility rules apply.
 * Filters compile through the Batch 2 Arel engine for mapped `id`, `userName`,
-  `active`, `displayName`, `groups.value`, and `members.value`. Unsupported paths
+  `active`, `displayName`, `groups.value`, `members.value`, and explicitly mapped
+  User `externalId`. Unsupported paths
   fail closed. Page and membership materialization stay bounded. General filter
   and PATCH discovery flags remain conservative; no universal RFC conformance claim.
 

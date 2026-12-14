@@ -20,10 +20,10 @@ R4.2 recorded Scimable 28/28 on both SQLite and PostgreSQL; Scimitar 20/28 and 1
 
 | Gate | Required evidence | Status |
 |---|---|---|
-| R5.1 package | Install exact built gem, digest, files, no mandatory Rack/Rails dependencies | Existing package smoke; candidate rerun required |
-| R5.2 DX | Fresh Rails app, normal CLI generators, idempotent install, migrate, explicit scope/credential configuration, doctor and mounted CRUD | New workflow pending |
-| R5.3 docs | Accurate README, working Rails guide, clear safe defaults and API boundary | Reviewed edits; executable evidence pending |
-| R5.4 release contract | Explicit alpha compatibility and support policy | Proposed below; maintainer review needed |
+| R5.1 package | Install exact built gem, digest, files, no mandatory Rack/Rails dependencies | PASS at PR #25 (36ba619) |
+| R5.2 DX | Fresh Rails app, normal CLI generators, idempotent install, migrate, explicit scope/credential configuration, doctor and mounted CRUD | PASS at PR #25 (API-only Rails / SQLite) |
+| R5.3 docs | Accurate README, working Rails guide, clear safe defaults and API boundary | PASS for documented dedicated integration path at PR #25; follow-up helper pending |
+| R5.4 release contract | Explicit alpha compatibility and support policy | Public API review in progress; maintainer approval of support policy still needed |
 | R5.5 security | Fresh advisory results, toolchain review, private report channel, production credential/transaction review | Open |
 | R5.6 publication | Verify owner, protected tag/environment, OIDC and explicit publication approval | Open |
 
@@ -40,3 +40,9 @@ R5.2 uses an installed package and a genuinely fresh generated Rails application
 ## Remaining non-DX gates
 
 Entra live registration unavailable; Okta second-scope bearer not available and revocation not run. Independent security review and production credential/transaction acceptance remain separate. G01-G06 are not automatically closed by CI. See [release gates](release-gates.yml) and [publishing runbook](../security/trusted-publishing.md). No publication should occur until explicit approval and applicable release gates have been reviewed.
+
+## R5.4 API review
+
+R5.1-3 evidence: [Fresh Rails](https://github.com/sergii/scimable/actions/runs/49237658555), [full CI](https://github.com/sergii/scimable/actions/runs/49237658552), [audit](https://github.com/sergii/scimable/actions/runs/49237658646), PR #25 merged as 93f87e8523b1c17cc7318010be93b977d4654d1d; [post-merge CI](https://github.com/sergii/scimable/actions/runs/49238376482) and [Quint](https://github.com/sergii/scimable/actions/runs/49238376431) succeeded. Fresh acceptance used API-only Rails and SQLite, not a full-stack Rails application or independent production review.
+
+See [public API review](../rfc/0039-public-api-review.md). New dedicated helper is additive; existing explicit mapping and Rack API remain. Candidate acceptance pending for the helper. No release version or support window approved.

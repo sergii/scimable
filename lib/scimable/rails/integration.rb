@@ -55,6 +55,15 @@ module Scimable
       end
     end
 
+    # Convention mapping for the generated dedicated tables. Explicit model
+    # classes and all credential/policy collaborators remain host-owned.
+    def self.dedicated(users:, groups:, **options)
+      configure(**options) do |config|
+        config.resource :users, model: users, label: :user_name, folded_label: :name_key, active: :active
+        config.resource :groups, model: groups, label: :display_name, folded_label: :name_key
+      end
+    end
+
     def self.configure(**options)
       config = Configuration.new(**options)
       yield config

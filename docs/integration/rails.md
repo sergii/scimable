@@ -154,7 +154,9 @@ The example assumes both adapters and any mandatory audit/outbox writes use that
 
 ## Optional Rails 8.1 integration (Batch 3)
 
-For the dedicated ActiveRecord-backed directory use `require "scimable/rails/engine"`.
+For the dedicated ActiveRecord-backed directory add the unpublished gem to the
+host Gemfile with `require: "scimable/rails/engine"` (and the reviewed local path
+or installed package version). This loads the engine before generator discovery.
 This loads a thin Rails Engine and generators; it does not replace the Rack protocol
 implementation or the historical `Scimable::Rails` alias. The core gem still has
 only its JSON runtime dependency. Add Rails and the database adapter to the host's
@@ -176,18 +178,13 @@ connection pool is initialized):
 ```ruby
 require "scimable/rails/engine"
 
-config = Scimable::RailsIntegration.configure(
+config = Scimable::RailsIntegration.dedicated(
   authentication: Scimable::Authentication.new(verify: credential_verifier),
   authorize: resource_policy, # receives resource_type: :users or :groups
   authorize_discovery: discovery_policy,
-  directory: ScimDirectory,
-  membership: ScimMembership
-) do |c|
-  c.resource :users, model: ScimUser, label: :user_name,
-    folded_label: :name_key, active: :active
-  c.resource :groups, model: ScimGroup, label: :display_name,
-    folded_label: :name_key
-end
+  directory: ScimDirectory, membership: ScimMembership,
+  users: ScimUser, groups: ScimGroup
+)
 
 app = config.build(mount_path: "/scim/v2")
 Rails.application.config.x.scimable = config
@@ -204,6 +201,38 @@ non-null columns, unique indexes, and composite foreign keys. Missing constraint
 fail mount configuration. The generated migration uses deterministic text collation
 for PostgreSQL; if mapping custom tables, the host must preserve that collation and
 maintain the same Ruby case-folded label key for every writer.
+
+### Custom mapping versus protocol schema
+
+The dedicated helper is exactly the conventional mapping of the four generated
+models; it returns the same Configuration and forwards the same options.
+No inferred model constants, automatic routes, credentials, scope or permissive
+policies are supplied. For different column names or opt-in mapped profile and
+externalId columns, use the existing explicit resource DSL instead:
+
+```ruby
+config = Scimable::RailsIntegration.configure(
+  authentication: authentication,
+  authorize: resource_policy,
+  authorize_discovery: discovery_policy,
+  directory: ScimDirectory, membership: ScimMembership
+) do |c|
+  c.resource :users, model: DirectoryUser, id: :scim_id,
+    label: :login, folded_label: :login_key, active: :enabled
+  c.resource :groups, model: DirectoryGroup, id: :scim_id,
+    label: :label, folded_label: :label_key
+end
+```
+
+These models must satisfy the same scoped database contract; arbitrary existing
+login/account models are not automatically valid adapters. The protocol User and
+Group schemas are built by `Protocol::BuiltInSchemas` and selected by configured
+endpoint capabilities; `Protocol::SchemaRegistry` resolves their descriptors.
+`Protocol::SchemaDefinition` and `ResourceTypeDefinition` construct metadata,
+not routes or persistence mappings. A custom descriptor alone does not enable
+a custom HTTP resource. Hosts do not need to redeclare the built-in schemas.
+Keep protocol metadata, host model mapping, credential verification and
+authorization separate.
 
 ### Bounded storage contract
 

@@ -25,6 +25,9 @@ module ComparisonHost
     ActiveRecord::Base.connection_pool.with_connection do |db|
       db.add_column :scim_users, :external_id, :string
       db.add_column :scim_users, :scim_profile, :json, null: false, default: {}
+      db.add_column :scim_users, :scim_enterprise, :json, null: false, default: {}
+      db.add_column :scim_users, :scim_manager_id, :string
+      db.add_foreign_key :scim_users, :scim_users, column: %i[tenant_key directory_key scim_manager_id], primary_key: %i[tenant_key directory_key scim_id]
     end
   end
   SCOPES = %w[a b].to_h { |key| [key, Scimable::Scope.new(tenant_key: key, directory_key: "one")] }.freeze
@@ -44,7 +47,7 @@ module ComparisonHost
     Scimable::RailsIntegration.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true },
       directory: CRMable::Directory, membership: CRMable::Membership) do |c|
       c.resource :users, model: CRMable::User, label: :user_name, folded_label: :name_key, active: :active,
-        external_id: :external_id, profile: :scim_profile
+        external_id: :external_id, profile: :scim_profile, enterprise: :scim_enterprise, manager_id: :scim_manager_id
       c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
     end
   else

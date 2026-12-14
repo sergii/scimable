@@ -2,13 +2,14 @@
 
 module Scimable
   module RailsIntegration
-    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile) do
-      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil)
-        columns = [id, label, folded_label, active, external_id, profile].compact
+    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile, :enterprise, :manager_id) do
+      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil)
+        columns = [id, label, folded_label, active, external_id, profile, enterprise, manager_id].compact
         unless %i[users groups].include?(kind) && model.is_a?(Class) && model < ::ActiveRecord::Base &&
             columns.all? { |v| v.is_a?(Symbol) && /\A[a-z_][a-z0-9_]*\z/.match?(v.to_s) } &&
             columns.uniq.size == columns.size && (columns & %i[tenant_key directory_key]).empty? &&
-            (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil?)
+            (enterprise.nil? == manager_id.nil?) &&
+            (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil? && enterprise.nil?)
           raise ArgumentError, "Invalid resource mapping"
         end
         super
@@ -36,7 +37,7 @@ module Scimable
         adapter = ->(**args) { call(kind, **args) }
         options = { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
           filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
-        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: !@users.profile.nil?) if kind == :users
+        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: !@users.profile.nil?, enterprise_attributes: !@users.enterprise.nil?) if kind == :users
         options
       end
 
@@ -65,6 +66,13 @@ module Scimable
           if @users.profile
             column = @users.model.columns_hash[@users.profile.to_s]
             raise ArgumentError, "Profile requires a non-null JSON or JSONB column" unless column && !column.null && %i[json jsonb].include?(column.type)
+          end
+          if @users.enterprise
+            column = @users.model.columns_hash[@users.enterprise.to_s]
+            manager = @users.model.columns_hash[@users.manager_id.to_s]
+            raise ArgumentError, "Enterprise requires a non-null JSON or JSONB column" unless column && !column.null && %i[json jsonb].include?(column.type)
+            raise ArgumentError, "Manager requires a nullable string or text column" unless manager && manager.null && %i[string text].include?(manager.type)
+            check_fk!(db, @users.model, @users.model, SCOPE_COLUMNS + [@users.manager_id.to_s], SCOPE_COLUMNS + [@users.id.to_s])
           end
           check_columns!(@membership, SCOPE_COLUMNS + %w[group_id user_id])
           check_unique!(db, @membership, SCOPE_COLUMNS + %w[group_id user_id])
@@ -174,6 +182,7 @@ module Scimable
           result[:active] = record.public_send(r.active)
           result[:external_id] = UserData::WIRE.attribute("externalId", record.public_send(r.external_id)) if r.external_id
           result.merge!(read_profile(record.public_send(r.profile))) if r.profile
+          result.merge!(read_enterprise(record, r)) if r.enterprise
           result[:group_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :user_id, id, :group_id)
         else
           result[:member_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :group_id, id, :user_id)
@@ -189,6 +198,28 @@ module Scimable
         }.compact)
       rescue Protocol::WireError, TypeError
         raise TypeError, "Invalid stored User profile"
+      end
+
+      def read_enterprise(record, resource)
+        extension = Protocol::EnterpriseUserAttributes
+        fields = Protocol::UserProfileAttributes.canonical(record.public_send(resource.enterprise), extension::STRINGS)
+        normalized = fields.to_h { |key, value| [key, extension.normalize(key, value)] }.compact
+        manager = record.public_send(resource.manager_id)
+        normalized["manager"] = extension.manager({ "value" => manager }, store_reference: false) if manager
+        normalized.empty? ? {} : UserData.from_wire(extension::URN => normalized)
+      rescue Protocol::WireError, TypeError
+        raise TypeError, "Invalid stored enterprise User attributes"
+      end
+
+      def enterprise_columns(resource, keys, id, proposed)
+        extension = Protocol::EnterpriseUserAttributes
+        wire = UserData.to_wire(proposed).fetch(extension::URN, {}) || {}
+        normalized = extension.mount_attributes(wire)&.compact || {}
+        manager = normalized.delete("manager")&.fetch("value")
+        if manager && (manager == id || !relation(resource.model, keys).exists?(resource.id => manager))
+          raise Protocol::WireError.new("Invalid manager reference", scim_type: "invalidValue")
+        end
+        { resource.enterprise => normalized, resource.manager_id => manager }
       end
 
       def memberships(keys, column, id, selected)
@@ -289,6 +320,7 @@ module Scimable
             wire = UserData.to_wire(proposed).slice(*Protocol::UserProfileAttributes::KEYS)
             attrs[r.profile] = wire.to_h { |key, value| [key, Protocol::UserProfileAttributes.normalize(key, value)] }.compact
           end
+          attrs.merge!(enterprise_columns(r, keys, id, proposed)) if r.enterprise
         end
         if record
           record.update!(attrs)
@@ -312,7 +344,9 @@ module Scimable
           if payload.key?(:mutation)
             mutation = payload.fetch(:mutation)
             raise InvalidRequest unless mutation.instance_of?(Protocol::Patch::Application::Prepared) && mutation.resource_type == "User"
-            doc = UserData.to_wire(old.except(:group_ids)).merge("schemas" => [Protocol::UserWire::USER],
+            schemas = [Protocol::UserWire::USER]
+            schemas << Protocol::EnterpriseUserAttributes::URN if old[:enterprise]
+            doc = UserData.to_wire(old.except(:group_ids)).merge("schemas" => schemas,
               "groups" => old.fetch(:group_ids).map { |gid| { "value" => gid, "type" => "direct" } })
             UserData.from_wire(mutation.apply(snapshot: doc).snapshot)
           else
@@ -321,6 +355,7 @@ module Scimable
         end
         allowed = %i[id user_name active group_ids]
         allowed += [:external_id] if @users.external_id
+        allowed += [:enterprise] if @users.enterprise
         allowed += Protocol::UserProfileAttributes::KEYS.map { |key| UserData::ROOT.fetch(key) } if @users.profile
         raise InvalidRequest unless (row.keys - allowed).empty? && row[:id] == id
         row

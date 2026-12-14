@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 jobs:
-  extended:
+  parity:
     strategy:
       fail-fast: false
       matrix:

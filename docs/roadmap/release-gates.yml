@@ -273,10 +273,9 @@
     "decision": "Unpublished alpha candidate; do not publish or promote GA gates without explicit review.",
     "report": "docs/roadmap/r5-release-readiness.md",
     "remaining": [
-      "Public API/namespace and alpha compatibility policy; dedicated helper acceptance and maintainer support review",
-      "Fresh release-candidate audit and toolchain triage",
-      "Verify private reporting and publisher account/tag/environment protection",
-      "Explicit alpha publication approval"
+      "Maintainer support-policy approval",
+      "R5.5 security evidence and owner-side verification",
+      "R5.6 protected publication and explicit approval"
     ],
     "evidence": {
       "pr": 25,
@@ -287,6 +286,39 @@
       "post_merge_ci": 49238376482,
       "post_merge_quint": 49238376431,
       "scope": "Installed-gem API-only Rails 8.1 SQLite, idempotent generator, migrations, safe defaults, doctor and scoped CRUD; no production attestation."
+    },
+    "public_api": {
+      "pr": 26,
+      "merge_commit": "e431a519616cad28232f195ad4dbd260cd14393a",
+      "ci_run": 49241402831,
+      "fresh_run": 49241402756,
+      "extended_run": 49241402611,
+      "post_merge_ci": 49364057780,
+      "post_merge_comparison": 49364057806,
+      "post_merge_quint": 49364057809,
+      "post_merge_extended": 49364058188,
+      "scope": "Additive dedicated helper and explicit API retained; support-policy approval remains open."
+    },
+    "security": {
+      "status": "partial",
+      "report": "docs/security/r5-security-readiness.md",
+      "prior_audit_run": 49241402739,
+      "prior_audit_artifact": 16729607805,
+      "advisory_db": "d11a2222ee4190dd621fae93ebf79dbf1cacd049",
+      "audit_at": "2026-12-14T08:09:13Z",
+      "scope": "Both locked bundles passed; current candidate audit pending. No independent security certification.",
+      "lab_diagnostics": {
+        "requested_value": "0",
+        "deploy_id": "dep-dcg48ueq1p3s73ennbq0",
+        "status": "live"
+      },
+      "remaining": [
+        "Current candidate advisory evidence",
+        "Toolchain update evaluation and experimental lock review",
+        "Independent audit and production credential lifecycle",
+        "Live second-scope and revocation evidence, Entra registration",
+        "Maintainer verification of private vulnerability reporting and publishing protections"
+      ]
     }
   }
 }

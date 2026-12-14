@@ -69,3 +69,7 @@ Merged implementation baseline `b9cc3e6236f9c835b3f48b485a0e1e150d614a14`: main 
 ## R5 reconciliation (December 14, 2026)
 
 Live Okta lab lifecycle and bounded security evidence are recorded in the [R5 ledger](../roadmap/r5-release-readiness.md). Live cross-directory and revocation are still unavailable/not run; Entra access remains blocked. R4.2 comparative acceptance completed both DB matrices. These are not independent security sign-off or production readiness. The fresh generated-host workflow must pass and release candidate dependency/toolchain evidence must be reviewed before approval. No release credentials or publishing permissions are added.
+
+## R5.5 evidence checkpoint
+
+See [security readiness](r5-security-readiness.md) for current reviewed source boundaries, prior locked audit evidence, Render diagnostic shutdown, toolchain triage and owner-only blockers. The audit workflow now also runs on main and explicitly requires a machine-readable zero-finding report. Independent audit, private reporting, real credential lifecycle and publishing protections are not closed. No publication workflow enabled.

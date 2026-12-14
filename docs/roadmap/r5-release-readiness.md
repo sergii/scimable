@@ -46,3 +46,7 @@ Entra live registration unavailable; Okta second-scope bearer not available and 
 R5.1-3 evidence: [Fresh Rails](https://github.com/sergii/scimable/actions/runs/49237658555), [full CI](https://github.com/sergii/scimable/actions/runs/49237658552), [audit](https://github.com/sergii/scimable/actions/runs/49237658646), PR #25 merged as 93f87e8523b1c17cc7318010be93b977d4654d1d; [post-merge CI](https://github.com/sergii/scimable/actions/runs/49238376482) and [Quint](https://github.com/sergii/scimable/actions/runs/49238376431) succeeded. Fresh acceptance used API-only Rails and SQLite, not a full-stack Rails application or independent production review.
 
 See [public API review](../rfc/0039-public-api-review.md). New dedicated helper is additive; existing explicit mapping and Rack API remain. Candidate acceptance pending for the helper. No release version or support window approved.
+
+## R5.4 and R5.5 follow-up
+
+PR #26 merged at e431a519616cad28232f195ad4dbd260cd14393a with all 15 checks passed. Main CI 49364057780, comparison 49364057806, extended comparison 49364058188 and Quint 49364057809 passed. The additive dedicated helper passed the fresh installed-gem host. Technical public API review is complete for this alpha increment; maintainer support-policy approval remains open. R5.5 evidence, constraints and owner-side steps are in [security readiness](../security/r5-security-readiness.md). No release authorization.

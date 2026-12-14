@@ -1,6 +1,8 @@
 name: Dependency advisory audit
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,7 +48,13 @@ jobs:
               echo "$name: failed (findings or scanner error)" | tee -a "$out/status.txt"
               status=1
             fi
-            test -s "$out/$name.json" || status=1
+            # A successful command alone is not a complete audit report.
+            # Require machine-readable zero-finding evidence, not an empty file.
+            if ruby -rjson -e 'report = JSON.parse(File.read(ARGV.fetch(0))); rows = report.fetch("results"); abort "Invalid audit results" unless rows.is_a?(Array); puts "Findings: #{rows.size}"; exit(rows.empty? ? 0 : 1)' "$out/$name.json" | tee -a "$out/status.txt"; then
+              :
+            else
+              status=1
+            fi
           done
           exit "$status"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

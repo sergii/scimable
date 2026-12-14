@@ -352,12 +352,23 @@
     "report": "docs/roadmap/r6-integration-and-parity.md",
     "adr": "docs/adr/0022-integration-modes.md",
     "rfc": "docs/rfc/0040-integration-modes.md",
-    "next": "R6.1",
+    "next": "R6.2",
     "gate_policy": "No new runtime capabilities claimed; R5 security/publication requirements remain open.",
     "capability_discovery": {
-      "status": "ci_pending",
+      "status": "bounded_increment_passed",
       "report": "docs/roadmap/r6-01-capability-discovery.md",
-      "scope": "Host diagnostic configuration versus standard wire advertisement. No general PATCH/filter/Bulk flag promotion; runtime verification not attested."
+      "scope": "Host diagnostic configuration versus standard wire advertisement. No general PATCH/filter/Bulk flag promotion; runtime verification not attested.",
+      "evidence": {
+        "pr": 30,
+        "merge_commit": "96aa1662f635d437300fd448cda047d41945c975",
+        "ci_run": 49402880897,
+        "extended_run": 49402880559,
+        "fresh_run": 49402880543
+      }
+    },
+    "namespaced_models": {
+      "status": "ci_pending",
+      "report": "docs/roadmap/r6-02-namespaced-models.md"
     }
   }
 }

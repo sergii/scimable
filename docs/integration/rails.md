@@ -168,9 +168,17 @@ bin/rails generate scimable:install
 bin/rails db:migrate
 ```
 
-The install generator writes four dedicated models, a concrete versioned migration
-and a non-operational initializer. It does not create a directory or credential,
-install a permissive policy, modify routes, or map existing login accounts. The optional `scimable:resource users ScimUser` and `scimable:resource groups ScimGroup` generators write editable mapping snippets; the default mapping below can be used directly instead. Supply the host's verified
+The install generator writes four dedicated namespaced models (`Scim::Directory`,
+`Scim::User`, `Scim::Group`, `Scim::Membership`) under `app/models/scim/`, a
+concrete versioned migration and a non-operational initializer. Table names and
+composite constraints are unchanged. The classes explicitly name their tables
+and need no mixins or callbacks. The generator refuses existing flat model
+files, an explicit `app/models/scim.rb`, conflicting generated model contents,
+or an existing install migration without all four generated models. Existing
+applications can retain their explicit class mappings; manually review any
+namespace migration. No silent parallel classes or forced schema migration.
+It does not create a directory or credential,
+install a permissive policy, modify routes, or map existing login accounts. The optional `scimable:resource users Scim::User` and `scimable:resource groups Scim::Group` generators write editable mapping snippets; the default mapping below can be used directly instead. Supply the host's verified
 credential and authorization collaborators explicitly. After migrations, configure
 and mount the Rack application in the host's route setup (or build after the
 connection pool is initialized):
@@ -182,8 +190,8 @@ config = Scimable::RailsIntegration.dedicated(
   authentication: Scimable::Authentication.new(verify: credential_verifier),
   authorize: resource_policy, # receives resource_type: :users or :groups
   authorize_discovery: discovery_policy,
-  directory: ScimDirectory, membership: ScimMembership,
-  users: ScimUser, groups: ScimGroup
+  directory: Scim::Directory, membership: Scim::Membership,
+  users: Scim::User, groups: Scim::Group
 )
 
 app = config.build(mount_path: "/scim/v2")
@@ -215,7 +223,7 @@ config = Scimable::RailsIntegration.configure(
   authentication: authentication,
   authorize: resource_policy,
   authorize_discovery: discovery_policy,
-  directory: ScimDirectory, membership: ScimMembership
+  directory: Scim::Directory, membership: Scim::Membership
 ) do |c|
   c.resource :users, model: DirectoryUser, id: :scim_id,
     label: :login, folded_label: :login_key, active: :enabled
@@ -400,7 +408,7 @@ require "scimable/rails/replay_ledger"
 # The model must share the storage adapter's actual connection pool.
 ledger = Scimable::RailsIntegration::ReplayLedger.new(
   model: ScimReplayReceipt,
-  connection_pool: ScimDirectory.connection_pool
+  connection_pool: Scim::Directory.connection_pool
 )
 service = app.production_replay(
   unit_of_work: config.storage.method(:transaction),

@@ -8,7 +8,7 @@ loaded = File.realpath(Gem.loaded_specs.fetch("scimable").full_gem_path)
 abort "Wrong gem source" unless loaded == expected
 abort "Scimable source checkout on load path" if $LOAD_PATH.any? { |path| File.expand_path(path).start_with?(ENV.fetch("SCIMABLE_CHECKOUT") + "/") }
 
-%w[a b].each { |key| ScimDirectory.create!(tenant_key: "tenant-#{key}", directory_key: "directory") }
+%w[a b].each { |key| Scim::Directory.create!(tenant_key: "tenant-#{key}", directory_key: "directory") }
 http = Rack::MockRequest.new(Rails.application)
 user = "urn:ietf:params:scim:schemas:core:2.0:User"
 group = "urn:ietf:params:scim:schemas:core:2.0:Group"
@@ -43,5 +43,5 @@ call(http, "GET", "/Users/#{id}", expect: 404)
 abort "Dangling group member" unless call(http, "GET", "/Groups/#{gid}", expect: 200).fetch("members").empty?
 call(http, "DELETE", "/Groups/#{gid}", expect: 204)
 call(http, "DELETE", "/Users/#{other.fetch('id')}", token: "b", expect: 204)
-abort "Cleanup failed" unless ScimUser.count.zero? && ScimGroup.count.zero? && ScimMembership.count.zero?
+abort "Cleanup failed" unless Scim::User.count.zero? && Scim::Group.count.zero? && Scim::Membership.count.zero?
 puts "FRESH_RAILS_ACCEPTANCE PASS: installed gem, auth, discovery, two scopes, CRUD, rollback, membership cleanup"

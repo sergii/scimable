@@ -30,7 +30,7 @@ policy = ->(principal:, scope:, resource_type:, operation:, **) {
 }
 config = Scimable::RailsIntegration.dedicated(authentication: auth,
   authorize: policy, authorize_discovery: ->(principal:) { scopes[principal.actor_ref].equal?(principal.scope) },
-  directory: ScimDirectory, membership: ScimMembership, users: ScimUser, groups: ScimGroup)
+  directory: Scim::Directory, membership: Scim::Membership, users: Scim::User, groups: Scim::Group)
 app = config.build(mount_path: "/scim/v2")
 Rails.application.config.x.scimable = config
 Rails.application.routes.draw { mount app, at: "/scim/v2" }

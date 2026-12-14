@@ -7,7 +7,7 @@ Status: planned. Current baseline: Scimable 7163625ea79e38921f6b3a7dabe9c876c9ce
 | ID | Priority | Owner | Scope / exit evidence |
 |---|---|---|---|
 | R6.1 | P0 | Scimable | Capability discovery: explicit implemented/enabled/verified/advertised distinctions; adapter-specific HTTP acceptance; retain false for incomplete general features |
-| R6.2 | P0 | Scimable | Namespaced dedicated generator, unchanged schema, old-model conflict detection, safe idempotent fresh installation and docs |
+| R6.2 | P0 | Scimable | [Namespaced dedicated generator](r6-02-namespaced-models.md), unchanged schema, old-model conflict detection, safe idempotent fresh installation and docs |
 | R6.3 | P0 | CRMable | Organization, membership, teams, explicit directory binding, IdentityLink/GroupMapping with tenant invariants |
 | R6.4 | P0 | CRMable | Transactional application outbox + pseudonymous audit, source-aware grants, desired-state reconciliation and access/session lifecycle |
 | R6.5 | P0 | Scimable | Symmetric comparison baseline before adding parity features: independent native Scimitar fixtures and shared contracts |

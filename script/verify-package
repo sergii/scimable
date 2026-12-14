@@ -4,7 +4,14 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$root"
-gem build scimable.gemspec --output "$work/scimable.gem"
+# The rehearsal supplies an exact prebuilt archive; ordinary tests build locally.
+if [[ -n "${SCIMABLE_CANDIDATE_GEM:-}" ]]; then
+  test -f "$SCIMABLE_CANDIDATE_GEM"
+  cp -- "$SCIMABLE_CANDIDATE_GEM" "$work/scimable.gem"
+  sha256sum "$work/scimable.gem"
+else
+  gem build scimable.gemspec --output "$work/scimable.gem"
+fi
 # Install into an isolated directory and load from outside the source tree.
 # Install the exact JSON version and checksum from the committed lockfile.
 json_version=$(ruby -ne 'puts $1 if /^    json \(([^)]+)\)$/' Gemfile.lock)

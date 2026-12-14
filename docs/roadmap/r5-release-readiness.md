@@ -22,10 +22,10 @@ R4.2 recorded Scimable 28/28 on both SQLite and PostgreSQL; Scimitar 20/28 and 1
 |---|---|---|
 | R5.1 package | Install exact built gem, digest, files, no mandatory Rack/Rails dependencies | PASS at PR #25 (36ba619) |
 | R5.2 DX | Fresh Rails app, normal CLI generators, idempotent install, migrate, explicit scope/credential configuration, doctor and mounted CRUD | PASS at PR #25 (API-only Rails / SQLite) |
-| R5.3 docs | Accurate README, working Rails guide, clear safe defaults and API boundary | PASS for documented dedicated integration path at PR #25; follow-up helper pending |
-| R5.4 release contract | Explicit alpha compatibility and support policy | Public API review in progress; maintainer approval of support policy still needed |
-| R5.5 security | Fresh advisory results, toolchain review, private report channel, production credential/transaction review | Open |
-| R5.6 publication | Verify owner, protected tag/environment, OIDC and explicit publication approval | Open |
+| R5.3 docs | Accurate README, working Rails guide, clear safe defaults and API boundary | PASS at PR #26 (dedicated helper) |
+| R5.4 release contract | Explicit alpha compatibility and support policy | Technical review PASS at PR #26; support policy approval open |
+| R5.5 security | Fresh advisory results, toolchain review, private report channel, production credential/transaction review | Engineering checkpoint merged; partial |
+| R5.6 publication | Verify owner, protected tag/environment, OIDC and explicit publication approval | Non-publishing rehearsal pending; publication blocked |
 
 R5.2 uses an installed package and a genuinely fresh generated Rails application, with disposable SQLite and synthetic tokens; no repository source on the runtime load path, no live customer data, no app linking. Existing PostgreSQL acceptance and independent protocol checks remain separate. The job records the candidate package SHA256 and runs the generated app's install, migration, doctor and scoped HTTP smoke. No public demo service is started.
 
@@ -50,3 +50,7 @@ See [public API review](../rfc/0039-public-api-review.md). New dedicated helper 
 ## R5.4 and R5.5 follow-up
 
 PR #26 merged at e431a519616cad28232f195ad4dbd260cd14393a with all 15 checks passed. Main CI 49364057780, comparison 49364057806, extended comparison 49364058188 and Quint 49364057809 passed. The additive dedicated helper passed the fresh installed-gem host. Technical public API review is complete for this alpha increment; maintainer support-policy approval remains open. R5.5 evidence, constraints and owner-side steps are in [security readiness](../security/r5-security-readiness.md). No release authorization.
+
+## R5.6 release rehearsal
+
+PR #27 merged at 97f231f7c515654965e00027b322b5930c8db999 with all 10 checks passing. Advisory run 49374346099 recorded zero findings in each of the two locked bundles, artifact 16801726032. Diagnostic shutdown deployment is live. Remaining security/owner requirements are unchanged. The rehearsal workflow builds one unpublished alpha archive and verifies that exact file in isolated core and fresh API-only Rails acceptance; SHA256, source commit, lock digests, package file list and verification logs are retained in a run artifact. No release tag, OIDC, GitHub release or RubyGems push. A rehearsal artifact is not release approval, a protected tag build, or signed provenance. See [runbook](../security/trusted-publishing.md).

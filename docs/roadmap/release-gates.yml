@@ -148,14 +148,23 @@
       "id": "G04",
       "batch": 3,
       "name": "Rails and live providers",
-      "status": "open",
+      "status": "partial",
       "required": [
         "CRMable production-like integration",
         "Rails Engine and generators",
         "Scoped ActiveRecord persistence",
         "Live Entra and Okta acceptance; report unavailable access explicitly"
       ],
-      "current_remaining": "Rails reference integration tested; real Entra/Okta and intended deployment acceptance unavailable."
+      "current_remaining": "Real Okta lab lifecycle passed; live cross-directory test blocked by missing second bearer, credential revocation not run, Entra registration unavailable. Production host acceptance remains open.",
+      "evidence": [
+        {
+          "repository": "sergii/crmable",
+          "group_lifecycle_run": 49172562667,
+          "security_run": 49174159275,
+          "security_commit": "86d9dd737d5c7bce06f031074d2d0d5620d87c9b",
+          "scope": "Dedicated provider lab; user provision/update/disable/re-enable and group lifecycle; invalid bearer, rollback and cleanup. Not full live isolation/revocation or production certification."
+        }
+      ]
     },
     {
       "id": "G05",
@@ -225,5 +234,50 @@
     "confirmed_findings": 2,
     "critical_findings_confirmed": 0,
     "scope": "First-party bounded review only. Focused local red/green regression; full PR CI required. No gate promotion or independent security sign-off."
+  },
+  "r4_comparison": {
+    "merge_commit": "233d99e8ce6e9f1545770d1b3c229575d4c4a3ba",
+    "pr": 24,
+    "pre_merge_commit": "505c8943d22d9c01c5a47333218e123abdeb0405",
+    "ci_run": 49178320338,
+    "extended_run": 49178320371,
+    "baseline_run": 49178320300,
+    "executions": 224,
+    "profiles": [
+      {
+        "provider": "scimable",
+        "sqlite": 28,
+        "postgresql": 28
+      },
+      {
+        "provider": "scimitar",
+        "sqlite": 20,
+        "postgresql": 19
+      },
+      {
+        "provider": "scimitar",
+        "profile": "batch-lookup",
+        "sqlite": 21,
+        "postgresql": 20
+      },
+      {
+        "provider": "scimaenaga",
+        "sqlite": 16,
+        "postgresql": 16
+      }
+    ],
+    "scope": "28 shared positive contracts per configured integration on each DB; no independent production certification, optional feature failures not automatically RFC violations. Candidate lock resolved in CI and recorded as artifact."
+  },
+  "r5": {
+    "status": "in_progress",
+    "decision": "Unpublished alpha candidate; do not publish or promote GA gates without explicit review.",
+    "report": "docs/roadmap/r5-release-readiness.md",
+    "remaining": [
+      "Fresh generated Rails host with isolated package and documented commands",
+      "Review public API/namespace and alpha compatibility policy",
+      "Fresh release-candidate audit and toolchain triage",
+      "Verify private reporting and publisher account/tag/environment protection",
+      "Explicit alpha publication approval"
+    ]
   }
 }

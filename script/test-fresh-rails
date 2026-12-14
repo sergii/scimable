@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cd "$root"
+export RAILS_ENV=test
+export BUNDLE_GEMFILE="$root/experiments/scimitar/Gemfile"
+export BUNDLE_FROZEN=true
+bundle install --jobs 4
+gem build scimable.gemspec --output "$work/scimable.gem"
+sha256sum "$work/scimable.gem"
+version="$(ruby -Ilib -rscimable/version -e 'puts Scimable::VERSION')"
+gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+export SCIMABLE_INSTALLED_ROOT="$(ruby -e 'puts Gem::Specification.find_by_name("scimable", ARGV.fetch(0)).full_gem_path' "$version")"
+export SCIMABLE_CHECKOUT="$root"
+cd "$work"
+bundle exec rails new fresh --api --minimal --skip-asset-pipeline --skip-javascript --skip-bundle --skip-git --skip-bootsnap --skip-docker --skip-kamal --database=sqlite3
+cd fresh
+# Use the same Rails and SQLite lock baseline; the only new gem is the exact
+# installed package. No source path or Git dependency is supplied.
+cp "$root/experiments/scimitar/Gemfile.lock" Gemfile.lock
+cat > Gemfile <<GEMS
+source "https://rubygems.org"
+gem "rails", "8.1.4.1"
+gem "sqlite3", "~> 2.0"
+gem "scimable", "= $version", require: "scimable/rails/engine"
+GEMS
+export BUNDLE_GEMFILE="$PWD/Gemfile"
+# Bundler cannot obtain the checksum of this unpublished gem from RubyGems.
+# Bind the temporary lock entry to the exact locally built archive, retaining
+# checksum validation for every other dependency and frozen mode at runtime.
+mkdir -p vendor/cache
+cp "$work/scimable.gem" "vendor/cache/scimable-$version.gem"
+BUNDLE_FROZEN=false bundle lock --local
+ruby -rdigest -e '
+  path, version, archive = ARGV
+  lock = File.read(path)
+  before, checksums = lock.split("\nCHECKSUMS\n", 2)
+  abort "Missing checksum section" unless checksums
+  key = "  scimable (#{version})"
+  lines = checksums.lines
+  matches = lines.each_index.select { |i| lines[i].chomp == key || lines[i].start_with?(key + " sha256=") }
+  abort "Expected one candidate checksum entry" unless matches.one?
+  digest = Digest::SHA256.file(archive).hexdigest
+  index = matches.first
+  expected = "#{key} sha256=#{digest}\n"
+  abort "Candidate checksum mismatch" unless lines[index].chomp == key || lines[index] == expected
+  lines[index] = expected
+  File.write(path, before + "\nCHECKSUMS\n" + lines.join)
+  puts "FRESH_CANDIDATE_CHECKSUM PASS"
+' Gemfile.lock "$version" "vendor/cache/scimable-$version.gem"
+bundle check
+bundle exec rails generate scimable:install
+bundle exec rails generate scimable:install
+test "$(find db/migrate -name '*_install_scimable.rb' | wc -l)" -eq 1
+bundle exec rails db:migrate
+bundle exec rails runner 'abort "Unexpected automatic route" if Rails.application.routes.routes.any? { |route| route.path.spec.to_s.include?("/scim") }; abort "Unexpected directory" unless ScimDirectory.count.zero?; puts "FRESH_INSTALL_SAFE_DEFAULTS PASS"'
+cp "$root/experiments/release/fresh_routes.rb" config/routes.rb
+export SCIMABLE_TEST_TOKEN_A="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32)')"
+export SCIMABLE_TEST_TOKEN_B="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32)')"
+bundle exec rails generate scimable:doctor | tee "$work/doctor.log"
+grep -F "Scimable storage constraints and connection pool: OK" "$work/doctor.log"
+bundle exec rails runner "$root/experiments/release/fresh_smoke.rb"

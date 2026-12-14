@@ -65,3 +65,7 @@ PR #7 head b0ec21e5b6d8220677a11cd8ef859a1cabc69c48 passed CI 48628482816, Postg
 ## Five-batch reconciliation (December 12, 2026)
 
 Merged implementation baseline `b9cc3e6236f9c835b3f48b485a0e1e150d614a14`: main CI 48973559956 and Quint 48973559944 succeeded. Batch 5 acceptance job 150629737280 recorded 861 test executions / 40,078 assertions / zero failures, errors or skips across source and isolated package/reference suites. The pre-merge PR #13 advisory workflow 48971854098 succeeded; the detailed advisory artifact has not been re-inspected in R1. Current provider, security, public API, protected publishing and private disclosure gates remain open. Offline bundle export is PR-only and was intentionally skipped on the main push. The historical checklist above remains historical; no release approval implied.
+
+## R5 reconciliation (December 14, 2026)
+
+Live Okta lab lifecycle and bounded security evidence are recorded in the [R5 ledger](../roadmap/r5-release-readiness.md). Live cross-directory and revocation are still unavailable/not run; Entra access remains blocked. R4.2 comparative acceptance completed both DB matrices. These are not independent security sign-off or production readiness. The fresh generated-host workflow must pass and release candidate dependency/toolchain evidence must be reviewed before approval. No release credentials or publishing permissions are added.

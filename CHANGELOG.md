@@ -20,4 +20,10 @@
 - Batch 4 (#11): optional opaque/JWT credential verification, pinned directory profiles, collision/deprovision guards, rate/IP boundaries, metadata journal, optional outbox contract and bounded verification.
 - Batch 5 (#13): opt-in ETags, mapped sorting, forward cursor pagination, experimental Bulk, bounded group queries, inspector, enrolled-request replay and outbound transport contract.
 
-Not published. All five batches merged; real provider and production host acceptance, independent security review and release gates remain open. See [release gates](docs/roadmap/release-gates.yml).
+### Provider and comparison evidence
+
+- Live Okta user and direct Group lifecycle verified with independent HTTP readback in CRMable; narrow provider-specific Group PATCH fixes (#21, #22).
+- Native comparative acceptance (#23, #24): 28 scenarios per configured profile on SQLite and PostgreSQL, including Scimable, Scimitar and Scimaenaga. Optional scale features explicitly enabled for Scimable.
+- Live missing/invalid bearer, atomic group rollback and synthetic cleanup verified. Live cross-directory isolation and revocation remain unverified; Entra registration unavailable.
+
+Not published. All five batches merged; production host acceptance, independent security review and publication gates remain open. See [release gates](docs/roadmap/release-gates.yml).

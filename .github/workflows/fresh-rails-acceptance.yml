@@ -1,0 +1,21 @@
+name: Fresh Rails acceptance
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - name: Test real installation into a freshly generated Rails app
+        shell: bash
+        run: bash script/test-fresh-rails

@@ -46,3 +46,7 @@ Dedicated remains the default; embedded opt-in uses same schema and protocol eng
 ## Release and security
 
 R5.5 remains partial. Independent review, live cross-directory and revocation, real Entra, toolchain/experimental lock triage, owner support policy, verified private disclosure, protected refs/environment, publisher ownership and explicit publication approval remain open. R6 does not close any of these. R5.6 rehearsal passed on main; no released gem.
+
+## Cumulative delivery plan
+
+Patch A combines R6.5-R6.11 in one candidate branch and one eventual PR. First establish the native parity witness; then implement shared mapping/schema execution, enterprise persistence, custom extensions and resources, query/PATCH and hooks. Separate logical commits and preflight evidence, no PR until all agreed gates pass. Patch B covers R6.14-R6.17, Patch C covers R6.12/R6.18-R6.19, Patch D evaluates R6.13. This grouping does not mark any unimplemented functionality complete.

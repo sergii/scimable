@@ -28,6 +28,9 @@ ActiveRecord::Schema.define do
     t.string :scope_key, null: false
     t.string :user_name, null: false
     t.boolean :active, default: true, null: false
+    if ENV["COMPARISON_SUITE"] == "parity"
+      %i[external_id first_name last_name work_email home_email department employee_number badge_code title].each { |name| t.string name }
+    end
     t.timestamps
   end
   add_index :comparison_users, %i[scope_key user_name], unique: true
@@ -41,6 +44,10 @@ ActiveRecord::Schema.define do
     t.references :comparison_user, null: false, foreign_key: true
   end
   add_index :comparison_groups_users, %i[comparison_group_id comparison_user_id], unique: true, name: "comparison_membership_unique"
+end
+
+if ENV["COMPARISON_SUITE"] == "parity"
+  require_relative "scimitar_parity"
 end
 
 module ComparisonScope
@@ -60,10 +67,27 @@ class ComparisonUser < ActiveRecord::Base
   validates :scope_key, :user_name, presence: true
   validates :user_name, uniqueness: { scope: :scope_key }
   def self.scim_resource_type = Scimitar::Resources::User
-  def self.scim_attributes_map = { id: :id, userName: :user_name, active: :active,
-    groups: [{ list: :comparison_groups, using: { value: :id, display: :display_name } }] }
+  def self.scim_attributes_map
+    core = { id: :id, userName: :user_name, active: :active,
+      groups: [{ list: :comparison_groups, using: { value: :id, display: :display_name } }] }
+    return core unless ENV["COMPARISON_SUITE"] == "parity"
+
+    core.merge(externalId: :external_id, name: { givenName: :first_name, familyName: :last_name },
+      emails: [{ match: "type", with: "work", using: { value: :work_email, primary: true } },
+        { match: "type", with: "home", using: { value: :home_email, primary: false } }],
+      department: :department, employeeNumber: :employee_number, badgeCode: :badge_code, title: :title)
+  end
   def self.scim_mutable_attributes = nil
-  def self.scim_queryable_attributes = { 'id' => { column: :id }, 'userName' => { column: :user_name }, 'active' => { column: :active } }
+  def self.scim_queryable_attributes
+    core = { 'id' => { column: :id }, 'userName' => { column: :user_name }, 'active' => { column: :active } }
+    return core unless ENV["COMPARISON_SUITE"] == "parity"
+
+    core.merge('externalId' => { column: :external_id }, 'name.givenName' => { column: :first_name },
+      'emails.value' => { columns: [:work_email, :home_email] }, 'department' => { column: :department })
+  end
+  if ENV["COMPARISON_SUITE"] == "parity"
+    def self.scim_timestamps_map = { created: :created_at, lastModified: :updated_at }
+  end
   include Scimitar::Resources::Mixin
 end
 
@@ -96,6 +120,15 @@ class ComparisonGroup < ActiveRecord::Base
 end
 
 class ComparisonUsersController < Scimitar::ActiveRecordBackedResourcesController
+  if ENV["COMPARISON_SUITE"] == "parity"
+    def create
+      super do |record|
+        record.title = "Host verified" if record.title == "Verify me"
+        record.save!
+      end
+    end
+  end
+
   protected
   def storage_class = ComparisonUser
   def storage_scope = ComparisonUser.where(scope_key: ComparisonScope.current)
@@ -110,8 +143,13 @@ end
 Scimitar.engine_configuration = Scimitar::EngineConfiguration.new(
   custom_authenticator: proc { %w[a b].include?(ComparisonScope.current) }
 )
+if ENV["COMPARISON_SUITE"] == "parity"
+  Scimitar::Engine.set_default_resources([Scimitar::Resources::User, Scimitar::Resources::Group, ComparisonDeviceResource])
+end
 ComparisonApplication.routes.draw do
-  { "Users" => "comparison_users", "Groups" => "comparison_groups" }.each do |resource, controller|
+  resources = { "Users" => "comparison_users", "Groups" => "comparison_groups" }
+  resources["Devices"] = "comparison_devices" if ENV["COMPARISON_SUITE"] == "parity"
+  resources.each do |resource, controller|
     path = "/scim/v2/#{resource}"
     get path, to: "#{controller}#index"
     get "#{path}/:id", to: "#{controller}#show"
@@ -135,6 +173,7 @@ module ComparisonHost
     ActiveRecord::Base.connection_pool.with_connection { |db| db.execute("DELETE FROM comparison_groups_users") }
     ComparisonGroup.delete_all
     ComparisonUser.delete_all
+    ComparisonDevice.delete_all if ENV["COMPARISON_SUITE"] == "parity"
   end
 end
 abort "Scimable must not be loaded in Scimitar witness" if defined?(Scimable) || Gem.loaded_specs.key?("scimable")

@@ -21,6 +21,12 @@ module ComparisonHost
     load Dir.glob("#{destination}/db/migrate/*_install_scimable.rb").fetch(0)
     InstallScimable.new.migrate(:up)
   end
+  if ENV["COMPARISON_SUITE"] == "parity"
+    ActiveRecord::Base.connection_pool.with_connection do |db|
+      db.add_column :scim_users, :external_id, :string
+      db.add_column :scim_users, :scim_profile, :json, null: false, default: {}
+    end
+  end
   SCOPES = %w[a b].to_h { |key| [key, Scimable::Scope.new(tenant_key: key, directory_key: "one")] }.freeze
   AUTH = Scimable::Authentication.new(verify: ->(token) {
     scope = SCOPES[token]
@@ -32,6 +38,13 @@ module ComparisonHost
       directory: CRMable::Directory, membership: CRMable::Membership, scale: true,
       cursor_codec: Scimable::Protocol::Cursor.new(key: "r4-comparison-key".ljust(32, "x"), ttl: 120), authorize_bulk: ->(**) { true }) do |c|
       c.resource :users, model: CRMable::User, label: :user_name, folded_label: :name_key, active: :active
+      c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
+    end
+  elsif ENV["COMPARISON_SUITE"] == "parity"
+    Scimable::RailsIntegration.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true },
+      directory: CRMable::Directory, membership: CRMable::Membership) do |c|
+      c.resource :users, model: CRMable::User, label: :user_name, folded_label: :name_key, active: :active,
+        external_id: :external_id, profile: :scim_profile
       c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
     end
   else

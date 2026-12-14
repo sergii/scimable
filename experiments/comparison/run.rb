@@ -198,14 +198,16 @@ class Comparison
       assert(doc["totalResults"] == 2 && doc["Resources"].empty?, "count-zero mismatch")
     end
     extended_scenarios if ENV["COMPARISON_SUITE"] == "extended"
+    parity_scenarios if ENV["COMPARISON_SUITE"] == "parity"
     @results
   end
 end
 
 require_relative "extended" if ENV["COMPARISON_SUITE"] == "extended"
+require_relative "parity" if ENV["COMPARISON_SUITE"] == "parity"
 results = Comparison.new.run
 report = { provider: provider, profile: ENV.fetch("COMPARISON_PROFILE", "native"), suite: ENV.fetch("COMPARISON_SUITE", "baseline"), database: ActiveRecord::Base.connection_pool.with_connection { |db| db.adapter_name }, version: ComparisonHost.version, ruby: RUBY_VERSION, rails: Rails.version,
-  commit: ENV.fetch("GITHUB_SHA", "local"), scenarios: results }
+  commit: ENV.fetch("COMPARISON_COMMIT", ENV.fetch("GITHUB_SHA", "local")), scenarios: results }
 File.write(ENV.fetch("COMPARISON_OUTPUT"), JSON.pretty_generate(report) + "\n")
 puts "#{provider}: #{results.group_by { |r| r[:outcome] }.transform_values(&:length)}"
 results.each do |row|

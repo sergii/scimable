@@ -456,3 +456,7 @@ under the documented atomic storage contract; `replay` is lookup-only. Tests
 cover both SQLite and PostgreSQL, including competing enrollment, rollback,
 receipt integrity, authorization, conditional updates and original receipts
 for deleted resources. The reference implementation is not a production audit.
+
+### Opt-in enterprise User persistence (Patch A)
+
+The explicit User mapping may include `enterprise: :scim_enterprise, manager_id: :scim_manager_id` together. The host supplies a non-null JSON/JSONB column for the supported enterprise string attributes and a nullable string/text manager ID column with a composite foreign key `[tenant_key, directory_key, scim_manager_id]` referencing `[tenant_key, directory_key, scim_id]` on the User table. Use a restrictive (non-cascading) foreign key and a scope+manager index for production workloads. Do not persist transport URLs or fetch remote references. The generated dedicated schema remains unchanged. Explicit mapping enables EnterpriseUser schema discovery and bounded CRUD/PATCH. Manager assignment is scoped, must reference an existing distinct user, and deletion of a referenced manager is rejected until references are removed. This prevents implicit mutations of other Users without corresponding mutation events. Generic enterprise/profile filters, automatic cycle resolution and arbitrary custom schema persistence are separate work. No general PATCH/filter flag promotion.

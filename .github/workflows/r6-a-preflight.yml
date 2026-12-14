@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 'ffc5d6de5f56a3106a35fe972cea1be6015f3d25'
+          ref: '69242033294c1886defe896b23e06c20b6806470'
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0.10'
@@ -78,6 +78,17 @@ jobs:
           run_profile scimitar batch-lookup scimitar_batch
           ruby experiments/comparison/matrix.rb parity-results/scimable.json parity-results/scimitar.json parity-results/scimitar_batch.json | tee parity-results/matrix.md | tee -a "$GITHUB_STEP_SUMMARY" || rc=1
           exit "$rc"
+      - name: Verify scoped enterprise persistence
+        shell: bash
+        env:
+          COMPARISON_DATABASE: ${{ matrix.database }}
+        run: |
+          set -euo pipefail
+          if [ "$COMPARISON_DATABASE" = postgresql ]; then
+            bundle exec ruby -rpg -e 'PG.connect("postgresql://postgres:comparison_only@127.0.0.1:5432/postgres").exec("CREATE DATABASE comparison_enterprise")'
+            export SCIMABLE_BATCH3_DATABASE_URL=postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_enterprise
+          fi
+          bundle exec ruby -Ilib experiments/batch5/enterprise_test.rb
       - uses: actions/upload-artifact@v4
         if: always()
         with:

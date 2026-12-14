@@ -332,9 +332,27 @@
     },
     "publication": {
       "status": "blocked",
-      "rehearsal": "pending",
+      "rehearsal": "passed_on_main",
       "workflow": ".github/workflows/release-rehearsal.yml",
-      "scope": "Build/test/retain only; no publication credentials or authorization. Owner, protected refs/environment, private reporting, security and explicit approval still required."
+      "scope": "Build/test/retain only; no publication credentials or authorization. Owner, protected refs/environment, private reporting, security and explicit approval still required.",
+      "evidence": {
+        "pr": 28,
+        "commit": "7163625ea79e38921f6b3a7dabe9c876c9ce80ef",
+        "ci_run": 49376897250,
+        "audit_run": 49376897666,
+        "rehearsal_run": 49376897311,
+        "artifact": 16802312277,
+        "sha256": "ff712338e7f90a13baf2a019625014a77e4779fde8a29bbbff9158148f7346e5",
+        "scope": "Unpublished candidate artifact, not a protected tag build."
+      }
     }
+  },
+  "r6": {
+    "status": "planned",
+    "report": "docs/roadmap/r6-integration-and-parity.md",
+    "adr": "docs/adr/0022-integration-modes.md",
+    "rfc": "docs/rfc/0040-integration-modes.md",
+    "next": "R6.1",
+    "gate_policy": "No new runtime capabilities claimed; R5 security/publication requirements remain open."
   }
 }

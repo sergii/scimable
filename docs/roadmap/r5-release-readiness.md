@@ -25,7 +25,7 @@ R4.2 recorded Scimable 28/28 on both SQLite and PostgreSQL; Scimitar 20/28 and 1
 | R5.3 docs | Accurate README, working Rails guide, clear safe defaults and API boundary | PASS at PR #26 (dedicated helper) |
 | R5.4 release contract | Explicit alpha compatibility and support policy | Technical review PASS at PR #26; support policy approval open |
 | R5.5 security | Fresh advisory results, toolchain review, private report channel, production credential/transaction review | Engineering checkpoint merged; partial |
-| R5.6 publication | Verify owner, protected tag/environment, OIDC and explicit publication approval | Non-publishing rehearsal pending; publication blocked |
+| R5.6 publication | Verify owner, protected tag/environment, OIDC and explicit publication approval | Non-publishing rehearsal PASS at PR #28 and main; publication blocked |
 
 R5.2 uses an installed package and a genuinely fresh generated Rails application, with disposable SQLite and synthetic tokens; no repository source on the runtime load path, no live customer data, no app linking. Existing PostgreSQL acceptance and independent protocol checks remain separate. The job records the candidate package SHA256 and runs the generated app's install, migration, doctor and scoped HTTP smoke. No public demo service is started.
 
@@ -54,3 +54,5 @@ PR #26 merged at e431a519616cad28232f195ad4dbd260cd14393a with all 15 checks pas
 ## R5.6 release rehearsal
 
 PR #27 merged at 97f231f7c515654965e00027b322b5930c8db999 with all 10 checks passing. Advisory run 49374346099 recorded zero findings in each of the two locked bundles, artifact 16801726032. Diagnostic shutdown deployment is live. Remaining security/owner requirements are unchanged. The rehearsal workflow builds one unpublished alpha archive and verifies that exact file in isolated core and fresh API-only Rails acceptance; SHA256, source commit, lock digests, package file list and verification logs are retained in a run artifact. No release tag, OIDC, GitHub release or RubyGems push. A rehearsal artifact is not release approval, a protected tag build, or signed provenance. See [runbook](../security/trusted-publishing.md).
+
+PR #28 merged as 7163625ea79e38921f6b3a7dabe9c876c9ce80ef. Main CI 49376897250, Quint 49376897477, dependency audit 49376897666 and rehearsal 49376897311 succeeded. Main candidate artifact 16802312277; SHA256 ff712338e7f90a13baf2a019625014a77e4779fde8a29bbbff9158148f7346e5; isolated package and Fresh Rails PASS. No protected release tag or publishing authorization. Subsequent development planned in [R6 roadmap](r6-integration-and-parity.md); R5 open gates remain independent.

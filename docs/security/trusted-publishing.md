@@ -23,3 +23,7 @@ References:
 - https://guides.rubygems.org/trusted-publishing/
 - https://github.com/rubygems/configure-rubygems-credentials/tree/c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f
 - https://github.com/rubysec/bundler-audit/tree/v0.9.3
+
+## Non-publishing rehearsal
+
+The Release candidate rehearsal workflow is intentionally separate from a future release.yml. It runs with contents: read only, builds an alpha package once, verifies that same archive in isolated core and fresh API-only Rails acceptance, checks its SHA256 before and after testing, and uploads the archive, file manifest, logs and commit/toolchain/lockfile provenance. PR artifacts may be from a synthetic merge commit; use exact recorded checkout evidence. Artifacts expire after 30 days. No tag, signed attestation, protected release environment or publisher authorization is implied. For an actual release, verify all gates and build/test the reviewed protected tag with a separately approved publishing job. No active publishing workflow is created here.

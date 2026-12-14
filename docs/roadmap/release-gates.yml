@@ -313,12 +313,28 @@
         "status": "live"
       },
       "remaining": [
-        "Current candidate advisory evidence",
+        "Fresh audit of exact final release candidate",
         "Toolchain update evaluation and experimental lock review",
         "Independent audit and production credential lifecycle",
         "Live second-scope and revocation evidence, Entra registration",
         "Maintainer verification of private vulnerability reporting and publishing protections"
-      ]
+      ],
+      "checkpoint": {
+        "pr": 27,
+        "merge_commit": "97f231f7c515654965e00027b322b5930c8db999",
+        "ci_run": 49374346083,
+        "audit_run": 49374346099,
+        "audit_artifact": 16801726032,
+        "core_findings": 0,
+        "rails_findings": 0,
+        "scope": "Locked bundle evidence for reviewed PR; no independent audit or production sign-off."
+      }
+    },
+    "publication": {
+      "status": "blocked",
+      "rehearsal": "pending",
+      "workflow": ".github/workflows/release-rehearsal.yml",
+      "scope": "Build/test/retain only; no publication credentials or authorization. Owner, protected refs/environment, private reporting, security and explicit approval still required."
     }
   }
 }

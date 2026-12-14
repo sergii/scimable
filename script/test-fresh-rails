@@ -8,7 +8,14 @@ export RAILS_ENV=test
 export BUNDLE_GEMFILE="$root/experiments/scimitar/Gemfile"
 export BUNDLE_FROZEN=true
 bundle install --jobs 4
-gem build scimable.gemspec --output "$work/scimable.gem"
+# The rehearsal supplies an exact prebuilt archive; ordinary tests build locally.
+if [[ -n "${SCIMABLE_CANDIDATE_GEM:-}" ]]; then
+  test -f "$SCIMABLE_CANDIDATE_GEM"
+  cp -- "$SCIMABLE_CANDIDATE_GEM" "$work/scimable.gem"
+  sha256sum "$work/scimable.gem"
+else
+  gem build scimable.gemspec --output "$work/scimable.gem"
+fi
 sha256sum "$work/scimable.gem"
 version="$(ruby -Ilib -rscimable/version -e 'puts Scimable::VERSION')"
 gem install --local "$work/scimable.gem" --ignore-dependencies --no-document

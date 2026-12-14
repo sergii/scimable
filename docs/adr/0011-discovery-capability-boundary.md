@@ -9,3 +9,7 @@ Discovery requires an authenticated synthetic credential and returns identical n
 ## Batch 2 update
 
 Rack::Capabilities now computes static mounted resource and bounded equality-filter metadata from actual endpoint configuration, and supplies ServiceProviderConfig flags. No automatic flag promotion from protocol implementation, schema metadata, a reference adapter, or a green expected-results CI gate. The protocol coverage matrix tracks implementation, observed test evidence and HTTP advertisement separately. Any future generic HTTP capability must have explicit storage and authorization contracts, negative tests, installed-gem and independent interoperability evidence. Existing conservative flags remain unchanged.
+
+## R6.1 mounted diagnostics
+
+`Application#capabilities.feature_status` separates bounded implementation, per-resource enabled adapters, actual Bulk mounting, and general ServiceProviderConfig advertisement. It is trusted host diagnostic metadata, not a new wire extension or a claim that the adapter passed conformance. Verification is explicitly not attested by runtime configuration. The evidence ledger records CI separately. A mixed mount advertises sort/ETag/cursor only when all mounted resource types enable the feature. Bulk, general PATCH and general filter remain false until broader protocol and independent adapter acceptance (R6.7-R6.10). Existing bounded operations remain available. See [R6.1](../roadmap/r6-01-capability-discovery.md).

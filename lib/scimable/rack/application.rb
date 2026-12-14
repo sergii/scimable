@@ -16,12 +16,12 @@ module Scimable
         configure_error_reporter(on_error)
         @users = build_endpoint(UsersEndpoint, users, authentication, on_error)
         @groups = build_endpoint(GroupsEndpoint, groups, authentication, on_error)
-        @discovery = DiscoveryEndpoint.new(authentication: authentication, authorize: authorize_discovery,
-          users: @users, groups: @groups, on_error: on_error)
         @groups_path = @users&.discovery_options&.fetch(:groups_path)
         @routes = { "/Users" => @users, "/Groups" => @groups }.compact.freeze
         raise ArgumentError if cycle_unit_of_work && !authorize_bulk
         @bulk = BulkEndpoint.new(authentication: authentication, routes: @routes, authorize: authorize_bulk, on_error: on_error, cycle_unit_of_work: cycle_unit_of_work) unless authorize_bulk.nil?
+        @discovery = DiscoveryEndpoint.new(authentication: authentication, authorize: authorize_discovery,
+          users: @users, groups: @groups, on_error: on_error, bulk_enabled: !@bulk.nil?)
       end
 
       # Static mount metadata for trusted host diagnostics, not authorization.

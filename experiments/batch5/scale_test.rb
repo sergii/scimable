@@ -47,6 +47,26 @@ class Batch5ScaleTest < Minitest::Test
       headers: { 'HTTP_IF_MATCH' => tag }, data: { schemas: [PATCH], Operations: [{ op: 'replace', path: 'userName', value: name }] })
   end
 
+  def test_discovery_status_tracks_real_mount_and_http_contracts
+    _, config = request('GET', '/ServiceProviderConfig')
+    status = @app.capabilities.feature_status
+    %i[patch filter sort etag bulk].each do |feature|
+      assert_equal config.fetch(feature.to_s).fetch('supported'), status.dig(feature, :advertised)
+    end
+    assert_equal %w[User Group], status.dig(:patch, :generic_adapter_resources)
+    assert_equal %w[User Group], status.dig(:filter, :generic_adapter_resources)
+    assert_equal config.dig('pagination', 'cursor'), status.dig(:cursor, :advertised)
+    assert_equal 10, config.dig('pagination', 'cursorTimeout')
+    assert status.dig(:bulk, :enabled)
+    refute status.dig(:bulk, :advertised)
+    response, u = user('Discovery Ada')
+    id = u.fetch('id')
+    patch(id, 'Discovery Grace', response['etag'])
+    _, filtered = request('GET', '/Users?filter=userName%20eq%20%22Discovery%20Grace%22')
+    assert_equal [id], filtered.fetch('Resources').map { |row| row.fetch('id') }
+    assert_equal ['201'], bulk([create_op('Discovery Bulk', 'discovery')]).fetch('Operations').map { |op| op.fetch('status') }
+  end
+
   def test_conditional_write_read_projection_and_scope
     first, row = user('Ada')
     tag = first['etag']

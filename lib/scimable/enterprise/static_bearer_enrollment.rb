@@ -17,14 +17,17 @@ module Scimable
 
         def initialize(credential_id:, token:, expires_at:)
           @credential_id, @token, @expires_at = credential_id.freeze, token, expires_at
+          @lock = Mutex.new
         end
 
         # A lost response cannot be recovered; revoke the orphan and issue again.
         def take_token!
-          token = @token
-          raise InvalidRequest, "Credential secret no longer available" unless token
-          @token = nil
-          token
+          @lock.synchronize do
+            token = @token
+            raise InvalidRequest, "Credential secret no longer available" unless token
+            @token = nil
+            token
+          end
         end
 
         def inspect = "#<Scimable::Enterprise::StaticBearerEnrollment::Issued [redacted]>"

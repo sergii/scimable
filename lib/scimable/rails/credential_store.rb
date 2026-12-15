@@ -116,8 +116,9 @@ module Scimable
         return false unless purpose == :static_bearer && record.scope.equal?(scope)
         write(scope, client_id) do |client, binding|
           next false unless client.disabled_at.nil? && client.actor_ref == record.actor_ref
-          @credential.unscoped.create!(binding.merge(credential_id: credential_id, purpose: purpose.to_s,
+          row = @credential.unscoped.create!(binding.merge(credential_id: credential_id, purpose: purpose.to_s,
             key_version: @key_version, fingerprint: fingerprint, not_before: record.not_before, expires_at: record.expires_at))
+          raise Conflict, "Credential persistence rejected" unless row.persisted?
           audit!(binding, credential_id, "create", operator_ref, record.not_before)
           true
         end
@@ -128,7 +129,7 @@ module Scimable
         write(scope, client_id) do |_, binding|
           row = @credential.unscoped.where(binding.merge(credential_id: credential_id, purpose: purpose.to_s)).lock(true).sole
           if row.revoked_at.nil?
-            row.update!(revoked_at: revoked_at)
+            raise Conflict, "Credential revocation rejected" unless row.update!(revoked_at: revoked_at).equal?(true)
             audit!(binding, credential_id, "revoke", operator_ref, revoked_at)
           end
           true
@@ -136,8 +137,9 @@ module Scimable
       end
 
       def audit!(binding, credential_id, operation, operator_ref, at)
-        @event.unscoped.create!(binding.merge(credential_id: credential_id, event_id: SecureRandom.uuid,
+        row = @event.unscoped.create!(binding.merge(credential_id: credential_id, event_id: SecureRandom.uuid,
           operation: operation, operator_ref: operator_ref, occurred_at: at))
+        raise Conflict, "Credential audit rejected" unless row.persisted?
       end
     end
   end

@@ -91,6 +91,34 @@ fi
 grep -F "Configured integration mode differs" "$work/doctor-task-negative.log"
 bundle exec rails runner "$root/experiments/release/fresh_smoke.rb"
 
+# Optional managed credentials: concrete generated migration and real CLI tasks.
+bundle exec rails generate scimable:credentials
+bundle exec rails generate scimable:credentials
+test "$(find db/migrate -name '*_install_scimable_credentials.rb' | wc -l)" -eq 1
+bundle exec rails db:migrate
+bundle exec rails db:rollback STEP=1
+bundle exec rails db:migrate
+bundle exec rails zeitwerk:check
+cp "$root/experiments/release/fresh_credentials_routes.rb" config/routes.rb
+export SCIMABLE_TEST_HMAC="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32)')"
+bundle exec rails runner 'd = Scim::Directory.find_or_create_by!(tenant_key: "tenant-a", directory_key: "directory"); Scim::ProvisioningClient.create!(tenant_key: d.tenant_key, directory_key: d.directory_key, client_id: "fixture-client", actor_ref: "fixture-actor")'
+export SCIMABLE_TEST_TOKEN_FILE="$work/issued-secret.txt"
+umask 077
+expires="$(ruby -e 'puts Time.now.to_i + 3600')"
+TENANT=tenant-a DIRECTORY=directory CLIENT_ID=fixture-client ACTOR_REF=fixture-actor EXPIRES_AT="$expires" bundle exec rails scimable:credentials:create > "$SCIMABLE_TEST_TOKEN_FILE"
+credential_id="$(sed -n 's/^credential_id=//p' "$SCIMABLE_TEST_TOKEN_FILE")"
+test "${#credential_id}" -eq 32
+bundle exec rails runner "$root/experiments/release/fresh_credentials_smoke.rb"
+if TENANT=tenant-b DIRECTORY=directory CLIENT_ID=fixture-client CREDENTIAL_ID="$credential_id" bundle exec rails scimable:credentials:revoke > "$work/revoke-negative.log" 2>&1; then
+  echo "Cross-directory revoke unexpectedly succeeded" >&2
+  exit 1
+fi
+TENANT=tenant-a DIRECTORY=directory CLIENT_ID=fixture-client CREDENTIAL_ID="$credential_id" bundle exec rails scimable:credentials:revoke
+SCIMABLE_TEST_REVOKED=1 bundle exec rails runner "$root/experiments/release/fresh_credentials_smoke.rb"
+rm -f "$SCIMABLE_TEST_TOKEN_FILE"
+# Remove only generated fixture rows before the existing reload witness.
+bundle exec rails runner 'Scim::CredentialEvent.delete_all; Scim::ClientCredential.delete_all; Scim::ProvisioningClient.delete_all'
+
 # Exercise actual Rails class unloading and rebuilding both mounted adapters.
 cat >> config/environments/test.rb <<'RUBY'
 Rails.application.configure do

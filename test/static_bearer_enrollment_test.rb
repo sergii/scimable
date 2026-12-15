@@ -41,6 +41,9 @@ class StaticBearerEnrollmentTest < Minitest::Test
 
   def test_generated_secret_once_fingerprinted_and_revocable
     issued = issue
+    assert_raises(Scimable::InvalidRequest) { issued.to_json }
+    assert_raises(Scimable::InvalidRequest) { Marshal.dump(issued) }
+    assert_raises(Scimable::InvalidRequest) { issued.dup }
     token = issued.take_token!
     assert_equal 43, token.bytesize
     refute_includes issued.inspect, token

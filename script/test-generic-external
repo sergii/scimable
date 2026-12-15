@@ -19,8 +19,10 @@ gem build scimable.gemspec --output "$work/scimable.gem" | tee "$output/package.
 gem install --local --ignore-dependencies --no-document "$work/scimable.gem" | tee -a "$output/package.log"
 args=(--ruby "$ruby" --gem-home "$GEM_HOME" --gem-path "$GEM_PATH" --generic)
 failed=0
-for mode in raw adapted; do
-  if ! "$python" "$root/experiments/external/rfc_run.py" "${args[@]}" --mode "$mode" --output "$output/$mode" > "$output/$mode.log" 2>&1; then
+for mode in raw adapted optional; do
+  flags=(--mode "$mode")
+  if [[ "$mode" == optional ]]; then flags=(--mode adapted --optional-active); fi
+  if ! "$python" "$root/experiments/external/rfc_run.py" "${args[@]}" "${flags[@]}" --output "$output/$mode" > "$output/$mode.log" 2>&1; then
     failed=1
   fi
   tail -n 1 "$output/$mode.log"

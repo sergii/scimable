@@ -10,16 +10,9 @@ module Scimable
 
       def check_configuration
         require "scimable/rails/integration"
-        config = ::Rails.application.config.x.scimable
-        unless config.instance_of?(Scimable::RailsIntegration::Configuration) && config.storage
-          raise ::Thor::Error, "Build the SCIM configuration before running doctor"
-        end
-        if options[:mode] && options[:mode] != config.integration_mode.to_s
-          raise ::Thor::Error, "Configured integration mode differs from --mode"
-        end
-        config.storage.verify!
-        say "Scimable integration mode: #{config.integration_mode}"
-        say "Scimable storage constraints and connection pool: OK"
+        require "scimable/rails/doctor"
+        Scimable::RailsIntegration::Doctor.check!(::Rails.application.config.x.scimable,
+          mode: options[:mode]).each { |line| say line }
       rescue ArgumentError => error
         raise ::Thor::Error, error.message
       end

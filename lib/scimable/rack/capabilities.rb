@@ -7,19 +7,20 @@ module Scimable
     class Capabilities
       attr_reader :resource_types, :equality_filter_attributes, :generic_filter_resource_types, :generic_patch_resource_types
 
-      def initialize(users:, groups:, bulk_enabled: false)
+      def initialize(users:, groups:, bulk_enabled: false, custom: {})
         raise ArgumentError, "Invalid Bulk capability" unless [true, false].include?(bulk_enabled)
         @bulk_enabled = bulk_enabled
         filters = {}
         filters["User"] = equality_fields("userName", users) if users
         filters["Group"] = equality_fields("displayName", groups) if groups
+        custom.each_key { |name| filters[name] = [].freeze }
         raise ArgumentError, "No resource capabilities" if filters.empty?
 
         @equality_filter_attributes = filters.freeze
         @resource_types = filters.keys.freeze
-        @generic_filter_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_filter_adapter].equal?(true) }.keys.freeze
-        @generic_patch_resource_types = { "User" => users, "Group" => groups }.select { |_, options| options && options[:generic_patch_adapter].equal?(true) }.keys.freeze
-        mounts = { "User" => users, "Group" => groups }.compact
+        @generic_filter_resource_types = { "User" => users, "Group" => groups }.merge(custom).select { |_, options| options && options[:generic_filter_adapter].equal?(true) }.keys.freeze
+        @generic_patch_resource_types = { "User" => users, "Group" => groups }.merge(custom).select { |_, options| options && options[:generic_patch_adapter].equal?(true) }.keys.freeze
+        mounts = { "User" => users, "Group" => groups }.merge(custom).compact
         @versioned_resources = mounts.select { |_, v| v[:versioned].equal?(true) }.keys.freeze
         @sorting_resources = mounts.select { |_, v| v[:sorting].equal?(true) }.keys.freeze
         @cursor_timeouts = mounts.filter_map { |name, v| [name, v[:cursor_timeout]] if v[:cursor_timeout].is_a?(Integer) }.to_h.freeze

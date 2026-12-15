@@ -3,6 +3,7 @@
 require_relative "http_endpoint"
 require_relative "users_endpoint"
 require_relative "groups_endpoint"
+require_relative "custom_resource_endpoint"
 require_relative "../protocol/built_in_schemas"
 require_relative "capabilities"
 
@@ -16,22 +17,26 @@ module Scimable
 
       attr_reader :capabilities
 
-      def initialize(authentication:, authorize:, users: nil, groups: nil, on_error: nil, bulk_enabled: false)
+      def initialize(authentication:, authorize:, users: nil, groups: nil, on_error: nil, bulk_enabled: false, custom_resources: [])
         unless authentication.instance_of?(Authentication) && authorize.respond_to?(:call) &&
-            (users.nil? || users.instance_of?(UsersEndpoint)) && (groups.nil? || groups.instance_of?(GroupsEndpoint)) && (users || groups)
+            (users.nil? || users.instance_of?(UsersEndpoint)) && (groups.nil? || groups.instance_of?(GroupsEndpoint)) && (users || groups || !custom_resources.empty?) && custom_resources.is_a?(Array) && custom_resources.all? { |e| e.instance_of?(CustomResourceEndpoint) }
           raise ArgumentError, "Invalid discovery configuration"
         end
         configure_error_reporter(on_error)
         @authentication = authentication
         @authorize = authorize
-        @resource_endpoints = { "User" => users, "Group" => groups }.compact.freeze
+        @resource_endpoints = { "User" => users, "Group" => groups }.compact.merge(custom_resources.to_h { |e| [e.contract.name, e] }).freeze
         @users = users&.discovery_options
         @groups = groups&.discovery_options
         if @users && @users[:groups_path] && !@groups
           raise ArgumentError, "Group projection requires Groups discovery"
         end
-        @capabilities = Capabilities.new(users: @users, groups: @groups, bulk_enabled: bulk_enabled)
-        @registry = Protocol::BuiltInSchemas.registry(users: @users, groups: @groups)
+        @capabilities = Capabilities.new(users: @users, groups: @groups, bulk_enabled: bulk_enabled,
+          custom: custom_resources.to_h { |e| [e.contract.name, e.discovery_options] })
+        builtin = Protocol::BuiltInSchemas.registry(users: @users, groups: @groups)
+        external_ids = [("User" if @users&.fetch(:external_ids)), ("Group" if @groups&.fetch(:external_ids))].compact
+        @registry = Protocol::SchemaRegistry.new(schemas: builtin.schemas.values + custom_resources.map { |e| e.contract.schema },
+          resource_types: builtin.resource_types.values + custom_resources.map { |e| e.contract.definition }, external_id_resources: external_ids)
       end
 
       def call(env)
@@ -87,8 +92,8 @@ module Scimable
         count = [[Protocol::GroupWire.integer(query.fetch("count", "100")), 0].max, Protocol::GroupWire::MAX_PAGE].min
         endpoints = @resource_endpoints
         if query.key?("filter")
-          match = /\Ameta\.resourceType[ \t]+eq[ \t]+"(User|Group)"\z/i.match(query.fetch("filter"))
-          Protocol::GroupWire.fail_wire("Unsupported root filter", "invalidFilter") unless match
+          match = /\Ameta\.resourceType[ \t]+eq[ \t]+"([A-Za-z][A-Za-z0-9_-]{0,127})"\z/i.match(query.fetch("filter"))
+          Protocol::GroupWire.fail_wire("Unsupported root filter", "invalidFilter") unless match && (%w[User Group] + endpoints.keys).any? { |name| name.casecmp?(match[1]) }
           endpoints = endpoints.select { |name, _| name.casecmp?(match[1]) }
         end
         projection_query = query.slice(*Protocol::AttributeProjection::PARAMETERS)
@@ -98,7 +103,7 @@ module Scimable
         # Authorize and count every selected resource type before fetching any page.
         totals = endpoints.to_h do |name, endpoint|
           _, total = endpoint.root_search_page(header: env["HTTP_AUTHORIZATION"], root_principal: principal,
-            query: projection_query, collection: "#{root}/#{name}s", start: 1, count: 0)
+            query: projection_query, collection: root + @registry.resource_types.fetch(name).fetch(:endpoint), start: 1, count: 0)
           [name, total]
         end
         offset = start - 1
@@ -113,7 +118,7 @@ module Scimable
           break if remaining.zero?
           take = [remaining, total - offset].min
           page, observed_total = endpoint.root_search_page(header: env["HTTP_AUTHORIZATION"], root_principal: principal,
-            query: projection_query, collection: "#{root}/#{name}s", start: offset + 1, count: take)
+            query: projection_query, collection: root + @registry.resource_types.fetch(name).fetch(:endpoint), start: offset + 1, count: take)
           raise TypeError, "Collection changed during root search" unless observed_total == total
           rows.concat(page)
           remaining -= page.size

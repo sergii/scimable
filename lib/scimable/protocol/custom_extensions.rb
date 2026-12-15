@@ -15,11 +15,12 @@ module Scimable
       TYPES = %w[string boolean integer decimal dateTime binary complex].freeze
       attr_reader :schemas
 
-      def initialize(schemas)
+      def initialize(schemas, allow_required: false)
         unless schemas.is_a?(Array) && schemas.size <= MAX_SCHEMAS
           raise ArgumentError, "Invalid custom extension schemas"
         end
         registry = SchemaRegistry.new(schemas: schemas, resource_types: [])
+        @allow_required = allow_required.equal?(true)
         @schemas = registry.schemas.values.freeze
         @schemas.each do |schema|
           id = schema.fetch(:id)
@@ -86,7 +87,7 @@ module Scimable
             descriptor.fetch(:mutability, "readWrite") == "readWrite" &&
             descriptor.fetch(:returned, "default") == "default" &&
             descriptor.fetch(:uniqueness, "none") == "none" &&
-            !descriptor.fetch(:required, false) &&
+            (@allow_required || !descriptor.fetch(:required, false)) &&
             [true, false].include?(descriptor.fetch(:multiValued, false)) &&
             (!nested || (!descriptor.fetch(:multiValued, false) && descriptor.fetch(:type) != "complex"))
           raise ArgumentError, "Unsupported executable extension characteristic"

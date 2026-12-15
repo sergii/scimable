@@ -49,7 +49,7 @@ class WireBenchmark
   end
 
   def sample(name, size, &work)
-    WARMUPS.times(&work)
+    WARMUPS.times { work.call }
     GC.start
     rss_before = rss_kib
     times, sql, allocations = [], [], []

@@ -51,7 +51,14 @@ For the Entra Gallery profile, customer-specific client ID and secret; 1-3 year 
 
 ## Post-alpha workload identity federation
 
-Separate assertion verification from inbound RFC 9068 JwtAccess. Microsoft WIF presents a JWT client assertion to the token issuer; implement the documented request format and explicit binding of the local client to verified issuer, audience, authorized-party (azp), external tenant/identity and time claims. Do not reuse an access-token typ/client_id/jti contract blindly. Exact claim and replay policy must follow provider fixtures; bounded assertion replay handling and rate limits, no token mint from unverified claims. Pin issuer/JWKS authority and allowed algorithms per trusted profile. Out-of-request-path refresh/cache with bounded network/time/body/key count, no arbitrary redirects or attacker-controlled fetch URL, expiry and key rotation, controlled unknown-kid refresh and fail-closed stale snapshots. No alg=none, symmetric/asymmetric confusion, or fallback from failed assertion to secret authentication. Start with algorithms verified against Microsoft profile; ES256 only with confirmed need and negative tests. Reuse opaque access token issuance and current durable verification. No claim of live Entra support until tested.
+Separate assertion verification from inbound RFC 9068 JwtAccess. Microsoft WIF presents a JWT client assertion to the token issuer. Its documented wire format is the client_credentials grant with RFC 7523 section 2.2 client authentication, not a separate JWT bearer authorization grant:
+
+    grant_type=client_credentials
+    &client_id=<local provisioning client ID>
+    &client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+    &client_assertion=<Entra-issued signed JWT>
+
+Bind the selected local client to verified issuer, audience, authorized party (azp), external tenant/identity and time claims. Microsoft documents a tenant-specific v2 issuer, matching tid, iat/nbf/exp, and uti for replay detection. Do not use sub alone to distinguish integrations in one tenant. The expected audience identifies the configured workload identity, not automatically the token endpoint URL. Use 1-6 hour issued token lifetime for this profile. Do not reuse an access-token typ/client_id/jti contract blindly. Exact claim and replay policy must follow provider fixtures; bounded assertion replay handling and rate limits, no token mint from unverified claims. Pin issuer/JWKS authority and allowed algorithms per trusted profile. Out-of-request-path refresh/cache with bounded network/time/body/key count, no arbitrary redirects or attacker-controlled fetch URL, expiry and key rotation, controlled unknown-kid refresh and fail-closed stale snapshots. No alg=none, symmetric/asymmetric confusion, or fallback from failed assertion to secret authentication. Start with algorithms verified against Microsoft profile; ES256 only with confirmed need and negative tests. Reuse opaque access token issuance and current durable verification. No claim of live Entra support until tested.
 
 ## Verification gates
 

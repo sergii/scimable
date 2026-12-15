@@ -529,3 +529,72 @@ side effects or nested SCIM operations inside hooks; use a transactional outbox.
 The host owns hook code, its authorization semantics, and its connection choice.
 Use :users, :groups, or a registered custom resource name for after_write and
 timestamps. No generic custom mutability or arbitrary model callbacks are added.
+
+## Embedded integration (explicit opt-in)
+
+Dedicated remains the default. Existing `configure/resource`, `dedicated`
+and Rack APIs remain valid. Embedded is a per-built-mount decision, not an
+authentication profile, security tier, or request parameter.
+
+```ruby
+class DirectoryAssignment < ApplicationRecord
+  include Scimable::Model
+
+  scim_resource :user, id: :scim_id, folded_label: :email_key,
+    ownership: :directory_assignment, delete: :destroy_assignment do |m|
+    m.attribute :userName, maps_to: :email
+    m.attribute :active, maps_to: :enabled
+    m.attribute :externalId, maps_to: :external_id
+    m.attribute :name do |n|
+      n.attribute :givenName, maps_to: :first_name
+      n.attribute :familyName, maps_to: :last_name
+    end
+    m.attribute :emails, maps_to: :emails_json
+  end
+end
+
+team = Scimable::RailsIntegration::EmbeddedMapping.define(:group,
+  model: DirectoryTeam, id: :scim_id, folded_label: :name_key,
+  ownership: :directory_assignment, delete: :destroy_assignment) do |m|
+  m.attribute :displayName, maps_to: :name
+end
+
+config = Scimable::RailsIntegration.configure(
+  integration_mode: :embedded,
+  authentication: authentication, authorize: policy,
+  authorize_discovery: discovery_policy, deprovision_guard: deprovision_policy,
+  directory: Directory, membership: DirectoryTeamMembership
+) do |c|
+  c.embedded_resource DirectoryAssignment
+  c.embedded_resource team
+end
+
+app = config.build(mount_path: "/scim/v2")
+```
+
+Both declaration forms compile to the same immutable mapping. The host must
+supply directory-owned rows (not shared accounts), stable string IDs, scoped
+unique indexes, directory and membership composite FKs, and one DB pool.
+DELETE destroys the directory assignment after explicit policy and guard;
+it must never delete a shared login. There is no linking by email/externalId.
+Only mapped User attributes are discovered and persisted. Nested name and
+whole contact JSON collections use the same shared validator/PATCH engine.
+Mapped document filters are bounded (1..500 scoped records). No dynamic
+attribute mapping, arbitrary transformations, custom resources or enterprise
+extensions in embedded mode in this increment. Membership column names
+remain tenant_key, directory_key, group_id, user_id; scope column names fixed.
+Use database migrations/backfill to establish constraints, not runtime DDL.
+Existing host callbacks remain trusted host code, not security guarantees.
+
+```sh
+bin/rails generate scimable:install --mode=embedded
+bin/rails generate scimable:resource users DirectoryAssignment --mode=embedded
+bin/rails generate scimable:doctor --mode=embedded
+```
+
+Embedded install emits non-operational guidance only, no duplicate SCIM
+tables or business-model edits. Dedicated install remains unchanged.
+A mode switch is an explicit data/identity migration with review, not a
+configuration toggle. Rebuild a mount on Rails reload; do not retain an
+adapter pointing at obsolete model classes. Cross-mode shared acceptance,
+reload and concurrency verification are tracked in R6.18.

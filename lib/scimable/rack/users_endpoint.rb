@@ -10,7 +10,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false, custom_extensions: [])
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false, custom_extensions: [], mapped_profile_paths: nil)
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active, ignore_okta_create_password].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -19,6 +19,15 @@ module Scimable
           raise ArgumentError, "Invalid Groups collection path"
         end
         super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal, versioned: versioned, sorting: sorting, cursor_codec: cursor_codec)
+        if mapped_profile_paths
+          profile = Protocol::UserProfileAttributes
+          supported = profile::STRINGS + profile::COLLECTIONS + profile::NAME_FIELDS.map { |name| "name.#{name}" }
+          unless profile_attributes && mapped_profile_paths.is_a?(Array) && mapped_profile_paths.any? &&
+              mapped_profile_paths.uniq == mapped_profile_paths && (mapped_profile_paths - supported).empty?
+            raise ArgumentError, "Invalid mapped profile paths"
+          end
+        end
+        @mapped_profile_paths = mapped_profile_paths&.map { |path| path.dup.freeze }&.freeze
         @custom_extensions = Protocol::CustomExtensions.new(custom_extensions)
         raise ArgumentError, "Custom extensions require a generic PATCH adapter" unless @custom_extensions.empty? || patch_adapter
         @ignore_okta_create_password = ignore_okta_create_password
@@ -28,7 +37,7 @@ module Scimable
       end
 
       def discovery_options
-        @options.merge(custom_extensions: @custom_extensions.schemas, groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
+        @options.merge(mapped_profile_paths: @mapped_profile_paths, custom_extensions: @custom_extensions.schemas, groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
       end
 
       # Explicit cycle strategy must re-check the complete resolved create
@@ -68,6 +77,7 @@ module Scimable
           body = without_okta_echoed_meta(body, principal) if operation == :replace
           reject_group_patch(body) if @groups_path && operation == :patch
           body, extensions = @custom_extensions.split(body) unless operation == :patch
+          validate_mapped_profile!(body) if @mapped_profile_paths && operation != :patch
           payload = if operation == :patch
             Wire.patch(body, expected_id: id, reference_root: collection, **@options,
               accept_string_active: %i[legacy entra_id].include?(principal.compatibility_profile))
@@ -88,6 +98,21 @@ module Scimable
             [204, { "cache-control" => "no-store" }, []]
           end
         end
+      end
+
+      def validate_mapped_profile!(body)
+        profile = Protocol::UserProfileAttributes
+        fields = profile.canonical(body, profile::KEYS, strict: false)
+        paths = fields.flat_map do |name, value|
+          if name == "name"
+            unless value.nil?
+              next profile.canonical(value, profile::NAME_FIELDS).keys.map { |child| "name.#{child}" }
+            end
+            next @mapped_profile_paths.grep(/\Aname\./).empty? ? ["name"] : []
+          end
+          [name]
+        end
+        Wire.fail_wire("Unmapped profile attribute", "invalidValue") unless (paths - @mapped_profile_paths).empty?
       end
 
       def projection_for(query)

@@ -1,0 +1,215 @@
+name: R6 E1-E5 isolated Scimable preflight
+on:
+  push:
+    branches: [preflight/r6-closeout]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BUNDLE_FROZEN: 'true'
+      MT_CPU: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: 'ddb71485d7c5f65db7f67a95e162c402b2c9aab9'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: true
+      - name: Exact source and ledger checks
+        run: |
+          test "$(git rev-parse HEAD)" = 'ddb71485d7c5f65db7f67a95e162c402b2c9aab9'
+          git diff --check e786bde4401aa4c9f5619ffbc4f920f2beb82339 HEAD
+          find lib test experiments -name '*.rb' -print0 | xargs -0 -n1 -P2 ruby -c
+          bash -n script/test-batch5
+          ruby -rjson -e 'ARGV.each { |p| JSON.parse(File.read(p)) }; puts "R6_LEDGER_JSON PASS"' docs/roadmap/protocol-coverage.json docs/roadmap/release-gates.yml
+      - run: bundle exec rake test
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_DB: scim_lab
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: scim_lab_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d scim_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      SCIM_LAB_ADMIN_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_lab
+      SCIM_LAB_APP_URL: postgresql://scim_app:scim_app_only@127.0.0.1:5432/scim_lab
+      SCIMABLE_BATCH2_PG_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_batch2_local
+      SCIMABLE_BATCH3_DATABASE_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_batch3_local
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 'ddb71485d7c5f65db7f67a95e162c402b2c9aab9'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: false
+      - name: Install locked development dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BUNDLE_FROZEN=true BUNDLE_PATH__SYSTEM=true
+          bundle install --jobs 4
+          BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" bundle install --jobs 4
+          gem install --no-document pg -v 1.7.1
+          cd "$RUNNER_TEMP"
+          gem fetch json --version 3.2.0
+          echo "SCIMABLE_JSON_GEM=$RUNNER_TEMP/json-3.2.0.gem" >> "$GITHUB_ENV"
+      - name: Prepare disposable databases
+        shell: bash
+        run: |
+          ruby -rpg -e 'db = PG.connect(ENV.fetch("SCIM_LAB_ADMIN_URL")); db.exec(File.read("experiments/postgresql/schema.sql")); db.exec("CREATE ROLE scim_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD " + db.escape_literal("scim_app_only")); db.exec("GRANT USAGE ON SCHEMA scim_lab TO scim_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA scim_lab TO scim_app"); db.exec("CREATE DATABASE scim_batch2_local"); db.exec("CREATE DATABASE scim_batch3_local"); puts db.exec("SHOW server_version").first'
+      - name: Full source and isolated-package acceptance
+        env:
+          SCIMABLE_BATCH5_LOG_DIR: ${{ runner.temp }}/batch5-logs
+        shell: bash
+        run: bash script/test-batch5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: batch5-acceptance-logs
+          path: ${{ runner.temp }}/batch5-logs/
+          if-no-files-found: warn
+          retention-days: 7
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: 'ddb71485d7c5f65db7f67a95e162c402b2c9aab9'
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - name: Audit both locked bundles without exemptions
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/scim-audit"
+          mkdir -p "$out"
+          gem install bundler-audit -v 0.9.3 --no-document
+          git clone --depth 1 https://github.com/rubysec/ruby-advisory-db.git "$RUNNER_TEMP/ruby-advisory-db"
+          db="$RUNNER_TEMP/ruby-advisory-db"
+          test -d "$db/gems"
+          {
+            date -u +%FT%TZ
+            git rev-parse HEAD
+            git -C "$db" log -1 --format='%H %cI'
+            ruby -v
+            bundle-audit version
+            sha256sum Gemfile.lock experiments/scimitar/Gemfile.lock
+          } | tee "$out/provenance.txt"
+          # Explicitly disable repository-local ignore configuration.
+          printf 'ignore: []\n' > "$RUNNER_TEMP/scim-audit-config.yml"
+          status=0
+          for entry in core:Gemfile.lock rails:experiments/scimitar/Gemfile.lock; do
+            name="${entry%%:*}"
+            lock="${entry#*:}"
+            if bundle-audit check --database "$db" --no-update --config "$RUNNER_TEMP/scim-audit-config.yml" --gemfile-lock "$lock" --format json --output "$out/$name.json"; then
+              echo "$name: passed" | tee -a "$out/status.txt"
+            else
+              echo "$name: failed (findings or scanner error)" | tee -a "$out/status.txt"
+              status=1
+            fi
+            # A successful command alone is not a complete audit report.
+            # Require machine-readable zero-finding evidence, not an empty file.
+            if ruby -rjson -e 'report = JSON.parse(File.read(ARGV.fetch(0))); rows = report.fetch("results"); abort "Invalid audit results" unless rows.is_a?(Array); puts "Findings: #{rows.size}"; exit(rows.empty? ? 0 : 1)' "$out/$name.json" | tee -a "$out/status.txt"; then
+              :
+            else
+              status=1
+            fi
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: dependency-advisory-evidence
+          path: ${{ runner.temp }}/scim-audit/
+          if-no-files-found: error
+          retention-days: 14
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 'ddb71485d7c5f65db7f67a95e162c402b2c9aab9'
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - name: Build one unpublished candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain)"
+          version="$(ruby -Ilib -rscimable/version -e 'puts Scimable::VERSION')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.alpha[0-9]+$ ]]
+          out="$RUNNER_TEMP/release-candidate"
+          mkdir -p "$out"
+          candidate="$out/scimable-$version.gem"
+          gem build scimable.gemspec --output "$candidate"
+          ruby -rrubygems/package -e '
+            package = Gem::Package.new(ARGV.fetch(0))
+            package.verify
+            spec = package.spec
+            abort "Wrong candidate" unless spec.name == "scimable" && spec.version.to_s == ARGV.fetch(1)
+            puts spec.files.sort
+          ' "$candidate" "$version" > "$out/package-files.txt"
+          (
+            cd "$out"
+            sha256sum "scimable-$version.gem" > SHA256SUMS
+          )
+          {
+            printf 'commit=%s\n' "$(git rev-parse HEAD)"
+            printf 'version=%s\n' "$version"
+            printf 'event=%s\n' "$GITHUB_EVENT_NAME"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+            printf 'run_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'built_at=%s\n' "$(date -u +%FT%TZ)"
+            ruby -v
+            gem --version
+            bundle --version
+            sha256sum Gemfile.lock experiments/scimitar/Gemfile.lock
+          } > "$out/provenance.txt"
+          echo "SCIMABLE_CANDIDATE_GEM=$candidate" >> "$GITHUB_ENV"
+          cat "$out/provenance.txt" "$out/SHA256SUMS"
+      - name: Verify exact archive in isolated core and fresh Rails host
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-candidate"
+          (cd "$out" && sha256sum -c SHA256SUMS)
+          bash script/verify-package | tee "$out/package-verification.log"
+          bash script/test-fresh-rails | tee "$out/fresh-rails-verification.log"
+          grep -F "Package verified:" "$out/package-verification.log"
+          grep -F "FRESH_RAILS_ACCEPTANCE PASS" "$out/fresh-rails-verification.log"
+          (cd "$out" && sha256sum -c SHA256SUMS)
+          printf 'core=PASS\nfresh_rails=PASS\narchive_checksum=PASS\npublication=NOT_AUTHORIZED\n' > "$out/status.txt"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: unpublished-scimable-candidate-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-candidate/
+          if-no-files-found: error
+          retention-days: 30

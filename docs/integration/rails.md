@@ -632,3 +632,21 @@ Create emits the secret once to stdout; use only a protected operator terminal, 
 ### Optional unassigned User lifecycle (experimental)
 
 The Rails adapter defaults to a non-null boolean `active` as before. An explicit `allow_unassigned_active: true` on a built dedicated or embedded mount requires a nullable mapped boolean with no database default and an explicit deprovision guard. Review and version the host migration yourself; the gem does not change existing tables. Do not share the same mapped table with a mount requiring non-null active. With this option, POST omission or null is unassigned; PUT omission preserves existing state, explicit null clears it; PATCH remove/null clears it; only an explicit true assigns active. Unassigned is stored as SQL NULL and omitted from SCIM representations. A transition from true to false or unassigned calls the deprovision guard within the mutation transaction. The host authorization and access-grant reconciliation must treat ONLY true as active; nil is not a grant, and group membership alone must not grant access. This contract does not cancel in-flight sessions, change CRMable's existing boolean storage or certify any host's authorization policy. Discovery remains conservative.
+
+
+### Credential overlap rotation and metadata listing (experimental)
+
+    bin/rails scimable:credentials:list TENANT=tenant-a DIRECTORY=okta CLIENT_ID=client-a
+    bin/rails scimable:credentials:rotate TENANT=tenant-a DIRECTORY=okta CLIENT_ID=client-a CREDENTIAL_ID=OLD_PUBLIC_ID ACTOR_REF=provisioner EXPIRES_AT=UNIX_EPOCH_SECONDS GRACE_SECONDS=3600
+
+List returns bounded JSON (LIMIT 1-100, AFTER public credential cursor) without plaintext or fingerprints. Host operator authorization must explicitly allow `:list` and `:rotate` (rotation additionally supplies `grace_seconds`). Rotation atomically issues a new one-time secret and shortens the old expiry to the earlier of existing expiry or requested grace (1 second to 7 days, strictly before new expiry). Revoked, expired and previously rotated predecessors cannot rotate. Keep audit events: the rotate event is the durable single-rotation marker. Copy the replacement secret to the provider, confirm a successful request and revoke the predecessor early if appropriate. If the new secret output is lost, explicitly revoke that credential and enroll again; there is no recovery. This rotates static bearer secrets, not HMAC keys, OAuth client secrets or JWT keys. Host writers must preserve the scoped lock and append-only audit convention.
+
+
+### Okta sandbox quickstart (managed bearer)
+
+1. Use a trusted local checkout of Scimable in a Rails 8.1 app with `require: "scimable/rails/engine"`. Run `bin/rails generate scimable:install`, `bin/rails generate scimable:credentials`, then `bin/rails db:migrate`.
+2. Create a sandbox directory and client through trusted host administration. Configure the credential store, stable protected HMAC key, directory profile `:okta`, trusted operator provider, and explicit authorization callbacks as described above. Mount the built dedicated adapter at `/scim/v2` over HTTPS; no routes are added automatically. Never use a blanket production allow policy.
+3. Run doctor and create a directory-bound bearer token with an explicit expiry. Keep the secret out of logs. In a disposable Okta SCIM integration, configure the base URL and HTTP Header bearer authentication, then test API credentials and enable only required provisioning operations. Test create, update, deactivate and Group push where supported. Confirm a second directory cannot retrieve or mutate the first directory's resources.
+4. List metadata, rotate with a bounded grace window if needed, verify the new token, and explicitly revoke the predecessor. Confirm revoked-token requests fail with 401. Delete synthetic resources after acceptance.
+
+This is a sandbox checklist, not evidence of a new live Okta run. Fresh installed Rails exercises the local protocol and tasks with synthetic credentials. Use host-owned authorization and TLS; production readiness, real provider validation and release approval remain separate.

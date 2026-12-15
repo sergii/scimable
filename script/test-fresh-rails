@@ -116,6 +116,16 @@ fi
 TENANT=tenant-a DIRECTORY=directory CLIENT_ID=fixture-client CREDENTIAL_ID="$credential_id" bundle exec rails scimable:credentials:revoke
 SCIMABLE_TEST_REVOKED=1 bundle exec rails runner "$root/experiments/release/fresh_credentials_smoke.rb"
 rm -f "$SCIMABLE_TEST_TOKEN_FILE"
+# Real CLI listing and rotation in the installed package; do not print secrets.
+TENANT=tenant-a DIRECTORY=directory CLIENT_ID=fixture-client ACTOR_REF=fixture-actor EXPIRES_AT="$expires" bundle exec rails scimable:credentials:create > "$work/rotation-old.txt"
+old_id="$(sed -n 's/^credential_id=//p' "$work/rotation-old.txt")"
+TENANT=tenant-a DIRECTORY=directory CLIENT_ID=fixture-client CREDENTIAL_ID="$old_id" ACTOR_REF=fixture-actor EXPIRES_AT="$expires" GRACE_SECONDS=300 bundle exec rails scimable:credentials:rotate > "$work/rotation-new.txt"
+new_id="$(sed -n 's/^credential_id=//p' "$work/rotation-new.txt")"
+test "${#new_id}" -eq 32
+test "$new_id" != "$old_id"
+TENANT=tenant-a DIRECTORY=directory CLIENT_ID=fixture-client bundle exec rails scimable:credentials:list > "$work/credential-list.json"
+ruby -rjson -e 'rows=JSON.parse(File.read(ARGV[0])).fetch("credentials"); abort "Wrong credential list" unless rows.size == 3 && rows.count { |r| r["status"] == "active" } == 2 && rows.all? { |r| !r.key?("token") && !r.key?("fingerprint") }; puts "FRESH_CREDENTIAL_ROTATION_LIST PASS"' "$work/credential-list.json"
+rm -f "$work/rotation-old.txt" "$work/rotation-new.txt"
 # Remove only generated fixture rows before the existing reload witness.
 bundle exec rails runner 'Scim::CredentialEvent.delete_all; Scim::ClientCredential.delete_all; Scim::ProvisioningClient.delete_all'
 

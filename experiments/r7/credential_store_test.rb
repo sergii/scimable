@@ -154,6 +154,79 @@ class CredentialStoreTest < Minitest::Test
     tokens.drop(1).each { |token| assert @store.verifier.call(token) }
   end
 
+  def rotate(id, **opts)
+    @store.enrollment.rotate(**{ scope: @a, client_id: "client-0", credential_id: id, actor_ref: "actor-0",
+      operator_ref: "operator", expires_at: @now + 120, grace_seconds: 20 }.merge(opts))
+  end
+
+  def listing(**opts)
+    @store.list(**{ scope: @a, client_id: "client-0", operator_ref: "operator" }.merge(opts))
+  end
+
+  def test_rotation_overlap_and_bounded_metadata_list
+    old = issue
+    first = old.take_token!
+    newer = rotate(old.credential_id)
+    second = newer.take_token!
+    assert @store.verifier.call(first)
+    assert @store.verifier.call(second)
+    assert_equal @now + 20, Credential.find_by!(credential_id: old.credential_id).expires_at
+    assert_raises(Scimable::Conflict) { rotate(old.credential_id) }
+    page = listing(limit: 1)
+    assert_equal 1, page.fetch(:credentials).size
+    next_page = listing(after: page.fetch(:next_after), limit: 1)
+    assert_nil next_page.fetch(:next_after)
+    rows = page.fetch(:credentials) + next_page.fetch(:credentials)
+    assert_equal [old.credential_id, newer.credential_id].sort, rows.map { |r| r.fetch(:credential_id) }.sort
+    rows.each do |row|
+      refute row.key?(:fingerprint)
+      refute row.key?(:token)
+      assert_equal "active", row.fetch(:status)
+    end
+    assert_raises(Scimable::Forbidden) { listing(operator_ref: "untrusted") }
+    assert_raises(Scimable::NotFound) { listing(scope: @b) }
+    assert_empty listing(scope: @b, client_id: "client-1").fetch(:credentials)
+    @now += 20
+    assert_raises(Scimable::Unauthorized) { @store.verifier.call(first) }
+    assert @store.verifier.call(second)
+    assert_equal "expired", listing.fetch(:credentials).find { |r| r[:credential_id] == old.credential_id }.fetch(:status)
+    assert_equal %w[create create rotate], Event.order(:id).pluck(:operation)
+  end
+
+  def test_rotation_never_extends_old_and_rollback_is_atomic
+    old = issue(expires_at: @now + 10)
+    first = old.take_token!
+    assert_raises(Scimable::InvalidRequest) { rotate(old.credential_id, grace_seconds: 0) }
+    assert_raises(Scimable::Forbidden) { rotate(old.credential_id, operator_ref: "untrusted") }
+    assert_raises(Scimable::Conflict) { rotate(old.credential_id, scope: @b, client_id: "client-1", actor_ref: "actor-1") }
+    Event.reject_write = true
+    assert_raises(Scimable::Conflict) { rotate(old.credential_id, grace_seconds: 5) }
+    assert_equal @now + 10, Credential.first.expires_at
+    assert_equal 1, Credential.count
+    assert_equal 1, Event.count
+    assert @store.verifier.call(first)
+    Event.reject_write = false
+    rotate(old.credential_id)
+    assert_equal @now + 10, Credential.find_by!(credential_id: old.credential_id).expires_at
+  ensure
+    Event.reject_write = false
+  end
+
+  def test_parallel_rotation_has_one_winner
+    old = issue
+    results = parallel(4) do
+      begin
+        rotate(old.credential_id)
+      rescue Scimable::Conflict
+        nil
+      end
+    end
+    assert_equal 1, results.compact.size
+    assert_equal 2, Credential.count
+    assert_equal 1, Event.where(operation: "rotate").count
+    assert @store.verifier.call(results.compact.first.take_token!)
+  end
+
   def test_audit_failure_rolls_back_issuance_and_revocation
     Event.reject_write = true
     assert_raises(Scimable::Conflict) { issue }

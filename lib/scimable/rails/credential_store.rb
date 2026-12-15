@@ -25,10 +25,10 @@ module Scimable
         end
         @pool = directory.connection_pool
         @key_version = key_version.dup.freeze
-        @profiles = profiles
+        @profiles, @authorize, @clock = profiles, authorize, clock
         @verifier = Enterprise::OpaqueCredentials.new(key: key, profiles: profiles, lookup: method(:lookup), clock: clock)
         @enrollment = Enterprise::StaticBearerEnrollment.new(verifier: @verifier, authorize: authorize,
-          persist: method(:persist), revoke: method(:revoke), clock: clock)
+          persist: method(:persist), revoke: method(:revoke), rotate: method(:rotate), clock: clock)
         verify!
       end
 
@@ -58,6 +58,41 @@ module Scimable
           end
         end
         true
+      end
+
+      # Metadata only, scoped to an existing client. Cursor is a public ID,
+      # never a fingerprint. Limit bounds operator output and database work.
+      def list(scope:, client_id:, operator_ref:, after: nil, limit: 100)
+        ids = [client_id, operator_ref]
+        unless scope.instance_of?(Scope) && ids.all? { |id| id.is_a?(String) && id.ascii_only? && AuthenticatedPrincipal::ACTOR_REFERENCE.match?(id) } &&
+            (after.nil? || (after.is_a?(String) && /\A[0-9a-f]{32}\z/.match?(after))) &&
+            limit.instance_of?(Integer) && limit.between?(1, 100)
+          raise InvalidRequest, "Invalid credential list request"
+        end
+        unless @authorize.call(operation: :list, scope: scope, client_id: client_id, operator_ref: operator_ref,
+            credential_id: nil, actor_ref: nil, expires_at: nil).equal?(true)
+          raise Forbidden, "Credential administration denied"
+        end
+        result = write(scope, client_id) do |client, binding|
+          relation = @credential.unscoped.where(binding.merge(purpose: "static_bearer"))
+          relation = relation.where(@credential.arel_table[:credential_id].gt(after)) if after
+          now = @clock.call
+          raise InvalidRequest, "Invalid credential clock" unless now.instance_of?(Integer) && now >= 0
+          rows = relation.order(:credential_id).limit(limit + 1).pluck(:credential_id, :key_version, :not_before, :expires_at, :revoked_at)
+          items = rows.first(limit).map do |id, version, starts, ends, revoked|
+            state = if revoked then "revoked"
+                    elsif client.disabled_at then "client_disabled"
+                    elsif version != @key_version then "key_unavailable"
+                    elsif now >= ends then "expired"
+                    elsif now < starts then "pending"
+                    else "active"
+                    end
+            { credential_id: id, key_version: version, not_before: starts, expires_at: ends, revoked_at: revoked, status: state }
+          end
+          { credentials: items, next_after: rows.size > limit ? items.last.fetch(:credential_id) : nil }
+        end
+        raise NotFound, "Client not found" unless result
+        result
       end
 
       private
@@ -125,10 +160,39 @@ module Scimable
         end
         write(scope, client_id) do |client, binding|
           next false unless client.disabled_at.nil? && client.actor_ref == record.actor_ref
-          row = @credential.unscoped.create!(binding.merge(credential_id: credential_id, purpose: purpose.to_s,
-            key_version: @key_version, fingerprint: fingerprint, not_before: record.not_before, expires_at: record.expires_at))
-          raise Conflict, "Credential persistence rejected" unless row.persisted?
-          audit!(binding, credential_id, "create", operator_ref, record.not_before)
+          insert_credential!(binding, credential_id, purpose, fingerprint, record, operator_ref)
+          true
+        end
+      end
+
+      def insert_credential!(binding, credential_id, purpose, fingerprint, record, operator_ref)
+        row = @credential.unscoped.create!(binding.merge(credential_id: credential_id, purpose: purpose.to_s,
+          key_version: @key_version, fingerprint: fingerprint, not_before: record.not_before, expires_at: record.expires_at))
+        raise Conflict, "Credential persistence rejected" unless row.persisted?
+        audit!(binding, credential_id, "create", operator_ref, record.not_before)
+      end
+
+      def rotate(scope:, client_id:, credential_id:, replacement_id:, purpose:, fingerprint:, record:, operator_ref:, grace_until:)
+        return false unless purpose == :static_bearer && record.scope.equal?(scope)
+        begin
+          @profiles.principal(scope: scope, actor_ref: record.actor_ref)
+        rescue Unauthorized
+          return false
+        end
+        write(scope, client_id) do |client, binding|
+          next false unless client.disabled_at.nil? && client.actor_ref == record.actor_ref
+          old = @credential.unscoped.where(binding.merge(credential_id: credential_id, purpose: purpose.to_s, key_version: @key_version)).lock(true).sole
+          now = @clock.call
+          next false unless now.instance_of?(Integer) && record.not_before <= now &&
+            old.revoked_at.nil? && old.not_before <= now && now < old.expires_at && now < grace_until && now < record.expires_at
+          next false if @event.unscoped.exists?(binding.merge(credential_id: credential_id, operation: "rotate"))
+          # Never extend the predecessor; grace starts when the operator asks,
+          # and a repeated rotation of the same predecessor is rejected.
+          unless old.update!(expires_at: [old.expires_at, grace_until].min).equal?(true)
+            raise Conflict, "Credential rotation rejected"
+          end
+          insert_credential!(binding, replacement_id, purpose, fingerprint, record, operator_ref)
+          audit!(binding, credential_id, "rotate", operator_ref, now)
           true
         end
       end

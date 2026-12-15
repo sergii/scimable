@@ -1,0 +1,150 @@
+name: R7 Patch A isolated preflight
+on:
+  push:
+    branches: [preflight/r7-patch-a-v2]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '35ba178f7297824729a824483be255f6897a2aac'
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: true
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '35ba178f7297824729a824483be255f6897a2aac'
+          git diff --check 29353e07718a34ac7ff0ebc68ab1d9a719a5fc88 HEAD
+          bundle exec rake test
+          bash script/verify-package
+          python -B experiments/external/check_results_test.py
+  fresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '35ba178f7297824729a824483be255f6897a2aac'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - run: bash script/test-fresh-rails
+  compatibility:
+    name: Compatibility probe (${{ matrix.ruby }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3.14', '3.4.13', '4.0.10']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '35ba178f7297824729a824483be255f6897a2aac'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler: '4.0.20'
+      - name: Explicit disposable compatibility override
+        run: |
+          set -euo pipefail
+          ruby -v
+          bundle -v
+          if [[ '${{ matrix.ruby }}' != 4.0.10 ]]; then
+            ruby -e 'p="scimable.gemspec"; s=File.read(p); abort "Unexpected requirement" unless s.include?(%q{spec.required_ruby_version = ">= 4.0"}); File.write(p,s.sub(%q{spec.required_ruby_version = ">= 4.0"},%q{spec.required_ruby_version = ">= 3.3"}))'
+            echo "COMPATIBILITY_PROBE: temporary gemspec override, not supported runtime"
+          fi
+          BUNDLE_FROZEN=true bundle install --jobs 4
+          BUNDLE_FROZEN=true bundle exec rake test
+          bash script/verify-package
+      - name: Fresh Rails locked integration
+        run: bash script/test-fresh-rails
+      - name: Verify committed lockfiles unchanged
+        if: always()
+        run: git diff --exit-code -- Gemfile.lock experiments/scimitar/Gemfile.lock
+  generic:
+    name: Generic RFC diagnostic (independent of Go tools)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/experiments/scimitar/Gemfile
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '35ba178f7297824729a824483be255f6897a2aac'
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install hash-locked RFC checker
+        run: |
+          python -m venv "$RUNNER_TEMP/scim-generic-venv"
+          "$RUNNER_TEMP/scim-generic-venv/bin/python" -m pip install --only-binary=:all: --require-hashes -r experiments/external/requirements-linux-py313.txt
+          "$RUNNER_TEMP/scim-generic-venv/bin/python" -m pip check
+          echo "SCIMABLE_PYTHON=$RUNNER_TEMP/scim-generic-venv/bin/python" >> "$GITHUB_ENV"
+      - name: Collect generic diagnostic evidence from installed gem
+        env:
+          SCIMABLE_GENERIC_OUTPUT: ${{ runner.temp }}/scim-generic-results
+        run: bash script/test-generic-external
+      - name: Retain actual results and HTTP trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generic-rfc-diagnostic-evidence
+          path: ${{ runner.temp }}/scim-generic-results/
+          if-no-files-found: warn
+          retention-days: 7
+  credential-db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_DB: scim_credentials_lab
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: scim_lab_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d scim_credentials_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: '35ba178f7297824729a824483be255f6897a2aac'
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - name: Install locked Rails laboratory dependencies
+        run: |
+          BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" BUNDLE_FROZEN=true bundle install --jobs 4
+          gem install --no-document pg -v 1.7.1
+      - name: SQLite durable credential tests
+        run: BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" bundle exec ruby -Ilib experiments/r7/credential_store_test.rb
+      - name: PostgreSQL durable credential tests
+        env:
+          SCIMABLE_CREDENTIAL_DATABASE_URL: postgresql://postgres:scim_lab_only@127.0.0.1:5432/scim_credentials_lab
+        run: |
+          rails_paths="$(BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+          GEM_PATH="$rails_paths" ruby -Ilib experiments/r7/credential_store_test.rb

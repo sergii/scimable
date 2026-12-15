@@ -1,0 +1,34 @@
+name: Alpha release evidence isolated preflight
+on:
+  push:
+    branches: [preflight/rc-alpha1-evidence]
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          ref: 'cf72eb5043f83f25c90814dbe1d711c0e5b8d86b'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: true
+      - name: Verify exact documentation-only candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'cf72eb5043f83f25c90814dbe1d711c0e5b8d86b'
+          git diff --check HEAD^ HEAD
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 3
+          test -z "$(git diff --name-only HEAD^ HEAD -- lib script test experiments .github scimable.gemspec README.md CHANGELOG.md SECURITY.md docs/integration)"
+          grep -F '55bd9b410c4f228cf883bbbb5ed9ab6711653b2325f8185dfe2174fbf5daa3c9' docs/security/rc-alpha1-evidence.md
+          grep -F 'NOT AUTHORIZED' docs/security/rc-alpha1-evidence.md
+          grep -F '../security/rc-alpha1-evidence.md' docs/roadmap/r5-release-readiness.md docs/roadmap/r6-closeout.md
+      - run: bundle exec rake test
+      - run: bash script/verify-package

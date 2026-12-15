@@ -1,0 +1,81 @@
+name: Patch B embedded integration preflight
+on:
+  push:
+    branches: [preflight/r6-patch-b]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgresql]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_PASSWORD: comparison_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      RAILS_ENV: test
+      MT_CPU: '2'
+      BUNDLE_FROZEN: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '3ba15f0b7e3105e24ade6967ce1559344b235d32'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: false
+      - name: Prepare isolated PostgreSQL-capable bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp experiments/scimitar/Gemfile "$RUNNER_TEMP/Gemfile"
+          cp experiments/scimitar/Gemfile.lock "$RUNNER_TEMP/Gemfile.lock"
+          printf '\ngem "pg", "1.7.1"\n' >> "$RUNNER_TEMP/Gemfile"
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile"
+          BUNDLE_FROZEN=false bundle lock
+          bundle install --jobs 4
+          echo "BUNDLE_GEMFILE=$RUNNER_TEMP/Gemfile" >> "$GITHUB_ENV"
+      - name: Syntax checks
+        run: |
+          find lib experiments/batch5 -name '*.rb' -print0 | xargs -0 -n1 -P2 ruby -c
+          bash -n script/test-batch5
+      - name: Prepare disposable PostgreSQL database
+        if: matrix.database == 'postgresql'
+        run: |
+          bundle exec ruby -rpg -e 'PG.connect("postgresql://postgres:comparison_only@127.0.0.1:5432/postgres").exec("CREATE DATABASE comparison_embedded")'
+          echo "SCIMABLE_BATCH3_DATABASE_URL=postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_embedded" >> "$GITHUB_ENV"
+      - name: Shared protocol and dedicated regression
+        run: |
+          bundle exec ruby -Ilib test/patch_application_test.rb
+          bundle exec ruby -Ilib test/capabilities_test.rb
+          bundle exec ruby -Ilib experiments/batch5/embedded_mode_test.rb
+      - name: Verify installed gem embedded acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          paths="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+          gem build scimable.gemspec --output "$work/scimable.gem"
+          mkdir -p "$work/host/experiments" "$work/host/examples/crmable"
+          cp -r experiments/{batch3,batch5} "$work/host/experiments/"
+          cp -r examples/crmable/rails "$work/host/examples/crmable/"
+          cd "$work/host"
+          unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+          export GEM_HOME="$work/installed" GEM_PATH="$work/installed:$paths"
+          gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+          ruby -rscimable -e 'abort "Unexpected installation" unless Gem.loaded_specs.fetch("scimable").full_gem_path.start_with?(ENV.fetch("GEM_HOME") + "/gems/")'
+          ruby experiments/batch5/embedded_mode_test.rb

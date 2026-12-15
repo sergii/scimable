@@ -3,6 +3,7 @@
 require "minitest/autorun"
 require "active_record"
 require "tmpdir"
+require "timeout"
 require "scimable/rails/credential_schema"
 require "scimable/rails/schema"
 require "scimable/rails/credential_store"
@@ -109,6 +110,50 @@ class CredentialStoreTest < Minitest::Test
         purpose: "static_bearer", key_version: "v1", fingerprint: "a" * 64, not_before: @now, expires_at: @now + 60)
     end
   end
+  def test_unconfigured_directory_cannot_issue
+    scope = Scimable::Scope.new(tenant_key: "tenant", directory_key: "unconfigured")
+    Directory.create!(**keys(scope))
+    Client.create!(**keys(scope), client_id: "client-unconfigured", actor_ref: "actor-u")
+    assert_raises(Scimable::Conflict) { issue(scope: scope, client_id: "client-unconfigured", actor_ref: "actor-u") }
+    assert_equal 0, Credential.count
+    assert_equal 0, Event.count
+  end
+
+  def parallel(count, &work)
+    ready, start = Queue.new, Queue.new
+    # Release the main thread's leased connection before starting the workers.
+    ActiveRecord::Base.connection_pool.release_connection
+    threads = count.times.map do |index|
+      Thread.new do
+        ready << true
+        start.pop
+        ActiveRecord::Base.connection_pool.with_connection { work.call(index) }
+      end
+    end
+    Timeout.timeout(20) do
+      count.times { ready.pop }
+      count.times { start << true }
+      threads.map(&:value)
+    end
+  ensure
+    threads&.each { |thread| thread.kill if thread.alive? }
+    threads&.each(&:join)
+  end
+
+  def test_parallel_enrollment_and_idempotent_revocation
+    issued = parallel(4) { issue }
+    tokens = issued.map(&:take_token!)
+    assert_equal 4, tokens.uniq.size
+    assert_equal 4, Credential.count
+    assert_equal 4, Event.where(operation: "create").count
+    tokens.each { |token| assert @store.verifier.call(token) }
+    first = issued.first
+    assert_equal [true] * 4, parallel(4) { revoke(first.credential_id) }
+    assert_equal 1, Event.where(operation: "revoke", credential_id: first.credential_id).count
+    assert_raises(Scimable::Unauthorized) { @store.verifier.call(tokens.first) }
+    tokens.drop(1).each { |token| assert @store.verifier.call(token) }
+  end
+
   def test_audit_failure_rolls_back_issuance_and_revocation
     Event.reject_write = true
     assert_raises(Scimable::Conflict) { issue }

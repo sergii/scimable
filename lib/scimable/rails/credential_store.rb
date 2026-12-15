@@ -25,6 +25,7 @@ module Scimable
         end
         @pool = directory.connection_pool
         @key_version = key_version.dup.freeze
+        @profiles = profiles
         @verifier = Enterprise::OpaqueCredentials.new(key: key, profiles: profiles, lookup: method(:lookup), clock: clock)
         @enrollment = Enterprise::StaticBearerEnrollment.new(verifier: @verifier, authorize: authorize,
           persist: method(:persist), revoke: method(:revoke), clock: clock)
@@ -96,12 +97,14 @@ module Scimable
         @pool.with_connection do |db|
           raise Forbidden, "Credential write requires outermost transaction" if db.transaction_open?
           completed = false
-          result = db.transaction do
-            @directory.unscoped.where(keys(scope)).lock(true).sole
-            binding = @client.unscoped.where(keys(scope).merge(client_id: client_id)).lock(true).sole
-            value = yield(binding, keys(scope).merge(client_id: client_id))
-            completed = true
-            value
+          result = @directory.uncached do
+            db.transaction do
+              @directory.unscoped.where(keys(scope)).lock(true).sole
+              binding = @client.unscoped.where(keys(scope).merge(client_id: client_id)).lock(true).sole
+              value = yield(binding, keys(scope).merge(client_id: client_id))
+              completed = true
+              value
+            end
           end
           raise Conflict, "Credential transaction rolled back" unless completed
           result
@@ -114,6 +117,12 @@ module Scimable
 
       def persist(scope:, client_id:, credential_id:, purpose:, fingerprint:, record:, operator_ref:)
         return false unless purpose == :static_bearer && record.scope.equal?(scope)
+        # Do not enroll an unusable credential for an unconfigured directory.
+        begin
+          @profiles.principal(scope: scope, actor_ref: record.actor_ref)
+        rescue Unauthorized
+          return false
+        end
         write(scope, client_id) do |client, binding|
           next false unless client.disabled_at.nil? && client.actor_ref == record.actor_ref
           row = @credential.unscoped.create!(binding.merge(credential_id: credential_id, purpose: purpose.to_s,

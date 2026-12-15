@@ -1,0 +1,90 @@
+name: Parity comparative acceptance
+on:
+  pull_request:
+    paths: ['experiments/comparison/**', '.github/workflows/parity-comparative-acceptance.yml', 'lib/**', 'experiments/scimitar/Gemfile*']
+  push:
+    branches: [main]
+    paths: ['experiments/comparison/**', '.github/workflows/parity-comparative-acceptance.yml', 'lib/**', 'experiments/scimitar/Gemfile*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgresql]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_PASSWORD: comparison_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      RAILS_ENV: test
+      COMPARISON_SUITE: parity
+      BUNDLE_FROZEN: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: false
+      - name: Prepare isolated PostgreSQL-capable bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p parity-results
+          cp experiments/scimitar/Gemfile "$RUNNER_TEMP/Gemfile"
+          cp experiments/scimitar/Gemfile.lock "$RUNNER_TEMP/Gemfile.lock"
+          printf '\ngem "pg", "1.7.1"\n' >> "$RUNNER_TEMP/Gemfile"
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile"
+          BUNDLE_FROZEN=false bundle lock
+          bundle install --jobs 4
+          cp "$RUNNER_TEMP/Gemfile.lock" parity-results/resolved.Gemfile.lock
+          echo "BUNDLE_GEMFILE=$RUNNER_TEMP/Gemfile" >> "$GITHUB_ENV"
+      - name: Prepare empty PostgreSQL databases
+        if: matrix.database == 'postgresql'
+        run: |
+          bundle exec ruby -rpg -e 'db = PG.connect("postgresql://postgres:comparison_only@127.0.0.1:5432/postgres"); %w[scimable scimitar scimitar_batch].each { |name| db.exec("CREATE DATABASE comparison_#{name}") }'
+      - name: Execute three configured profiles and render matrix
+        shell: bash
+        env:
+          COMPARISON_DATABASE: ${{ matrix.database }}
+        run: |
+          set -uo pipefail
+          rc=0
+          export COMPARISON_COMMIT="$(git rev-parse HEAD)"
+          run_profile() {
+            local provider="$1" profile="$2" name="$3" url=""
+            if [ "$COMPARISON_DATABASE" = postgresql ]; then
+              url="postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_$name"
+            fi
+            if [ -n "$url" ]; then export COMPARISON_DATABASE_URL="$url"; else unset COMPARISON_DATABASE_URL; fi
+            local args=()
+            if [ "$provider" = scimable ]; then args=(-Ilib); fi
+            COMPARISON_PROVIDER="$provider" COMPARISON_PROFILE="$profile" COMPARISON_OUTPUT="$PWD/parity-results/$name.json" bundle exec ruby "${args[@]}" experiments/comparison/run.rb || rc=1
+          }
+          run_profile scimable native scimable
+          run_profile scimitar native scimitar
+          run_profile scimitar batch-lookup scimitar_batch
+          ruby experiments/comparison/matrix.rb parity-results/scimable.json parity-results/scimitar.json parity-results/scimitar_batch.json | tee parity-results/matrix.md | tee -a "$GITHUB_STEP_SUMMARY" || rc=1
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parity-comparative-${{ matrix.database }}
+          path: parity-results/
+          if-no-files-found: warn
+          retention-days: 14

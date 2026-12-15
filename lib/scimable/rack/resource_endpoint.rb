@@ -135,6 +135,16 @@ module Scimable
         end
       end
 
+      def timestamp_metadata(row)
+        return {} unless row.key?(:timestamps)
+        values = row.fetch(:timestamps)
+        unless values.is_a?(Hash) && values.keys.sort == %i[created lastModified].sort &&
+            values.values.all? { |value| Protocol::ValueValidator.date_time?(value) }
+          raise TypeError, "Invalid adapter timestamps"
+        end
+        values
+      end
+
       def generic_patch_response(id, collection, projection, env, principal, shared_transaction: nil)
         echoed_group_id = id if resource_type == :group && principal.compatibility_profile == :okta
         mutation = @patch_engine.prepare(raw: read_raw_body(env), echoed_group_id: echoed_group_id)

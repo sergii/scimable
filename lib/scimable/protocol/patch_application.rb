@@ -398,8 +398,19 @@ module Scimable
                 check_budget!
               end
               normalize_primary!(parent, items, matches.map { |index| items[index] })
+            elsif verb == :add
+              fail!("invalidValue") unless input.is_a?(Hash) && !input.empty?
+              replacement = parent.merge(multiValued: false)
+              matches.each do |index|
+                proposed = canonical(replacement, input)
+                items[index] = merge_complex(parent, items[index], proposed)
+                ValueValidator.validate!(descriptor: replacement, value: items[index])
+                check_budget!
+              end
+              if input.any? { |name, value| name.casecmp?("primary") && value.equal?(true) }
+                normalize_primary!(parent, items, matches.map { |index| items[index] })
+              end
             else
-              # Whole selected-record add still requires an explicit contract.
               fail!("invalidPath")
             end
             ValueValidator.validate!(descriptor: parent, value: items)

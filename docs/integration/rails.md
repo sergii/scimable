@@ -248,8 +248,8 @@ authorization separate.
   `displayName`, direct User `members`. Explicit User mappings may additionally
   store `externalId` in a nullable string/text column and bounded profile
   attributes in a mapped JSON column; the generated schema and `dedicated`
-  helper do not enable these mappings. Enterprise extension persistence,
-  nested groups, custom HTTP resources and implicit host account linking are
+  helper do not enable these mappings. Enterprise and custom extensions require separate explicit mappings (below).
+  Nested groups, custom HTTP resources and implicit host account linking are
   not supported by the reference Rails storage.
 * Scoped IDs and case-folded user names are unique per directory. Duplicate Group
   display names are permitted. Memberships have composite foreign keys to both
@@ -456,3 +456,76 @@ under the documented atomic storage contract; `replay` is lookup-only. Tests
 cover both SQLite and PostgreSQL, including competing enrollment, rollback,
 receipt integrity, authorization, conditional updates and original receipts
 for deleted resources. The reference implementation is not a production audit.
+
+### Opt-in enterprise User persistence (Patch A)
+
+The explicit User mapping may include `enterprise: :scim_enterprise, manager_id: :scim_manager_id` together. The host supplies a non-null JSON/JSONB column for the supported enterprise string attributes and a nullable string/text manager ID column with a composite foreign key `[tenant_key, directory_key, scim_manager_id]` referencing `[tenant_key, directory_key, scim_id]` on the User table. Use a restrictive (non-cascading) foreign key and a scope+manager index for production workloads. Do not persist transport URLs or fetch remote references. The generated dedicated schema remains unchanged. Explicit mapping enables EnterpriseUser schema discovery and bounded CRUD/PATCH. Manager assignment is scoped, must reference an existing distinct user, and deletion of a referenced manager is rejected until references are removed. This prevents implicit mutations of other Users without corresponding mutation events. Generic enterprise/profile filters, automatic cycle resolution and arbitrary custom schema persistence are separate work. No general PATCH/filter flag promotion.
+
+### Opt-in custom User extensions (Patch A)
+
+Use `Protocol::SchemaDefinition.define` to declare a custom schema and map it with `extensions: :scim_extensions, extension_schemas: [descriptor]` on the User resource. Provide a non-null JSON/JSONB column. Discovery, create/replace/read, URN-qualified projection and generic PATCH share the registered descriptor. The bounded executable subset accepts optional read-write/default-returned attributes without uniqueness constraints: primitive values (not references), and one level of complex attributes. Unsupported descriptor characteristics fail at configuration, rather than silently accepting metadata-only fields. Custom extension namespaces may reuse core attribute names without overriding core fields. Unknown keys and invalid values fail closed. This does not add arbitrary custom resources, custom extension queries, reference resolution or write-only/immutable/required extension semantics. Empty optional extensions are removed on persistence. Existing generated tables are unchanged.
+
+### Bounded document filters (Patch A)
+
+An optional User mapping keyword `document_filter_limit: 100` (integer 1..500; default nil) enables the existing schema-bound evaluator for persisted profile, enterprise and custom extension paths on small directories. Existing mapped scalar/relationship SQL filters stay unchanged. A mixed expression uses the same canonical evaluator for all mapped operands; value paths correlate on the same item. Unsupported paths are rejected, and oversized scopes return SCIM tooMany rather than partial results. Counts and pages are computed over the complete bounded scoped match set. This intentionally materializes a bounded directory under the existing directory lock; it is not a scalable JSON indexing solution. R6.12 must evaluate SQL/indexed alternatives and budgets before production use. General filter advertisement remains conservative.
+
+### Custom resource types (bounded)
+
+Register a core schema and a host-owned model explicitly:
+
+```ruby
+device_schema = Scimable::Protocol::SchemaDefinition.define(
+  id: "urn:example:scim:schemas:core:2.0:Device", name: "Device"
+) do |s|
+  s.attribute "displayName", required: true
+  s.attribute "enabled", type: "boolean"
+end
+
+config.custom_resource "Device", endpoint: "/Devices", schema: device_schema,
+  model: Scim::Device, document: :scim_document, document_filter_limit: 100
+```
+
+The table must have non-null tenant_key, directory_key, scim_id and JSON/JSONB
+document columns, a scoped unique index on the ID and a scoped directory foreign
+key. It must share the same connection pool as the dedicated models. Policies
+receive the registered resource name as resource_type (e.g. "Device").
+CRUD, PATCH, discovery, projection and bounded document filters use the shared
+protocol and transaction contracts. Custom resource extensions, references,
+non-read-write attributes, uniqueness policies, Bulk, ETags and sorting are not
+enabled by this mapping. No migrations or business models are generated.
+
+### Explicit lifecycle configuration
+
+```ruby
+config.lifecycle :users,
+  created: :scim_created_at,
+  modified: :scim_modified_at,
+  map_write: ->(operation:, profile:, **) {
+    operation == :create ? profile.merge("title" => "Verified") : profile
+  },
+  after_write: ->(scope:, resource_type:, operation:, resource_id:) {
+    # Insert an application outbox record on the same database connection.
+    true
+  }
+```
+
+Timestamp mapping requires two distinct non-null datetime columns, with an
+application-owned migration/backfill for existing rows. The mapped timestamps
+are server managed, included in response metadata, and cannot be PATCHed.
+Direct writes update lastModified on mapped content changes, including group
+membership changes made through the Group endpoint. Indirect projection
+changes (for example, a User's groups following a Group write) do not update
+the other resource's timestamp. Use the existing version contract for
+representation validation.
+
+The map_write hook is deliberately limited to the User profile mapping. It
+receives a detached canonical profile and must return a complete valid profile.
+Identity, active status, references, and memberships are not hook outputs.
+after_write runs for successful direct create/replace/patch/remove attempts
+(including no-op writes) within the directory transaction, after persistence
+and before response commit. It must return exactly true; rejection or an
+exception rolls back writes on that connection. No network calls, external
+side effects or nested SCIM operations inside hooks; use a transactional outbox.
+The host owns hook code, its authorization semantics, and its connection choice.
+Use :users, :groups, or a registered custom resource name for after_write and
+timestamps. No generic custom mutability or arbitrary model callbacks are added.

@@ -109,7 +109,9 @@ module Scimable
       def resource(row, collection, expected_id: nil, exclude: false)
         validate_row(row, expected_id: expected_id)
         row = row.except(:external_id) unless @external_ids
-        Wire.resource(row, exclude_members: exclude, collection_path: collection)
+        doc = Wire.resource(row, exclude_members: exclude, collection_path: collection)
+        doc[:meta] = doc.fetch(:meta).merge(timestamp_metadata(row))
+        doc
       end
 
     end

@@ -46,3 +46,13 @@ Dedicated remains the default; embedded opt-in uses same schema and protocol eng
 ## Release and security
 
 R5.5 remains partial. Independent review, live cross-directory and revocation, real Entra, toolchain/experimental lock triage, owner support policy, verified private disclosure, protected refs/environment, publisher ownership and explicit publication approval remain open. R6 does not close any of these. R5.6 rehearsal passed on main; no released gem.
+
+## Cumulative delivery plan
+
+Patch A combines R6.5-R6.11 in one candidate branch and one eventual PR. First establish the native parity witness; then implement shared mapping/schema execution, enterprise persistence, custom extensions and resources, query/PATCH and hooks. Separate logical commits and preflight evidence, no PR until all agreed gates pass. Patch B covers R6.14-R6.17, Patch C covers R6.12/R6.18-R6.19, Patch D evaluates R6.13. This grouping does not mark any unimplemented functionality complete.
+
+### Patch A preflight checkpoint (2026-12-15)
+
+Candidate `688d31947fc22b96cc92b11995481302758a3b01`, independently checked out by [preflight 49430960695](https://github.com/sergii/scimable/actions/runs/49430960695): SQLite and PostgreSQL passed. Across both jobs, 142 test executions, 2,054 assertions, zero failures/errors/skips; includes repeated Batch 3 fixtures and protocol tests, not 142 distinct contracts. Comparative matrix: Scimable 54/54, Scimitar 2.15.0 native 48/54, batch resolver 50/54 (27 scenarios per database, three profiles). Baseline Scimable 34/54. Both custom resource cases and lifecycle/timestamp cases now pass on Scimable. These are configured fixture results, not general RFC compliance, performance measurements, or independent security certification.
+
+R6.5-11 bounded checkpoint passed; permanent source/installed-gem acceptance and complete PR CI remain required before merge. Limitations: custom executable schemas read-write only; no custom reference/uniqueness policy; explicit document filters are bounded to 500 scoped rows; custom resource extensions, Bulk, ETags and sorting disabled; lifecycle mapping limited to User profile; direct timestamp changes only, no indirect projection propagation. General discovery flags remain conservative. R5 release and security blockers are unchanged. No gem publication.

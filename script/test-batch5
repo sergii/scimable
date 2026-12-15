@@ -29,6 +29,8 @@ run embedded-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/b
 run embedded-pg ruby -Ilib experiments/batch5/embedded_mode_test.rb
 run shared-modes-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/shared_modes_test.rb
 run shared-modes-pg ruby -Ilib experiments/batch5/shared_modes_test.rb
+run immutable-profile-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/immutable_profile_test.rb
+run immutable-profile-pg ruby -Ilib experiments/batch5/immutable_profile_test.rb
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 paths="$(ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
@@ -60,4 +62,6 @@ run installed-embedded-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experimen
 run installed-embedded-pg ruby experiments/batch5/embedded_mode_test.rb
 run installed-shared-modes-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/shared_modes_test.rb
 run installed-shared-modes-pg ruby experiments/batch5/shared_modes_test.rb
+run installed-immutable-profile-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/immutable_profile_test.rb
+run installed-immutable-profile-pg ruby experiments/batch5/immutable_profile_test.rb
 printf 'Batch 5 bounded local acceptance: %s\n' "$logs"

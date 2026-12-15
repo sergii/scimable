@@ -53,7 +53,7 @@ module Scimable
       SCOPE_COLUMNS = %w[tenant_key directory_key].freeze
       MAX_MEMBERS = Protocol::GroupWire::MAX_MEMBERS
       MAX_PAGE_MEMBERS = 10_000
-      def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil, custom_resources: [], lifecycle: {})
+      def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil, custom_resources: [], lifecycle: {}, immutable_profile_attributes: [])
         @directory, @membership, @users, @groups = directory, membership, users, groups
         raise ArgumentError, "Invalid deprovision guard" unless deprovision_guard.nil? || deprovision_guard.respond_to?(:call)
         @deprovision_guard = deprovision_guard
@@ -61,6 +61,12 @@ module Scimable
         @custom_resources = custom_resources.to_h { |r| [r.contract.name, r] }.freeze
         raise ArgumentError, "Duplicate custom resource" unless @custom_resources.size == custom_resources.size
         @lifecycle = lifecycle.dup.freeze
+        supported = users.profile ? Protocol::UserProfileAttributes::STRINGS : users.profile_columns.keys & Protocol::UserProfileAttributes::STRINGS
+        unless immutable_profile_attributes.is_a?(Array) && immutable_profile_attributes.uniq == immutable_profile_attributes &&
+            (immutable_profile_attributes - supported).empty?
+          raise ArgumentError, "Immutable attributes must be mapped scalar User profile fields"
+        end
+        @immutable_profile_attributes = immutable_profile_attributes.map { |name| name.dup.freeze }.freeze
         mappings = { users: users, groups: groups }.merge(@custom_resources)
         unless (@lifecycle.keys - mappings.keys).empty? && @lifecycle.values.all? { |v| v.instance_of?(Lifecycle) }
           raise ArgumentError, "Unknown lifecycle resource"
@@ -89,7 +95,7 @@ module Scimable
         adapter = ->(**args) { call(kind, **args) }
         options = { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
           filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
-        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: @users.profile_enabled?, mapped_profile_paths: (@users.profile_columns.keys unless @users.profile_columns.empty?), enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas) if kind == :users
+        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: @users.profile_enabled?, mapped_profile_paths: (@users.profile_columns.keys unless @users.profile_columns.empty?), enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas, immutable_profile_attributes: @immutable_profile_attributes) if kind == :users
         options
       end
 
@@ -574,7 +580,24 @@ module Scimable
         else
           group_change(keys, old, op, id, payload)
         end
-        proposed = map_user_profile(keys, op, id, proposed) if r.kind == :users
+        if r.kind == :users
+          # PUT omission preserves assigned immutable fields. PATCH is checked by
+          # the mount registry per operation, then again after trusted mapping.
+          if op == :replace && old
+            @immutable_profile_attributes.each do |name|
+              key = UserData::ROOT.fetch(name)
+              proposed[key] = old[key] if !payload.key?(key) && old.key?(key)
+            end
+          end
+          proposed = map_user_profile(keys, op, id, proposed)
+          if old
+            @immutable_profile_attributes.each do |name|
+              key = UserData::ROOT.fetch(name)
+              next if old[key].nil? || proposed[key] == old[key]
+              raise Protocol::WireError.new("Immutable profile attribute", scim_type: "mutability")
+            end
+          end
+        end
         name = proposed.fetch(label(r))
         raise InvalidRequest unless name.is_a?(String) && name.valid_encoding? && !name.strip.empty? && name.bytesize <= 1024 && !name.match?(/[[:cntrl:]]/)
         attrs = { r.label => name, r.folded_label => fold(name) }

@@ -10,7 +10,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false, custom_extensions: [], mapped_profile_paths: nil)
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false, custom_extensions: [], mapped_profile_paths: nil, immutable_profile_attributes: [])
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active, ignore_okta_create_password].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -28,6 +28,13 @@ module Scimable
           end
         end
         @mapped_profile_paths = mapped_profile_paths&.map { |path| path.dup.freeze }&.freeze
+        unless immutable_profile_attributes.is_a?(Array) && immutable_profile_attributes.uniq == immutable_profile_attributes &&
+            (immutable_profile_attributes - Protocol::UserProfileAttributes::STRINGS).empty? &&
+            (immutable_profile_attributes.empty? || (profile_attributes && patch_adapter && unit_of_work &&
+              (!mapped_profile_paths || (immutable_profile_attributes - mapped_profile_paths).empty?)))
+          raise ArgumentError, "Immutable profile attributes require mapped transactional storage and generic PATCH"
+        end
+        @immutable_profile_attributes = immutable_profile_attributes.map { |name| name.dup.freeze }.freeze
         @custom_extensions = Protocol::CustomExtensions.new(custom_extensions)
         raise ArgumentError, "Custom extensions require a generic PATCH adapter" unless @custom_extensions.empty? || patch_adapter
         @ignore_okta_create_password = ignore_okta_create_password
@@ -37,7 +44,7 @@ module Scimable
       end
 
       def discovery_options
-        @options.merge(mapped_profile_paths: @mapped_profile_paths, custom_extensions: @custom_extensions.schemas, groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
+        @options.merge(immutable_profile_attributes: @immutable_profile_attributes, mapped_profile_paths: @mapped_profile_paths, custom_extensions: @custom_extensions.schemas, groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
       end
 
       # Explicit cycle strategy must re-check the complete resolved create
@@ -78,6 +85,12 @@ module Scimable
           reject_group_patch(body) if @groups_path && operation == :patch
           body, extensions = @custom_extensions.split(body) unless operation == :patch
           validate_mapped_profile!(body) if @mapped_profile_paths && operation != :patch
+          if operation == :replace && !@immutable_profile_attributes.empty?
+            explicit = Protocol::UserProfileAttributes.canonical(body, @immutable_profile_attributes, strict: false)
+            if explicit.any? { |name, value| Protocol::UserProfileAttributes.normalize(name, value).nil? }
+              Wire.fail_wire("Immutable profile attribute cannot be explicitly cleared", "mutability")
+            end
+          end
           payload = if operation == :patch
             Wire.patch(body, expected_id: id, reference_root: collection, **@options,
               accept_string_active: %i[legacy entra_id].include?(principal.compatibility_profile))

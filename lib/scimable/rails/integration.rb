@@ -14,7 +14,7 @@ module Scimable
     class Configuration
       attr_reader :storage, :integration_mode
 
-      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil, deprovision_guard: nil, mutation_journal: nil, scale: false, cursor_codec: nil, authorize_bulk: nil, ignore_okta_create_password: false, integration_mode: :dedicated)
+      def initialize(authentication:, authorize:, authorize_discovery:, directory:, membership:, on_error: nil, deprovision_guard: nil, mutation_journal: nil, scale: false, cursor_codec: nil, authorize_bulk: nil, ignore_okta_create_password: false, integration_mode: :dedicated, immutable_profile_attributes: [])
         unless authentication.instance_of?(Authentication) && [authorize, authorize_discovery].all? { |p| p.respond_to?(:call) }
           raise ArgumentError, "Explicit authentication and authorization are required"
         end
@@ -23,6 +23,10 @@ module Scimable
           raise ArgumentError, "Embedded mode requires an explicit deprovision guard"
         end
         @integration_mode = integration_mode
+        unless immutable_profile_attributes.is_a?(Array) && immutable_profile_attributes.all? { |name| Protocol::UserProfileAttributes::STRINGS.include?(name) } && immutable_profile_attributes.uniq == immutable_profile_attributes
+          raise ArgumentError, "Invalid immutable profile attributes"
+        end
+        @immutable_profile_attributes = immutable_profile_attributes.map { |name| name.dup.freeze }.freeze
         @authentication = authentication
         @authorize = authorize
         @authorize_discovery = authorize_discovery
@@ -83,7 +87,7 @@ module Scimable
         raise ArgumentError, "Both User and Group mappings are required" unless %i[users groups].all? { |kind| @resources.key?(kind) }
         storage_class = integration_mode == :embedded ? EmbeddedStorage : Storage
         @storage = storage_class.new(directory: @directory, membership: @membership,
-          users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard, custom_resources: @custom_resources.values, lifecycle: @lifecycle)
+          users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard, custom_resources: @custom_resources.values, lifecycle: @lifecycle, immutable_profile_attributes: @immutable_profile_attributes)
         @storage.verify!
         @resources.freeze
         @custom_resources.freeze

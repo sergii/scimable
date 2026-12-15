@@ -86,7 +86,9 @@ module Scimable
         return attrs unless @users.fetch(:profile_attributes)
 
         profile = Protocol::UserProfileAttributes
-        attrs += profile::STRINGS.map { |name| attribute(name) }
+        attrs += profile::STRINGS.map do |name|
+          attribute(name, mutability: @users.fetch(:immutable_profile_attributes, []).include?(name) ? "immutable" : "readWrite")
+        end
         attrs << attribute("name", type: "complex", subAttributes: profile::NAME_FIELDS.map { |name| attribute(name) })
         profile::COLLECTIONS.each do |name|
           attrs << attribute(name, type: "complex", multi: true, subAttributes: [attribute("value", required: true),

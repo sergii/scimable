@@ -1,0 +1,144 @@
+# frozen_string_literal: true
+
+require "active_record"
+require "scimable/enterprise"
+
+module Scimable
+  module RailsIntegration
+    # Opt-in reference repository for the dedicated, generated credential tables.
+    # Host owns operator authorization, client creation/disable and key custody.
+    # Always read current primary state; never cache positive authentication.
+    class CredentialStore
+      SC = %w[tenant_key directory_key].freeze
+      CLIENT = (SC + ["client_id"]).freeze
+      CREDENTIAL = (CLIENT + ["credential_id"]).freeze
+
+      attr_reader :verifier, :enrollment
+
+      def initialize(directory:, client:, credential:, event:, key:, key_version:, profiles:, authorize:, clock: -> { Time.now.to_i })
+        @directory, @client, @credential, @event = directory, client, credential, event
+        @models = [directory, client, credential, event]
+        unless @models.all? { |m| m.is_a?(Class) && m < ::ActiveRecord::Base } &&
+            @models.map(&:table_name) == %w[scim_directories scim_provisioning_clients scim_client_credentials scim_credential_events] &&
+            key_version.is_a?(String) && AuthenticatedPrincipal::ACTOR_REFERENCE.match?(key_version)
+          raise ArgumentError, "Invalid credential repository configuration"
+        end
+        @pool = directory.connection_pool
+        @key_version = key_version.dup.freeze
+        @verifier = Enterprise::OpaqueCredentials.new(key: key, profiles: profiles, lookup: method(:lookup), clock: clock)
+        @enrollment = Enterprise::StaticBearerEnrollment.new(verifier: @verifier, authorize: authorize,
+          persist: method(:persist), revoke: method(:revoke), clock: clock)
+        verify!
+      end
+
+      def inspect = "#<Scimable::RailsIntegration::CredentialStore [redacted]>"
+
+      def verify!
+        primary!
+        @pool.with_connection do |db|
+          raise ArgumentError, "Unsupported credential database" unless %w[PostgreSQL SQLite].include?(db.adapter_name)
+          raise ArgumentError, "SQLite foreign keys disabled" if db.adapter_name == "SQLite" && db.select_value("PRAGMA foreign_keys").to_i != 1
+          { @directory => SC, @client => CLIENT + %w[actor_ref], @credential => CREDENTIAL + %w[purpose key_version fingerprint not_before expires_at],
+            @event => CREDENTIAL + %w[event_id operation operator_ref occurred_at] }.each do |m, columns|
+            raise ArgumentError, "Missing required credential columns" unless columns.all? { |c| m.columns_hash[c] && !m.columns_hash[c].null }
+          end
+          { @client => %w[disabled_at], @credential => %w[revoked_at] }.each do |m, columns|
+            raise ArgumentError, "Missing nullable lifecycle column" unless columns.all? { |c| m.columns_hash[c]&.null }
+          end
+          [[@directory, SC], [@client, CLIENT], [@client, ["client_id"]], [@credential, CREDENTIAL],
+            [@credential, ["credential_id"]], [@credential, %w[key_version fingerprint]], [@event, ["event_id"]]].each do |m, columns|
+            raise ArgumentError, "Missing unique credential index" unless db.indexes(m.table_name).any? { |i| i.unique && i.where.nil? && i.columns == columns }
+          end
+          [[@client, @directory, SC], [@credential, @client, CLIENT], [@event, @credential, CREDENTIAL]].each do |m, parent, columns|
+            unless db.foreign_keys(m.table_name).any? { |fk| fk.to_table == parent.table_name && Array(fk.column) == columns &&
+                Array(fk.primary_key) == columns && [nil, :restrict, :no_action].include?(fk.on_delete) && [nil, :restrict, :no_action].include?(fk.on_update) }
+              raise ArgumentError, "Missing restrictive scoped credential foreign key"
+            end
+          end
+        end
+        true
+      end
+
+      private
+
+      def primary!
+        unless ::ActiveRecord::Base.current_role == ::ActiveRecord.writing_role &&
+            @models.all? { |m| m.connection_pool.equal?(@pool) }
+          raise Forbidden, "Credential repository requires the configured primary connection"
+        end
+      end
+
+      def keys(scope)
+        raise InvalidScope unless scope.instance_of?(Scope)
+        { tenant_key: scope.tenant_key, directory_key: scope.directory_key }
+      end
+
+      def lookup(fingerprint)
+        primary!
+        @pool.with_connection do |db|
+          raise Forbidden, "Credential verification requires current durable state" if db.transaction_open?
+          @credential.uncached do
+            # One current-state query binds the secret to its enabled client.
+            row = @credential.unscoped.joins("INNER JOIN scim_provisioning_clients ON scim_provisioning_clients.tenant_key = scim_client_credentials.tenant_key AND scim_provisioning_clients.directory_key = scim_client_credentials.directory_key AND scim_provisioning_clients.client_id = scim_client_credentials.client_id")
+              .where(scim_client_credentials: { key_version: @key_version, fingerprint: fingerprint, purpose: "static_bearer" },
+                scim_provisioning_clients: { disabled_at: nil })
+              .select("scim_client_credentials.*", "scim_provisioning_clients.actor_ref AS bound_actor_ref").first
+            if row
+              Enterprise::OpaqueCredentials::Record.new(scope: Scope.new(tenant_key: row.tenant_key, directory_key: row.directory_key),
+                actor_ref: row.bound_actor_ref, not_before: row.not_before, expires_at: row.expires_at, revoked_at: row.revoked_at)
+            end
+          end
+        end
+      end
+
+      def write(scope, client_id)
+        primary!
+        @pool.with_connection do |db|
+          raise Forbidden, "Credential write requires outermost transaction" if db.transaction_open?
+          completed = false
+          result = db.transaction do
+            @directory.unscoped.where(keys(scope)).lock(true).sole
+            binding = @client.unscoped.where(keys(scope).merge(client_id: client_id)).lock(true).sole
+            value = yield(binding, keys(scope).merge(client_id: client_id))
+            completed = true
+            value
+          end
+          raise Conflict, "Credential transaction rolled back" unless completed
+          result
+        end
+      rescue ::ActiveRecord::RecordNotFound
+        false
+      rescue ::ActiveRecord::RecordNotUnique, ::ActiveRecord::InvalidForeignKey, ::ActiveRecord::RecordInvalid
+        raise Conflict, "Credential persistence rejected"
+      end
+
+      def persist(scope:, client_id:, credential_id:, purpose:, fingerprint:, record:, operator_ref:)
+        return false unless purpose == :static_bearer && record.scope.equal?(scope)
+        write(scope, client_id) do |client, binding|
+          next false unless client.disabled_at.nil? && client.actor_ref == record.actor_ref
+          @credential.unscoped.create!(binding.merge(credential_id: credential_id, purpose: purpose.to_s,
+            key_version: @key_version, fingerprint: fingerprint, not_before: record.not_before, expires_at: record.expires_at))
+          audit!(binding, credential_id, "create", operator_ref, record.not_before)
+          true
+        end
+      end
+
+      def revoke(scope:, client_id:, credential_id:, purpose:, revoked_at:, operator_ref:)
+        return false unless purpose == :static_bearer
+        write(scope, client_id) do |_, binding|
+          row = @credential.unscoped.where(binding.merge(credential_id: credential_id, purpose: purpose.to_s)).lock(true).sole
+          if row.revoked_at.nil?
+            row.update!(revoked_at: revoked_at)
+            audit!(binding, credential_id, "revoke", operator_ref, revoked_at)
+          end
+          true
+        end
+      end
+
+      def audit!(binding, credential_id, operation, operator_ref, at)
+        @event.unscoped.create!(binding.merge(credential_id: credential_id, event_id: SecureRandom.uuid,
+          operation: operation, operator_ref: operator_ref, occurred_at: at))
+      end
+    end
+  end
+end

@@ -614,3 +614,16 @@ External writers and other mounts must enforce equivalent policy; this is not
 a database-level constraint. Do not mount conflicting policies on the same
 records. Arbitrary nested/collection/extension mutability and write-only,
 returned and uniqueness policies remain unsupported.
+
+
+## Experimental managed static bearer credentials (R7)
+
+For dedicated generated storage only. Existing host-owned verifiers remain supported. After the base install, run `bin/rails generate scimable:credentials` and `bin/rails db:migrate`. This adds app-owned `Scim::ProvisioningClient`, `Scim::ClientCredential` and `Scim::CredentialEvent` models; it does not create any clients, credentials or routes.
+
+Configure `Scimable::RailsIntegration::CredentialStore` with those models, `Scim::Directory`, a separately protected random HMAC key (at least 32 bytes), its version, `Enterprise::DirectoryProfiles`, and an explicit operator authorization callable. Keep the key stable while any corresponding credentials are in use; key rotation is not implemented. Set `Rails.application.config.x.scimable_credential_store` and `config.x.scimable_credential_operator` (a trusted callable returning an authenticated operator reference). Do not authorize an operator from a supplied environment string. Create the directory and its client explicitly through reviewed host administration, including its actor reference. Mount using `Authentication.new(verify: store.verifier)` and separate operation/discovery authorization as before.
+
+    bin/rails scimable:credentials:create TENANT=tenant-a DIRECTORY=okta CLIENT_ID=client-a ACTOR_REF=provisioner EXPIRES_AT=UNIX_EPOCH_SECONDS
+    bin/rails scimable:credentials:revoke TENANT=tenant-a DIRECTORY=okta CLIENT_ID=client-a CREDENTIAL_ID=PUBLIC_ID
+    bin/rails scimable:doctor
+
+Create emits the secret once to stdout; use only a protected operator terminal, not CI logs, shell tracing, shared transcripts or command-line arguments containing the token. Configure the Okta test app with the HTTPS SCIM base URL and bearer secret; test connection and sandbox provisioning. Revoke and confirm the next request fails authentication. Expiry is mandatory (maximum 90 days); overlapping credentials may be explicitly created and individually revoked. Client disable invalidates credentials on subsequent requests. The repository requires a primary connection, scoped foreign keys, unique indexes and outermost credential transactions; the audit event is written in the same transaction. Do not use with a stale read replica or custom writers that bypass the locking and immutability convention. No credential rotation task, OAuth token endpoint, Basic, WIF or production readiness is claimed. Live Okta quickstart verification remains open.

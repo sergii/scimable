@@ -10,3 +10,7 @@ Status: candidate, not alpha-ready. Based on proposed RFC 0041. This increment d
 - A6: run disposable Ruby compatibility probes with explicit temporary gemspec requirement override on 3.3/3.4 only; committed gemspec and locks stay unchanged. Record dependency/runtime failures, not support promises.
 
 No OAuth endpoint, WIF, Basic, live provider, deployment or publishing changes. Follow-up: durable credential repository with migrations and real concurrency/rollback tests; create/revoke CLI; quickstart; choose active-removal policy for Rails after host authorization evidence; obtain independent filter coverage before enabling discovery.
+
+## A.2 candidate
+
+Adds opt-in dedicated Rails credential tables, scoped client/credential and metadata audit records, primary-state lookup, explicit enrollment/revocation tasks and an integration guide. The generated store is a bounded experimental reference, not universal authentication storage. Existing installs are unchanged until the separate generator and migration run. Fix doctor task by explicitly loading routes before reading the built configuration. Test both databases, rollback, invalid bindings and fresh installed CLI; real provider acceptance and independent filter evidence remain open.

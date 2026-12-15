@@ -29,6 +29,10 @@ module Scimable
 
         def inspect = "#<Scimable::Enterprise::StaticBearerEnrollment::Issued [redacted]>"
         alias to_s inspect
+        def as_json(*) = raise(InvalidRequest, "Credential secret is not serializable")
+        def to_json(*) = raise(InvalidRequest, "Credential secret is not serializable")
+        def marshal_dump = raise(InvalidRequest, "Credential secret is not serializable")
+        def initialize_copy(*) = raise(InvalidRequest, "Credential secret is not copyable")
       end
 
       def initialize(verifier:, authorize:, persist:, revoke:, clock: -> { Time.now.to_i }, max_lifetime: MAX_LIFETIME)

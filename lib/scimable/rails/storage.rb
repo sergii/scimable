@@ -373,6 +373,7 @@ module Scimable
       def mapped_profile_changes(r, wire)
         values = {}
         wire.each do |top, value|
+          next if value.nil?
           if top == "name"
             value.each { |child, item| values["name.#{child}"] = item }
           else

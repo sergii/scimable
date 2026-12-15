@@ -80,6 +80,7 @@ module Scimable
 
       def build(mount_path:, route_scope: nil)
         raise ArgumentError, "Invalid mount path" unless mount_path.is_a?(String) && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(mount_path)
+        raise ArgumentError, "Both User and Group mappings are required" unless %i[users groups].all? { |kind| @resources.key?(kind) }
         storage_class = integration_mode == :embedded ? EmbeddedStorage : Storage
         @storage = storage_class.new(directory: @directory, membership: @membership,
           users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard, custom_resources: @custom_resources.values, lifecycle: @lifecycle)
@@ -99,6 +100,9 @@ module Scimable
     # Convention mapping for the generated dedicated tables. Explicit model
     # classes and all credential/policy collaborators remain host-owned.
     def self.dedicated(users:, groups:, **options)
+      if options.key?(:integration_mode) && options[:integration_mode] != :dedicated
+        raise ArgumentError, "Dedicated helper requires dedicated mode"
+      end
       configure(**options, integration_mode: :dedicated) do |config|
         config.resource :users, model: users, label: :user_name, folded_label: :name_key, active: :active
         config.resource :groups, model: groups, label: :display_name, folded_label: :name_key

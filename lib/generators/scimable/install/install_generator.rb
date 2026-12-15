@@ -8,12 +8,23 @@ module Scimable
     class InstallGenerator < ::Rails::Generators::Base
       namespace "scimable:install"
       include ::Rails::Generators::Migration
+      class_option :mode, type: :string, default: "dedicated", desc: "dedicated or embedded"
 
       def self.next_migration_number(dirname)
         ::ActiveRecord::Generators::Base.next_migration_number(dirname)
       end
 
       def install_files
+        unless %w[dedicated embedded].include?(options[:mode])
+          raise ::Thor::Error, "Expected --mode=dedicated or --mode=embedded"
+        end
+        if options[:mode] == "embedded"
+          install_embedded
+          return
+        end
+        if File.exist?(File.join(destination_root, "config/scimable/embedded.md"))
+          raise ::Thor::Error, "Embedded layout exists; explicit data migration required. No files changed."
+        end
         models = %w[Directory User Group Membership].to_h do |kind|
           path = "app/models/scim/#{kind.underscore}.rb"
           table = "scim_#{kind.underscore.pluralize}"
@@ -51,6 +62,42 @@ module Scimable
       end
 
       private
+
+      def install_embedded
+        initializer = File.join(destination_root, "config/initializers/scimable.rb")
+        guide = File.join(destination_root, "config/scimable/embedded.md")
+        expected = <<~RUBY_CODE
+          # Embedded integration is explicit; no routes or credentials are installed.
+          require "scimable/rails/engine"
+          # Build a mount with integration_mode: :embedded using existing scoped models.
+          # See config/scimable/embedded.md for the required migration inventory.
+        RUBY_CODE
+        dedicated_layout = File.exist?(File.join(destination_root, "app/models/scim")) ||
+          File.exist?(File.join(destination_root, "app/models/scim.rb")) ||
+          %w[directory user group membership].any? { |name| File.exist?(File.join(destination_root, "app/models/scim_#{name}.rb")) } ||
+          Dir.glob(File.join(destination_root, "db/migrate/*_install_scimable.rb")).any?
+        if dedicated_layout || (File.exist?(initializer) && (!File.file?(initializer) || File.read(initializer) != expected)) ||
+            (File.exist?(guide) && !File.file?(guide))
+          raise ::Thor::Error, "Existing SCIM layout or initializer; review an explicit migration. No files changed."
+        end
+        create_file "config/initializers/scimable.rb", expected
+        create_file "config/scimable/embedded.md", <<~GUIDE
+          # Embedded integration inventory
+
+          No business models, routes, tokens or tables are generated.
+
+          1. Select directory-owned user and group assignment models (never a shared login).
+          2. Add/backfill tenant_key, directory_key, a stable string SCIM ID and folded label.
+          3. Add scoped unique IDs and a scoped unique folded user label; enforce composite directory FKs.
+          4. Create or select a directory-scoped membership table with composite user/group FKs and unique membership.
+          5. Select nullable string columns for scalar profile attributes and non-null JSON for collections.
+          6. Review collisions, account ownership, foreign references, deletion, access and rollback before migration.
+          7. Declare EmbeddedMapping or Scimable::Model, configure explicit policy and deprovision guard, build mount and run doctor.
+
+          See the packaged docs/integration/rails.md for mappings and invariants.
+          Do not switch the mode of an existing mount without an explicit data/identity migration.
+        GUIDE
+      end
 
       # Refuse conflicting layouts before writing any files. Existing applications
       # keep their explicit model mapping; renaming application constants is manual.

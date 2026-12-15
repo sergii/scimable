@@ -19,6 +19,14 @@ module Scimable
           raise ArgumentError, "Invalid Groups collection path"
         end
         super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal, versioned: versioned, sorting: sorting, cursor_codec: cursor_codec)
+        if mapped_profile_paths
+          profile = Protocol::UserProfileAttributes
+          supported = profile::STRINGS + profile::COLLECTIONS + profile::NAME_FIELDS.map { |name| "name.#{name}" }
+          unless profile_attributes && mapped_profile_paths.is_a?(Array) && mapped_profile_paths.any? &&
+              mapped_profile_paths.uniq == mapped_profile_paths && (mapped_profile_paths - supported).empty?
+            raise ArgumentError, "Invalid mapped profile paths"
+          end
+        end
         @mapped_profile_paths = mapped_profile_paths&.map { |path| path.dup.freeze }&.freeze
         @custom_extensions = Protocol::CustomExtensions.new(custom_extensions)
         raise ArgumentError, "Custom extensions require a generic PATCH adapter" unless @custom_extensions.empty? || patch_adapter
@@ -69,6 +77,7 @@ module Scimable
           body = without_okta_echoed_meta(body, principal) if operation == :replace
           reject_group_patch(body) if @groups_path && operation == :patch
           body, extensions = @custom_extensions.split(body) unless operation == :patch
+          validate_mapped_profile!(body) if @mapped_profile_paths && operation != :patch
           payload = if operation == :patch
             Wire.patch(body, expected_id: id, reference_root: collection, **@options,
               accept_string_active: %i[legacy entra_id].include?(principal.compatibility_profile))
@@ -89,6 +98,21 @@ module Scimable
             [204, { "cache-control" => "no-store" }, []]
           end
         end
+      end
+
+      def validate_mapped_profile!(body)
+        profile = Protocol::UserProfileAttributes
+        fields = profile.canonical(body, profile::KEYS, strict: false)
+        paths = fields.flat_map do |name, value|
+          if name == "name"
+            unless value.nil?
+              next profile.canonical(value, profile::NAME_FIELDS).keys.map { |child| "name.#{child}" }
+            end
+            next @mapped_profile_paths.grep(/\Aname\./).empty? ? ["name"] : []
+          end
+          [name]
+        end
+        Wire.fail_wire("Unmapped profile attribute", "invalidValue") unless (paths - @mapped_profile_paths).empty?
       end
 
       def projection_for(query)

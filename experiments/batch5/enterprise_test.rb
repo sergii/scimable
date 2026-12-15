@@ -7,6 +7,9 @@ ActiveRecord::Base.connection_pool.with_connection do |db|
   db.add_column :scim_users, :scim_manager_id, :string
   db.add_foreign_key :scim_users, :scim_users, column: %i[tenant_key directory_key scim_manager_id],
     primary_key: %i[tenant_key directory_key scim_id]
+  db.add_column :scim_users, :cascading_manager_id, :string
+  db.add_foreign_key :scim_users, :scim_users, column: %i[tenant_key directory_key cascading_manager_id],
+    primary_key: %i[tenant_key directory_key scim_id], on_delete: :cascade
 end
 CRMable::User.reset_column_information
 
@@ -97,6 +100,7 @@ class Batch5EnterpriseTest < Minitest::Test
   def test_mapping_opt_in_and_validation
     assert_raises(ArgumentError) { config(manager_id: nil) }
     assert_raises(ArgumentError) { config(manager_id: :missing).build(mount_path: ROOT) }
+    assert_raises(ArgumentError) { config(manager_id: :cascading_manager_id).build(mount_path: ROOT) }
     assert_raises(ArgumentError) { config(enterprise: :user_name).build(mount_path: ROOT) }
     @app = config(enterprise: nil, manager_id: nil).build(mount_path: ROOT)
     user("Not enabled", attributes: { department: "Denied" }, expected: 400)

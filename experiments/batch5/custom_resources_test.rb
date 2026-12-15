@@ -12,6 +12,8 @@ ActiveRecord::Base.connection_pool.with_connection do |db|
     t.string :directory_key, null: false
     t.string :scim_id, null: false
     t.json :scim_document, null: false, default: {}
+    t.datetime :scim_created_at, null: false
+    t.datetime :scim_modified_at, null: false
   end
   db.add_index :scim_devices, %i[tenant_key directory_key scim_id], unique: true
   db.add_foreign_key :scim_devices, :scim_directories, column: %i[tenant_key directory_key], primary_key: %i[tenant_key directory_key]
@@ -50,6 +52,7 @@ class Batch5CustomResourcesTest < Minitest::Test
       c.resource :users, model: CRMable::User, label: :user_name, folded_label: :name_key, active: :active
       c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
       c.custom_resource "Device", endpoint: endpoint, schema: @schema, model: model, document_filter_limit: limit
+      c.lifecycle "Device", created: :scim_created_at, modified: :scim_modified_at
     end
   end
 
@@ -76,6 +79,8 @@ class Batch5CustomResourcesTest < Minitest::Test
     path = "/Devices/#{doc.fetch("id")}"
     assert_equal ROOT + path, doc.dig("meta", "location")
     assert_equal "Device", doc.dig("meta", "resourceType")
+    assert_equal doc.dig("meta", "created"), doc.dig("meta", "lastModified")
+    assert_kind_of String, doc.dig("meta", "created")
     assert_equal "/Devices", request("GET", "/ResourceTypes/Device").fetch("endpoint")
     assert_equal DEVICE, request("GET", "/Schemas/#{DEVICE}").fetch("id")
     assert_equal doc, request("GET", path)
@@ -89,6 +94,8 @@ class Batch5CustomResourcesTest < Minitest::Test
     changed = patch(path, { op: "replace", path: "ports[type eq \"usb\"].number", value: 4 },
       { op: "replace", path: "displayName", value: "Desktop" })
     assert_equal 4, changed.fetch("ports").first.fetch("number")
+    assert_equal doc.dig("meta", "created"), changed.dig("meta", "created")
+    assert_operator changed.dig("meta", "lastModified"), :>=, doc.dig("meta", "lastModified")
     error = patch(path, { op: "replace", path: "enabled", value: true }, { op: "remove", path: "displayName" }, expected: 400)
     assert_equal "mutability", error.fetch("scimType")
     assert_equal changed, request("GET", path)

@@ -83,3 +83,13 @@ export SCIMABLE_TEST_TOKEN_B="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32
 bundle exec rails generate scimable:doctor | tee "$work/doctor.log"
 grep -F "Scimable storage constraints and connection pool: OK" "$work/doctor.log"
 bundle exec rails runner "$root/experiments/release/fresh_smoke.rb"
+
+# Exercise actual Rails class unloading and rebuilding both mounted adapters.
+cat >> config/environments/test.rb <<'RUBY'
+Rails.application.configure do
+  config.enable_reloading = true
+end
+RUBY
+cp "$root/experiments/release/fresh_reload_initializer.rb" config/initializers/scimable_reload.rb
+cp "$root/experiments/release/fresh_reload_routes.rb" config/routes.rb
+bundle exec rails runner --skip-executor "$root/experiments/release/fresh_reload.rb"

@@ -51,7 +51,23 @@ module ComparisonHost
     Scimable::AuthenticatedPrincipal.new(scope: scope, actor_ref: token, compatibility_profile: :okta) if scope
   })
   CRMable::Application.initialize!
-  CONFIG = if ENV["COMPARISON_SUITE"] == "extended"
+  CONFIG = if ENV["COMPARISON_PROFILE"] == "embedded"
+    # Controlled baseline: same physical schema, different mapping declaration.
+    # Actual non-SCIM business tables are covered by embedded_mode_test.
+    mapping = Scimable::RailsIntegration::EmbeddedMapping
+    options = { id: :scim_id, folded_label: :name_key, ownership: :directory_assignment, delete: :destroy_assignment }
+    Scimable::RailsIntegration.configure(integration_mode: :embedded, authentication: AUTH,
+      authorize: ->(**) { true }, authorize_discovery: ->(**) { true },
+      directory: CRMable::Directory, membership: CRMable::Membership, deprovision_guard: ->(**) { true }) do |c|
+      c.embedded_resource mapping.define(:user, model: CRMable::User, **options) { |m|
+        m.attribute :userName, maps_to: :user_name
+        m.attribute :active, maps_to: :active
+      }
+      c.embedded_resource mapping.define(:group, model: CRMable::Group, **options) { |m|
+        m.attribute :displayName, maps_to: :display_name
+      }
+    end
+  elsif ENV["COMPARISON_SUITE"] == "extended"
     Scimable::RailsIntegration.configure(authentication: AUTH, authorize: ->(**) { true }, authorize_discovery: ->(**) { true },
       directory: CRMable::Directory, membership: CRMable::Membership, scale: true,
       cursor_codec: Scimable::Protocol::Cursor.new(key: "r4-comparison-key".ljust(32, "x"), ttl: 120), authorize_bulk: ->(**) { true }) do |c|

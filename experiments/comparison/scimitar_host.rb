@@ -5,6 +5,8 @@ require "rails"
 require "action_controller/railtie"
 require "active_record/railtie"
 require "scimitar"
+require "tmpdir"
+require "fileutils"
 require_relative "database"
 
 # Native reference host: use Scimitar's ActiveRecord controller and mappings.
@@ -21,7 +23,16 @@ class ComparisonApplication < Rails::Application
   config.active_record.maintain_test_schema = false
 end
 ComparisonApplication.initialize!
-ComparisonDatabase.connect!({ adapter: "sqlite3", database: ":memory:" })
+if ENV["COMPARISON_BENCHMARK"] == "1"
+  benchmark_db = Dir.mktmpdir("scimitar-benchmark-")
+  ComparisonDatabase.connect!({ adapter: "sqlite3", database: File.join(benchmark_db, "benchmark.sqlite3"), timeout: 5000 })
+  at_exit do
+    ActiveRecord::Base.connection_pool.disconnect!
+    FileUtils.remove_entry(benchmark_db)
+  end
+else
+  ComparisonDatabase.connect!({ adapter: "sqlite3", database: ":memory:" })
+end
 ActiveRecord::Schema.verbose = false
 ActiveRecord::Schema.define do
   create_table :comparison_users do |t|

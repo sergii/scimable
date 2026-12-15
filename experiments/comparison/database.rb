@@ -6,7 +6,7 @@ module ComparisonDatabase
   def self.connect!(sqlite)
     url = ENV["COMPARISON_DATABASE_URL"]
     if url
-      unless /\Apostgresql:\/\/postgres:comparison_only@127\.0\.0\.1:5432\/comparison_(scimable|scimitar|scimitar_batch|scimaenaga)\z/.match?(url)
+      unless /\Apostgresql:\/\/postgres:comparison_only@127\.0\.0\.1:5432\/comparison_(scimable|scimitar|scimitar_batch|scimaenaga|embedded|bench_scimable|bench_embedded|bench_scimitar|bench_scimitar_batch)\z/.match?(url)
         abort "Refusing non-disposable comparison database"
       end
       ENV["DATABASE_URL"] = url

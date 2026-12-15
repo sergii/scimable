@@ -1,0 +1,129 @@
+name: Mode comparative acceptance and benchmark
+on:
+  pull_request:
+    paths: ['lib/**', 'experiments/comparison/**', 'experiments/batch5/**', 'experiments/release/**', 'script/test-fresh-rails', '.github/workflows/mode-comparative-acceptance.yml']
+  push:
+    branches: [main]
+    paths: ['lib/**', 'experiments/comparison/**', 'experiments/batch5/**', 'experiments/release/**', 'script/test-fresh-rails', '.github/workflows/mode-comparative-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgresql]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_PASSWORD: comparison_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 12
+    env:
+      RAILS_ENV: test
+      MT_CPU: '2'
+      BUNDLE_FROZEN: "true"
+      COMPARISON_SUITE: baseline
+      COMPARISON_DATABASE: ${{ matrix.database }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: false
+      - name: Install isolated comparison dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p mode-results
+          cp experiments/scimitar/Gemfile "$RUNNER_TEMP/Gemfile"
+          cp experiments/scimitar/Gemfile.lock "$RUNNER_TEMP/Gemfile.lock"
+          printf '\ngem "pg", "1.7.1"\n' >> "$RUNNER_TEMP/Gemfile"
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile"
+          BUNDLE_FROZEN=false bundle lock
+          bundle install --jobs 4
+          cp "$RUNNER_TEMP/Gemfile.lock" mode-results/resolved.Gemfile.lock
+          echo "BUNDLE_GEMFILE=$RUNNER_TEMP/Gemfile" >> "$GITHUB_ENV"
+      - name: Prepare empty disposable databases
+        if: matrix.database == 'postgresql'
+        run: |
+          bundle exec ruby -rpg -e 'db = PG.connect("postgresql://postgres:comparison_only@127.0.0.1:5432/postgres"); %w[scimable embedded scimitar scimitar_batch bench_scimable bench_embedded bench_scimitar bench_scimitar_batch shared_modes].each { |name| db.exec("CREATE DATABASE comparison_#{name}") }'
+      - name: Shared security and contention acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$COMPARISON_DATABASE" = postgresql ]; then
+            export SCIMABLE_BATCH3_DATABASE_URL=postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_shared_modes
+          fi
+          bundle exec ruby -Ilib experiments/batch5/shared_modes_test.rb | tee mode-results/shared-modes.log
+      - name: Four profiles, same HTTP contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export COMPARISON_COMMIT="$(git rev-parse HEAD)"
+          run_profile() {
+            local provider="$1" profile="$2" name="$3" require_all=0
+            if [ "$COMPARISON_DATABASE" = postgresql ]; then
+              export COMPARISON_DATABASE_URL="postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_$name"
+            fi
+            local args=()
+            if [ "$provider" = scimable ]; then args=(-Ilib); require_all=1; fi
+            COMPARISON_REQUIRE_ALL="$require_all" COMPARISON_PROVIDER="$provider" COMPARISON_PROFILE="$profile" COMPARISON_OUTPUT="$PWD/mode-results/$name.json" bundle exec ruby "${args[@]}" experiments/comparison/run.rb
+          }
+          run_profile scimable native scimable
+          run_profile scimable embedded embedded
+          run_profile scimitar native scimitar
+          run_profile scimitar batch-lookup scimitar_batch
+          ruby experiments/comparison/modes_matrix.rb mode-results/{scimable,embedded,scimitar,scimitar_batch}.json | tee mode-results/matrix.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Comparative wire benchmarks and contention
+        shell: bash
+        run: |
+          set -euo pipefail
+          export COMPARISON_COMMIT="$(git rev-parse HEAD)" COMPARISON_BENCHMARK=1
+          run_profile() {
+            local provider="$1" profile="$2" name="$3"
+            if [ "$COMPARISON_DATABASE" = postgresql ]; then
+              export COMPARISON_DATABASE_URL="postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_bench_$name"
+            fi
+            local args=()
+            if [ "$provider" = scimable ]; then args=(-Ilib); fi
+            COMPARISON_PROVIDER="$provider" COMPARISON_PROFILE="$profile" COMPARISON_OUTPUT="$PWD/mode-results/bench_$name.json" bundle exec ruby "${args[@]}" experiments/comparison/benchmark.rb
+          }
+          run_profile scimable native scimable
+          run_profile scimable embedded embedded
+          run_profile scimitar native scimitar
+          run_profile scimitar batch-lookup scimitar_batch
+          ruby experiments/comparison/benchmark_matrix.rb mode-results/bench_{scimable,embedded,scimitar,scimitar_batch}.json | tee mode-results/benchmark.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Fixture DX inventory
+        run: ruby experiments/comparison/dx_inventory.rb | tee mode-results/dx.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mode-comparison-${{ matrix.database }}
+          path: mode-results/
+          retention-days: 14
+  reload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: false
+      - name: Fresh installed Rails reload witness
+        run: bash script/test-fresh-rails

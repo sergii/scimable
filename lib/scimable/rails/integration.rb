@@ -31,6 +31,7 @@ module Scimable
         @ignore_okta_create_password = ignore_okta_create_password
         @mutation_journal = mutation_journal
         @resources = {}
+        @custom_resources = {}
       end
 
       # A model is trusted host code. Only these mapped fields are exposed.
@@ -41,17 +42,28 @@ module Scimable
         self
       end
 
+      # Explicit host-owned table mapping for a custom SCIM resource.
+      def custom_resource(name, endpoint:, schema:, model:, id: :scim_id, document: :scim_document, document_filter_limit: 100)
+        contract = Protocol::CustomResource.new(name: name, endpoint: endpoint, schema: schema)
+        raise ArgumentError, "Duplicate custom resource" if @custom_resources.key?(name)
+        @custom_resources[name] = CustomResourceMapping.new(contract: contract, model: model, id: id,
+          document: document, document_filter_limit: document_filter_limit)
+        self
+      end
+
       def build(mount_path:, route_scope: nil)
         raise ArgumentError, "Invalid mount path" unless mount_path.is_a?(String) && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(mount_path)
         @storage = Storage.new(directory: @directory, membership: @membership,
-          users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard)
+          users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard, custom_resources: @custom_resources.values)
         @storage.verify!
         @resources.freeze
+        @custom_resources.freeze
         users = @storage.endpoint(:users, authorize: @authorize)
         groups = @storage.endpoint(:groups, authorize: @authorize)
         Rack::Application.new(authentication: @authentication, authorize_discovery: @authorize_discovery,
           users: users.merge(ignore_okta_create_password: @ignore_okta_create_password, groups_path: "#{mount_path}/Groups", mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec), groups: groups.merge(mutation_journal: @mutation_journal, versioned: @scale, sorting: @scale, cursor_codec: @cursor_codec),
-          on_error: @on_error, route_scope: route_scope, authorize_bulk: @authorize_bulk)
+          on_error: @on_error, route_scope: route_scope, authorize_bulk: @authorize_bulk,
+          custom_resources: @custom_resources.keys.map { |name| @storage.custom_endpoint(name, authorize: @authorize, mutation_journal: @mutation_journal) })
       end
     end
 

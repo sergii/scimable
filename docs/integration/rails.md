@@ -468,3 +468,28 @@ Use `Protocol::SchemaDefinition.define` to declare a custom schema and map it wi
 ### Bounded document filters (Patch A)
 
 An optional User mapping keyword `document_filter_limit: 100` (integer 1..500; default nil) enables the existing schema-bound evaluator for persisted profile, enterprise and custom extension paths on small directories. Existing mapped scalar/relationship SQL filters stay unchanged. A mixed expression uses the same canonical evaluator for all mapped operands; value paths correlate on the same item. Unsupported paths are rejected, and oversized scopes return SCIM tooMany rather than partial results. Counts and pages are computed over the complete bounded scoped match set. This intentionally materializes a bounded directory under the existing directory lock; it is not a scalable JSON indexing solution. R6.12 must evaluate SQL/indexed alternatives and budgets before production use. General filter advertisement remains conservative.
+
+### Custom resource types (bounded)
+
+Register a core schema and a host-owned model explicitly:
+
+```ruby
+device_schema = Scimable::Protocol::SchemaDefinition.define(
+  id: "urn:example:scim:schemas:core:2.0:Device", name: "Device"
+) do |s|
+  s.attribute "displayName", required: true
+  s.attribute "enabled", type: "boolean"
+end
+
+config.custom_resource "Device", endpoint: "/Devices", schema: device_schema,
+  model: Scim::Device, document: :scim_document, document_filter_limit: 100
+```
+
+The table must have non-null tenant_key, directory_key, scim_id and JSON/JSONB
+document columns, a scoped unique index on the ID and a scoped directory foreign
+key. It must share the same connection pool as the dedicated models. Policies
+receive the registered resource name as resource_type (e.g. "Device").
+CRUD, PATCH, discovery, projection and bounded document filters use the shared
+protocol and transaction contracts. Custom resource extensions, references,
+non-read-write attributes, uniqueness policies, Bulk, ETags and sorting are not
+enabled by this mapping. No migrations or business models are generated.

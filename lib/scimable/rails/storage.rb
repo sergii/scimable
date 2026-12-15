@@ -20,19 +20,34 @@ module Scimable
       end
     end
 
+    CustomResourceMapping = Data.define(:contract, :model, :id, :document, :document_filter_limit) do
+      def initialize(contract:, model:, id:, document:, document_filter_limit:)
+        columns = [id, document]
+        unless contract.instance_of?(Protocol::CustomResource) && model.is_a?(Class) && model < ::ActiveRecord::Base &&
+            columns.uniq.size == 2 && columns.all? { |v| v.is_a?(Symbol) && /\A[a-z_][a-z0-9_]*\z/.match?(v.to_s) } &&
+            (columns & %i[tenant_key directory_key]).empty? &&
+            document_filter_limit.instance_of?(Integer) && document_filter_limit.between?(1, 500)
+          raise ArgumentError, "Invalid custom resource mapping"
+        end
+        super
+      end
+    end
+
     # Reference persistence for dedicated SCIM directory models. All writes,
     # including other host writers, must use this directory-lock convention.
     class Storage
       SCOPE_COLUMNS = %w[tenant_key directory_key].freeze
       MAX_MEMBERS = Protocol::GroupWire::MAX_MEMBERS
       MAX_PAGE_MEMBERS = 10_000
-      def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil)
+      def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil, custom_resources: [])
         @directory, @membership, @users, @groups = directory, membership, users, groups
         raise ArgumentError, "Invalid deprovision guard" unless deprovision_guard.nil? || deprovision_guard.respond_to?(:call)
         @deprovision_guard = deprovision_guard
         @custom_extensions = Protocol::CustomExtensions.new(users.extension_schemas)
-        @models = [directory, membership, users.model, groups.model]
-        raise ArgumentError, "Distinct ActiveRecord models and tables required" unless @models.uniq.size == 4 && @models.all? { |m| m.is_a?(Class) && m < ::ActiveRecord::Base } && @models.map(&:table_name).uniq.size == 4
+        @custom_resources = custom_resources.to_h { |r| [r.contract.name, r] }.freeze
+        raise ArgumentError, "Duplicate custom resource" unless @custom_resources.size == custom_resources.size
+        @models = [directory, membership, users.model, groups.model] + custom_resources.map(&:model)
+        raise ArgumentError, "Distinct ActiveRecord models and tables required" unless @models.uniq.size == @models.size && @models.all? { |m| m.is_a?(Class) && m < ::ActiveRecord::Base } && @models.map(&:table_name).uniq.size == @models.size
         @pool = directory.connection_pool
         raise ArgumentError, "All models must share one connection pool" unless @models.all? { |m| m.connection_pool.equal?(@pool) }
         @context = :"scimable_storage_#{object_id}"
@@ -44,6 +59,12 @@ module Scimable
           filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
         options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: !@users.profile.nil?, enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas) if kind == :users
         options
+      end
+
+      def custom_endpoint(name, authorize:, mutation_journal: nil)
+        r = @custom_resources.fetch(name)
+        { contract: r.contract, authorize: ->(**args) { authorize.call(resource_type: name, **args) },
+          adapter: ->(**args) { call(name, **args) }, unit_of_work: method(:transaction), mutation_journal: mutation_journal }
       end
 
       # Fail before exposing a mount if its basic persistence constraints are absent.
@@ -82,6 +103,15 @@ module Scimable
           if @users.extensions
             column = @users.model.columns_hash[@users.extensions.to_s]
             raise ArgumentError, "Extensions require a non-null JSON or JSONB column" unless column && !column.null && %i[json jsonb].include?(column.type)
+          end
+          @custom_resources.each_value do |r|
+            check_columns!(r.model, SCOPE_COLUMNS + [r.id.to_s, r.document.to_s])
+            unless %i[string text].include?(r.model.columns_hash.fetch(r.id.to_s).type) &&
+                %i[json jsonb].include?(r.model.columns_hash.fetch(r.document.to_s).type)
+              raise ArgumentError, "Invalid custom resource column types"
+            end
+            check_unique!(db, r.model, SCOPE_COLUMNS + [r.id.to_s])
+            check_fk!(db, r.model, @directory, SCOPE_COLUMNS, SCOPE_COLUMNS)
           end
           check_columns!(@membership, SCOPE_COLUMNS + %w[group_id user_id])
           check_unique!(db, @membership, SCOPE_COLUMNS + %w[group_id user_id])
@@ -167,6 +197,7 @@ module Scimable
       def label(r) = r.kind == :users ? :user_name : :display_name
 
       def execute(kind, keys, op, id, payload, query)
+        return execute_custom(@custom_resources.fetch(kind), keys, op, id, payload, query) if @custom_resources.key?(kind)
         r = resource(kind)
         case op
         when :list then list(r, keys, query)
@@ -182,6 +213,55 @@ module Scimable
         end
       rescue ::ActiveRecord::RecordNotFound
         raise NotFound, "Resource not found"
+      end
+
+      def custom_snapshot(r, record)
+        r.contract.document(record.public_send(r.id), record.public_send(r.document))
+      rescue Protocol::WireError
+        raise TypeError, "Invalid persisted custom resource"
+      end
+
+      def execute_custom(r, keys, op, id, payload, query)
+        rows = relation(r.model, keys)
+        case op
+        when :list
+          if query.instance_of?(FilterListQuery)
+            raise InvalidRequest unless query.resource_type == r.contract.name
+            records = rows.order(r.model.arel_table[r.id].asc).limit(r.document_filter_limit + 1).to_a
+            if records.size > r.document_filter_limit
+              raise Protocol::WireError.new("Custom resource filter exceeds configured limit", scim_type: "tooMany")
+            end
+            ids = records.filter_map { |record| record.public_send(r.id) if query.plan.match?(custom_snapshot(r, record)) }
+            rows = rows.where(r.id => ids)
+          elsif !query.instance_of?(ListQuery) || query.attribute || query.sort || query.cursor
+            raise InvalidRequest
+          end
+          total = rows.count
+          page = query.count.zero? ? [] : rows.order(r.model.arel_table[r.id].asc).offset(query.start_index - 1).limit(query.count).to_a
+          ListResult.new(rows: page.map { |record| custom_snapshot(r, record) }, total_results: total)
+        when :fetch
+          custom_snapshot(r, find(r, keys, id))
+        when :create
+          id = SecureRandom.uuid
+          fields = r.contract.fields(r.contract.document(id, payload), expected_id: id)
+          record = r.model.unscoped.create!(keys.merge(r.id => id, r.document => fields))
+          custom_snapshot(r, record)
+        when :replace, :patch
+          record = find(r, keys, id)
+          if op == :patch
+            mutation = payload.fetch(:mutation)
+            raise InvalidRequest unless mutation.instance_of?(Protocol::Patch::Application::Prepared) && mutation.resource_type == r.contract.name
+            fields = r.contract.fields(mutation.apply(snapshot: custom_snapshot(r, record)).snapshot, expected_id: id)
+          else
+            fields = r.contract.fields(r.contract.document(id, payload), expected_id: id)
+          end
+          record.update!(r.document => fields)
+          custom_snapshot(r, record)
+        when :remove
+          find(r, keys, id).destroy!
+          true
+        else raise InvalidRequest
+        end
       end
 
       def snapshot(r, keys, record, member_map: nil)

@@ -27,6 +27,8 @@ run lifecycle-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/
 run lifecycle-pg ruby -Ilib experiments/batch5/lifecycle_test.rb
 run embedded-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/embedded_mode_test.rb
 run embedded-pg ruby -Ilib experiments/batch5/embedded_mode_test.rb
+run shared-modes-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby -Ilib experiments/batch5/shared_modes_test.rb
+run shared-modes-pg ruby -Ilib experiments/batch5/shared_modes_test.rb
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 paths="$(ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
@@ -56,4 +58,6 @@ run installed-lifecycle-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experime
 run installed-lifecycle-pg ruby experiments/batch5/lifecycle_test.rb
 run installed-embedded-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/embedded_mode_test.rb
 run installed-embedded-pg ruby experiments/batch5/embedded_mode_test.rb
+run installed-shared-modes-sqlite env -u SCIMABLE_BATCH3_DATABASE_URL ruby experiments/batch5/shared_modes_test.rb
+run installed-shared-modes-pg ruby experiments/batch5/shared_modes_test.rb
 printf 'Batch 5 bounded local acceptance: %s\n' "$logs"

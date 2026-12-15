@@ -55,7 +55,7 @@ module Scimable
     attr_reader :resource_type, :start_index, :count, :plan, :sort, :cursor
 
     def initialize(resource_type:, start_index:, count:, plan:, sort: nil, cursor: nil)
-      unless %w[User Group].include?(resource_type) && defined?(Protocol::Filter::Evaluator) &&
+      unless resource_type.is_a?(String) && /\A[A-Za-z][A-Za-z0-9_-]{0,127}\z/.match?(resource_type) && defined?(Protocol::Filter::Evaluator) &&
           plan.instance_of?(Protocol::Filter::Evaluator) && start_index.instance_of?(Integer) &&
           start_index.between?(1, 999_999_999) && count.instance_of?(Integer) && count.between?(0, ListQuery::MAX_COUNT)
         raise InvalidRequest, "Invalid generic filter query"

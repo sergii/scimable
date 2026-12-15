@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
           ref: '4a7a62a444ee1dbed4beb91b2f7af23c239419aa'
       - uses: ruby/setup-ruby@v1
         with:

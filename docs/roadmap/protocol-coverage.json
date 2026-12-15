@@ -51,18 +51,18 @@
     {
       "id": "schema_dsl",
       "implementation": "partial",
-      "http": "none",
-      "scope": "immutable descriptors and path resolution",
-      "evidence": "unit",
-      "limitations": "generic request/response integration pending"
+      "http": "bounded_executable",
+      "scope": "Immutable descriptors plus executable dedicated User extensions and custom resources",
+      "evidence": "PR #32, Patch A preflight 49430960695",
+      "limitations": "Executable descriptors bounded; unsupported characteristics fail closed"
     },
     {
       "id": "custom_resource_execution",
-      "implementation": "not_implemented",
-      "http": "none",
-      "scope": "registry metadata only",
-      "evidence": "unavailable",
-      "limitations": "no custom routes"
+      "implementation": "partial",
+      "http": "opt_in_reference_verified",
+      "scope": "Dedicated custom types, scoped CRUD/PATCH/document filtering",
+      "evidence": "PR #32; SQLite/PostgreSQL source and installed gem",
+      "limitations": "No arbitrary extensions, Bulk, ETags or sorting on custom resources"
     },
     {
       "id": "legacy_equality_filter",
@@ -78,7 +78,7 @@
       "http": "opt_in_reference_verified",
       "scope": "syntax, semantic compiler, memory evaluator; opt-in Users/Groups resource-specific GET and POST .search via FilterListQuery; new PostgreSQL reference adapter integration",
       "evidence": "unit, HTTP fixtures and PostgreSQL HTTP acceptance 48783872714; merged main first-party generic filter probes, independent filter callbacks zero",
-      "limitations": "minimal reference storage mappings only; root generic filtering, production adapter and independent generic acceptance pending; general discovery flag false"
+      "limitations": "Mapped SQL and bounded document filters, independent generic filter coverage absent, root generic filtering limited; discovery false"
     },
     {
       "id": "arel_query_compiler",
@@ -102,7 +102,7 @@
       "http": "opt_in_user_group_reference_verified",
       "scope": "schema-bound prepared mutation; verified minimal Group HTTP reference storage; new minimal User HTTP reference adapter",
       "evidence": "unit and PostgreSQL HTTP acceptance 48793041436; 43 runs / 1685 assertions; independent generic diagnostic pending; merged main independent generic PATCH diagnostic 192/11 raw, 217/1 adapted (see current observation)",
-      "limitations": "minimal User/Group reference mappings; mandatory final active, strict generic booleans, extension/profile storage and independent generic conformance incomplete; discovery false"
+      "limitations": "Bounded core/profile/enterprise/custom extension mappings; active removal deviation and independent generic conformance remain; discovery false"
     },
     {
       "id": "schema_membership",
@@ -110,7 +110,7 @@
       "http": "opt_in_reference_verified",
       "scope": "Bounded extension transitions and whole-extension paths",
       "evidence": "experiments/batch2/acceptance_test.rb; main CI 48973559956, bounded reference acceptance",
-      "limitations": "No custom HTTP routes or unrestricted storage"
+      "limitations": "Bounded dedicated executable custom resource and User extension support; no arbitrary storage"
     },
     {
       "id": "index_pagination",
@@ -154,11 +154,11 @@
     },
     {
       "id": "live_okta_entra",
-      "implementation": "not_implemented",
-      "http": "none",
-      "scope": "mock/emulator evidence only",
-      "evidence": "unavailable",
-      "limitations": "real provider acceptance pending"
+      "implementation": "partial",
+      "http": "live_okta_lab_only",
+      "scope": "Real Okta user/group lab lifecycle",
+      "evidence": "CRMable PR #30, run 49174159275",
+      "limitations": "Live second-directory, revocation and Entra not verified"
     },
     {
       "id": "cursor_pagination",
@@ -167,6 +167,14 @@
       "scope": "Forward id-keyset resource GET and POST search, encrypted context-bound cursor",
       "evidence": "experiments/batch5/scale_test.rb; main CI 48973559956, bounded reference acceptance",
       "limitations": "No backward traversal, root cursor, combined sorting or stable snapshot; independent conformance open"
+    },
+    {
+      "id": "embedded_mapping",
+      "implementation": "partial",
+      "http": "opt_in_reference_verified",
+      "scope": "Directory-owned ActiveRecord rows, mapped core/profile and group membership",
+      "evidence": "PR #33/#34, preflight 49431835149/49433816106",
+      "limitations": "No shared account linking, enterprise/custom extensions or automatic migration"
     }
   ],
   "pending_verification": {
@@ -249,5 +257,22 @@
       "group_filter_callbacks_per_mode": 2
     },
     "scope": "Expected-results CI gate passed; no independent generic filter coverage or universal RFC conformance."
+  },
+  "r6_evidence": {
+    "baseline": "e786bde4401aa4c9f5619ffbc4f920f2beb82339",
+    "merged_prs": [
+      32,
+      33,
+      34,
+      35
+    ],
+    "preflight_runs": [
+      49430960695,
+      49431835149,
+      49433816106,
+      49436051290
+    ],
+    "main_ci": 49438542920,
+    "scope": "Bounded source/installed reference evidence; historical observations retained. No global discovery promotion."
   }
 }

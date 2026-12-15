@@ -1,6 +1,6 @@
 # R6 - Architecture, DX, enterprise integration and feature parity
 
-Status: planned. Current baseline: Scimable 7163625ea79e38921f6b3a7dabe9c876c9ce80ef, CRMable 86d9dd737d5c7bce06f031074d2d0d5620d87c9b. No implementation or publication approval implied. See ADR 0022 and RFC 0040. This consolidates the preceding R6 proposals; IDs below supersede earlier informal numbering.
+Status: bounded implementation A-D merged; closeout E1-E5 candidate, remaining release and host gates tracked in [R6 closeout](r6-closeout.md). Original planning baseline: Scimable 7163625ea79e38921f6b3a7dabe9c876c9ce80ef, CRMable 86d9dd737d5c7bce06f031074d2d0d5620d87c9b. No implementation or publication approval implied. See ADR 0022 and RFC 0040. This consolidates the preceding R6 proposals; IDs below supersede earlier informal numbering.
 
 ## Work sequence
 

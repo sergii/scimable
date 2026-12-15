@@ -26,6 +26,14 @@
 
 - Add an explicit `Scimable::RailsIntegration.dedicated` convention helper for generated storage models; existing configurable resource DSL and Rack contracts remain unchanged.
 
+### R6 integration and parity
+
+- Scoped enterprise User persistence, bounded executable custom extensions and custom resource types, mapped filters and PATCH, explicit lifecycle hooks and timestamp mappings (PR #32).
+- Dedicated default and explicit Embedded per-mount configuration, PORO or model mapping, mode-specific generators and doctor (PR #33).
+- Shared scope, atomicity, write contention and fresh Rails reload tests; reproducible four-profile comparative benchmarks and descriptive DX inventory (PR #34).
+- Remaining parity decision record and transport boundary regressions (PR #35).
+- Opt-in immutable scalar User profile attributes in mapped transactional Rails storage; default mapping behavior unchanged. No general arbitrary mutability, write-only or uniqueness policy.
+
 ### Provider and comparison evidence
 
 - Live Okta user and direct Group lifecycle verified with independent HTTP readback in CRMable; narrow provider-specific Group PATCH fixes (#21, #22).

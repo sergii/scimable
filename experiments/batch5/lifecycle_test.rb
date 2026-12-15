@@ -21,6 +21,7 @@ end
 class LifecycleEvent < ActiveRecord::Base
   self.table_name = "scim_lifecycle_events"
 end
+Minitest.after_run { ActiveRecord::Base.connection_pool.with_connection { |db| db.drop_table :scim_lifecycle_events } }
 
 # Batch3 also creates records through its own unconfigured mount. Its fixtures
 # need database defaults for the new optional timestamp columns.

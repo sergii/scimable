@@ -88,8 +88,8 @@ module Scimable
           raise TypeError, "Invalid adapter snapshot"
         end
         id = row.fetch("id")
-        contract.document(id, contract.fields(row, expected_id: id)).merge(
-          "meta" => { "resourceType" => contract.name, "location" => "#{collection}/#{id}" })
+        contract.document(id, contract.fields(row.except(:timestamps), expected_id: id)).merge(
+          "meta" => { "resourceType" => contract.name, "location" => "#{collection}/#{id}" }.merge(timestamp_metadata(row).transform_keys(&:to_s)))
       rescue Protocol::WireError
         raise TypeError, "Invalid adapter snapshot"
       end

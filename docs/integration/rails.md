@@ -493,3 +493,39 @@ CRUD, PATCH, discovery, projection and bounded document filters use the shared
 protocol and transaction contracts. Custom resource extensions, references,
 non-read-write attributes, uniqueness policies, Bulk, ETags and sorting are not
 enabled by this mapping. No migrations or business models are generated.
+
+### Explicit lifecycle configuration
+
+```ruby
+config.lifecycle :users,
+  created: :scim_created_at,
+  modified: :scim_modified_at,
+  map_write: ->(operation:, profile:, **) {
+    operation == :create ? profile.merge("title" => "Verified") : profile
+  },
+  after_write: ->(scope:, resource_type:, operation:, resource_id:) {
+    # Insert an application outbox record on the same database connection.
+    true
+  }
+```
+
+Timestamp mapping requires two distinct non-null datetime columns, with an
+application-owned migration/backfill for existing rows. The mapped timestamps
+are server managed, included in response metadata, and cannot be PATCHed.
+Direct writes update lastModified on mapped content changes, including group
+membership changes made through the Group endpoint. Indirect projection
+changes (for example, a User's groups following a Group write) do not update
+the other resource's timestamp. Use the existing version contract for
+representation validation.
+
+The map_write hook is deliberately limited to the User profile mapping. It
+receives a detached canonical profile and must return a complete valid profile.
+Identity, active status, references, and memberships are not hook outputs.
+after_write runs for successful direct create/replace/patch/remove attempts
+(including no-op writes) within the directory transaction, after persistence
+and before response commit. It must return exactly true; rejection or an
+exception rolls back writes on that connection. No network calls, external
+side effects or nested SCIM operations inside hooks; use a transactional outbox.
+The host owns hook code, its authorization semantics, and its connection choice.
+Use :users, :groups, or a registered custom resource name for after_write and
+timestamps. No generic custom mutability or arbitrary model callbacks are added.

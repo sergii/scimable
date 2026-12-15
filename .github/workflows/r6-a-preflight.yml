@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 'eb4b707adfd6df51b49417d80b67e936fcc9b293'
+          ref: '688d31947fc22b96cc92b11995481302758a3b01'
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0.10'
@@ -113,6 +113,17 @@ jobs:
             export SCIMABLE_BATCH3_DATABASE_URL=postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_custom_resources
           fi
           bundle exec ruby -Ilib experiments/batch5/custom_resources_test.rb
+      - name: Verify explicit lifecycle and timestamp mapping
+        shell: bash
+        env:
+          COMPARISON_DATABASE: ${{ matrix.database }}
+        run: |
+          set -euo pipefail
+          if [ "$COMPARISON_DATABASE" = postgresql ]; then
+            bundle exec ruby -rpg -e 'PG.connect("postgresql://postgres:comparison_only@127.0.0.1:5432/postgres").exec("CREATE DATABASE comparison_lifecycle")'
+            export SCIMABLE_BATCH3_DATABASE_URL=postgresql://postgres:comparison_only@127.0.0.1:5432/comparison_lifecycle
+          fi
+          bundle exec ruby -Ilib experiments/batch5/lifecycle_test.rb
       - uses: actions/upload-artifact@v4
         if: always()
         with:

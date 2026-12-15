@@ -32,6 +32,7 @@ module Scimable
         @mutation_journal = mutation_journal
         @resources = {}
         @custom_resources = {}
+        @lifecycle = {}
       end
 
       # A model is trusted host code. Only these mapped fields are exposed.
@@ -51,13 +52,21 @@ module Scimable
         self
       end
 
+      # Explicit per-resource lifecycle configuration, never a model callback.
+      def lifecycle(kind, created: nil, modified: nil, map_write: nil, after_write: nil)
+        raise ArgumentError, "Duplicate lifecycle configuration" if @lifecycle.key?(kind)
+        @lifecycle[kind] = Lifecycle.new(created: created, modified: modified, map_write: map_write, after_write: after_write)
+        self
+      end
+
       def build(mount_path:, route_scope: nil)
         raise ArgumentError, "Invalid mount path" unless mount_path.is_a?(String) && /\A(?:\/[A-Za-z0-9_-][A-Za-z0-9_.~-]*)+\z/.match?(mount_path)
         @storage = Storage.new(directory: @directory, membership: @membership,
-          users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard, custom_resources: @custom_resources.values)
+          users: @resources.fetch(:users), groups: @resources.fetch(:groups), deprovision_guard: @deprovision_guard, custom_resources: @custom_resources.values, lifecycle: @lifecycle)
         @storage.verify!
         @resources.freeze
         @custom_resources.freeze
+        @lifecycle.freeze
         users = @storage.endpoint(:users, authorize: @authorize)
         groups = @storage.endpoint(:groups, authorize: @authorize)
         Rack::Application.new(authentication: @authentication, authorize_discovery: @authorize_discovery,

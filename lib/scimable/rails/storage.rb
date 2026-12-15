@@ -2,19 +2,21 @@
 
 module Scimable
   module RailsIntegration
-    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile, :enterprise, :manager_id, :extensions, :extension_schemas) do
-      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil, extensions: nil, extension_schemas: [])
+    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile, :enterprise, :manager_id, :extensions, :extension_schemas, :document_filter_limit) do
+      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil, extensions: nil, extension_schemas: [], document_filter_limit: nil)
         columns = [id, label, folded_label, active, external_id, profile, enterprise, manager_id, extensions].compact
         extension_schemas = Protocol::CustomExtensions.new(extension_schemas).schemas
         unless %i[users groups].include?(kind) && model.is_a?(Class) && model < ::ActiveRecord::Base &&
             columns.all? { |v| v.is_a?(Symbol) && /\A[a-z_][a-z0-9_]*\z/.match?(v.to_s) } &&
             columns.uniq.size == columns.size && (columns & %i[tenant_key directory_key]).empty? &&
+            (document_filter_limit.nil? || (kind == :users && document_filter_limit.instance_of?(Integer) &&
+              document_filter_limit.between?(1, 500) && [profile, enterprise, extensions].any?)) &&
             (enterprise.nil? == manager_id.nil?) && (extensions.nil? == extension_schemas.empty?) &&
             (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil? && enterprise.nil? && extensions.nil?)
           raise ArgumentError, "Invalid resource mapping"
         end
         super(kind: kind, model: model, id: id, label: label, folded_label: folded_label, active: active, external_id: external_id,
-          profile: profile, enterprise: enterprise, manager_id: manager_id, extensions: extensions, extension_schemas: extension_schemas)
+          profile: profile, enterprise: enterprise, manager_id: manager_id, extensions: extensions, extension_schemas: extension_schemas, document_filter_limit: document_filter_limit)
       end
     end
 
@@ -257,7 +259,11 @@ module Scimable
           end
         when FilterListQuery
           raise InvalidRequest unless query.resource_type == (r.kind == :users ? "User" : "Group")
-          rows = rows.where(compiler(r).compile(query.plan))
+          rows = if r.document_filter_limit && document_filter?(r, query.plan)
+            document_filter(r, keys, rows, query.plan)
+          else
+            rows.where(compiler(r).compile(query.plan))
+          end
         else raise InvalidRequest
         end
         total = rows.count
@@ -294,6 +300,72 @@ module Scimable
           raise InvalidRequest, "Membership limit exceeded" if values.size > MAX_MEMBERS
         end
         map
+      end
+
+      # The plan is already schema-bound. Only explicitly persisted paths may
+      # select the bounded document evaluator; unknown/unmapped paths fail closed.
+      def document_filter?(r, plan)
+        paths = filter_paths(plan.expression)
+        documents = []
+        if r.profile
+          profile = Protocol::UserProfileAttributes
+          documents.concat(profile::STRINGS.map { |key| [key] })
+          documents << ["name"]
+          documents.concat(profile::NAME_FIELDS.map { |key| ["name", key] })
+          profile::COLLECTIONS.each do |key|
+            documents << [key]
+            documents.concat(%w[value type primary].map { |field| [key, field] })
+          end
+        end
+        if r.enterprise
+          ent = Protocol::EnterpriseUserAttributes
+          documents.concat(ent::STRINGS.map { |key| [ent::URN, key] })
+          documents.concat([[ent::URN, "manager"], [ent::URN, "manager", "value"]])
+        end
+        @custom_extensions.schemas.each do |schema|
+          schema.fetch(:attributes).each do |descriptor|
+            prefix = [schema.fetch(:id), descriptor.fetch(:name)]
+            documents << prefix
+            descriptor.fetch(:subAttributes, []).each { |child| documents << prefix + [child.fetch(:name)] }
+          end
+        end
+        return false unless paths.any? { |path| documents.include?(path) }
+
+        columns = [%w[id], %w[userName], %w[active], %w[groups], %w[groups value]]
+        columns << ["externalId"] if r.external_id
+        Protocol::Filter.invalid! unless (paths - documents - columns).empty?
+        true
+      end
+
+      def filter_paths(node, prefix = [])
+        filter = Protocol::Filter
+        case node
+        when filter::Logical then node.operands.flat_map { |child| filter_paths(child, prefix) }
+        when filter::Negation then filter_paths(node.expression, prefix)
+        when filter::ValuePath
+          path = prefix + node.path.keys
+          [path] + filter_paths(node.expression, path)
+        when filter::Comparison, filter::Presence then [prefix + node.path.keys]
+        else filter.invalid!
+        end
+      end
+
+      def document_filter(r, keys, rows, plan)
+        # Bound both the number of records and total memberships read. Reject
+        # rather than return a silently truncated count or page.
+        records = rows.order(r.model.arel_table[r.id].asc).limit(r.document_filter_limit + 1).to_a
+        if records.size > r.document_filter_limit
+          raise Protocol::WireError.new("Mapped document filter scope exceeds configured limit", scim_type: "tooMany")
+        end
+        member_map = page_memberships(r, keys, records)
+        ids = records.filter_map do |record|
+          row = snapshot(r, keys, record, member_map: member_map)
+          doc = UserData.to_wire(row.except(:group_ids, :extensions))
+          doc.merge!(row.fetch(:extensions, {}))
+          doc["groups"] = row.fetch(:group_ids).map { |id| { "value" => id, "type" => "direct" } }
+          record.public_send(r.id) if plan.match?(doc)
+        end
+        rows.where(r.id => ids)
       end
 
       def compiler(r)

@@ -4,6 +4,7 @@ require_relative "../batch3/acceptance_test"
 
 ActiveRecord::Base.connection_pool.with_connection do |db|
   db.add_column :scim_users, :scim_extensions, :json, null: false, default: {}
+  db.add_column :scim_users, :scim_profile, :json, null: false, default: {}
 end
 CRMable::User.reset_column_information
 
@@ -29,11 +30,11 @@ class Batch5CustomExtensionsTest < Minitest::Test
     @app = build([@schema, @other])
   end
 
-  def build(schemas)
+  def build(schemas, limit: 10)
     Scimable::RailsIntegration.configure(authentication: AUTH, authorize: ->(**) { true },
       authorize_discovery: ->(**) { true }, directory: CRMable::Directory, membership: CRMable::Membership) do |c|
       c.resource :users, model: CRMable::User, label: :user_name, folded_label: :name_key, active: :active,
-        extensions: schemas.empty? ? nil : :scim_extensions, extension_schemas: schemas
+        profile: :scim_profile, extensions: schemas.empty? ? nil : :scim_extensions, extension_schemas: schemas, document_filter_limit: limit
       c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
     end.build(mount_path: ROOT)
   end
@@ -93,6 +94,41 @@ class Batch5CustomExtensionsTest < Minitest::Test
       request("POST", "/Users", expected: 400, body: bad.merge("userName" => "Rejected"))
     end
     assert_equal 1, CRMable::User.count
+  end
+
+  def filtered(expression, token: "a", count: 100, start: 1, expected: 200)
+    request("GET", "/Users?#{URI.encode_www_form(filter: expression, count: count, startIndex: start)}", token: token, expected: expected)
+  end
+
+  def test_mapped_document_filters_preserve_correlation_scope_and_paging
+    first = create.fetch("id")
+    payload = { "schemas" => [USER, EXT], "userName" => "Bob", "name" => { "givenName" => "Straße" },
+      "emails" => [{ "type" => "work", "value" => "bob@work.test" }, { "type" => "home", "value" => "bob@home.test" }],
+      EXT => { "level" => 7, "contacts" => [{ "type" => "work", "value" => "new" }, { "type" => "home", "value" => "old" }] } }
+    second = request("POST", "/Users", body: payload, expected: 201).fetch("id")
+    foreign = request("POST", "/Users", token: "b", body: payload, expected: 201).fetch("id")
+    assert_equal [second], filtered('name.givenName eq "STRASSE"').fetch("Resources").map { |row| row.fetch("id") }
+    assert_equal [foreign], filtered('emails.value eq "BOB@HOME.TEST"', token: "b").fetch("Resources").map { |row| row.fetch("id") }
+    assert_equal [second], filtered('emails[type eq "work" and value eq "bob@work.test"]').fetch("Resources").map { |row| row.fetch("id") }
+    assert_empty filtered('emails[type eq "work" and value eq "bob@home.test"]').fetch("Resources")
+    assert_equal [first], filtered("#{EXT}:contacts[type eq \"work\" and value eq \"old\"]").fetch("Resources").map { |row| row.fetch("id") }
+    assert_equal [first], filtered("#{EXT}:level eq 7 and active eq true and #{EXT}:enabled eq false").fetch("Resources").map { |row| row.fetch("id") }
+    assert_equal 2, filtered("#{EXT}:level eq 7", count: 0).fetch("totalResults")
+    pages = [1, 2].flat_map { |start| filtered("#{EXT}:level eq 7", count: 1, start: start).fetch("Resources") }
+    assert_equal [first, second].sort, pages.map { |row| row.fetch("id") }.sort
+    filtered("#{EXT}:level eq 7 or meta.location pr", expected: 400)
+  end
+
+  def test_document_filter_opt_in_and_scope_limit
+    create
+    request("POST", "/Users", body: { schemas: [USER], userName: "Bob" }, expected: 201)
+    @app = build([@schema, @other], limit: 1)
+    error = filtered("#{EXT}:level eq 7", expected: 400)
+    assert_equal "tooMany", error.fetch("scimType")
+    assert_equal 1, filtered('userName eq "Alice"').fetch("totalResults")
+    @app = build([@schema, @other], limit: nil)
+    filtered("#{EXT}:level eq 7", expected: 400)
+    assert_raises(ArgumentError) { build([@schema], limit: 501) }
   end
 
   def test_opt_in_and_unsupported_characteristics

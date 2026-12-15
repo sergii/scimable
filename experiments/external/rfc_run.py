@@ -66,12 +66,12 @@ def generic_filter_probes():
  import uuid
  prefix = "generic-probe-" + uuid.uuid4().hex
  reports = []
- def call(method, path, payload=None):
+ def call(method, path, payload=None, token="a"):
   conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=15)
   try:
    conn.request(method, "/identity/scim" + path,
     body=json.dumps(payload).encode() if payload is not None else None,
-    headers={"Authorization": "Bearer a", "Content-Type": "application/scim+json"})
+    headers={"Authorization": "Bearer " + token, "Content-Type": "application/scim+json"})
    response = conn.getresponse()
    body = response.read()
    return response.status, json.loads(body) if body else None
@@ -83,6 +83,7 @@ def generic_filter_probes():
    raise AssertionError(name)
  user_ids = []
  group_id = None
+ foreign_ids = []
  try:
   for suffix, active in (("A", True), ("B", False)):
    status, row = call("POST", "/Users", {"schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
@@ -93,6 +94,11 @@ def generic_filter_probes():
     "displayName": prefix, "members": [{"value": uid} for uid in user_ids]})
   check("create-group", status == 201 and isinstance(row, dict) and bool(row.get("id")))
   group_id = row["id"]
+  for token in ("a-two", "b"):
+   status, row = call("POST", "/Users", {"schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+     "userName": prefix + "A", "active": True}, token=token)
+   check("create-foreign-" + token, status == 201 and bool(row.get("id")))
+   foreign_ids.append((token, row["id"]))
   filter_text = "userName sw " + json.dumps(prefix) + " and active eq true"
   status, page = call("GET", "/Users?" + urlencode({"filter": filter_text, "attributes": "id"}))
   check("user-get-filter", status == 200 and page["totalResults"] == 1 and
@@ -106,6 +112,12 @@ def generic_filter_probes():
     [r["id"] for r in page["Resources"]] == [group_id])
   status, page = call("GET", "/Groups?" + urlencode({"filter": group_filter + " and not(members[value eq " + json.dumps(user_ids[1]) + "])"}))
   check("group-negation", status == 200 and page["totalResults"] == 0 and page["Resources"] == [])
+  for token, uid in foreign_ids:
+   status, page = call("GET", "/Users?" + urlencode({"filter": filter_text}), token=token)
+   check("foreign-own-filter-" + token, status == 200 and page["totalResults"] == 1 and
+     [r["id"] for r in page["Resources"]] == [uid])
+   status, page = call("GET", "/Users?" + urlencode({"filter": "id eq " + json.dumps(uid)}))
+   check("foreign-id-filter-" + token, status == 200 and page["totalResults"] == 0 and page["Resources"] == [])
   status, body = call("GET", "/Users?" + urlencode({"filter": 'active eq "false"'}))
   check("invalid-filter", status == 400 and body["scimType"] == "invalidFilter")
  finally:
@@ -115,6 +127,9 @@ def generic_filter_probes():
   for index, uid in enumerate(user_ids):
    status, _ = call("DELETE", "/Users/" + quote(uid, safe=""))
    check("cleanup-user-" + str(index), status == 204)
+  for token, uid in foreign_ids:
+   status, _ = call("DELETE", "/Users/" + quote(uid, safe=""), token=token)
+   check("cleanup-foreign-" + token, status == 204)
   (w / "filter-probes.json").write_text(json.dumps(reports, indent=2) + "\n")
 
 results=[]

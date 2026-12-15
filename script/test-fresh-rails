@@ -82,6 +82,13 @@ export SCIMABLE_TEST_TOKEN_A="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32
 export SCIMABLE_TEST_TOKEN_B="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(32)')"
 bundle exec rails generate scimable:doctor | tee "$work/doctor.log"
 grep -F "Scimable storage constraints and connection pool: OK" "$work/doctor.log"
+SCIMABLE_MODE=dedicated bundle exec rails scimable:doctor | tee "$work/doctor-task.log"
+grep -F "Scimable storage constraints and connection pool: OK" "$work/doctor-task.log"
+if SCIMABLE_MODE=embedded bundle exec rails scimable:doctor > "$work/doctor-task-negative.log" 2>&1; then
+  echo "Doctor accepted mismatched mode" >&2
+  exit 1
+fi
+grep -F "Configured integration mode differs" "$work/doctor-task-negative.log"
 bundle exec rails runner "$root/experiments/release/fresh_smoke.rb"
 
 # Exercise actual Rails class unloading and rebuilding both mounted adapters.

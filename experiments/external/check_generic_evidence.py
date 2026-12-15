@@ -7,7 +7,7 @@ import sys
 
 def main(root):
     summary = {}
-    for mode in ("raw", "adapted"):
+    for mode in ("raw", "adapted", "optional"):
         path = root / mode
         rows = json.loads((path / "rfc-results.json").read_text())
         trace = json.loads((path / "rfc-http-trace.json").read_text())
@@ -34,6 +34,11 @@ def main(root):
         expected = {"create-user-A", "create-user-B", "create-group", "user-get-filter",
                     "user-post-filter", "group-value-path", "group-negation", "invalid-filter",
                     "cleanup-group", "cleanup-user-0", "cleanup-user-1"}
+        expected |= {prefix + token for prefix in ("create-foreign-", "foreign-own-filter-", "foreign-id-filter-", "cleanup-foreign-") for token in ("a-two", "b")}
+        if mode == "optional":
+            active = [row for row in rows if row["id"] == "check_remove_attribute[User][active]"]
+            if len(active) != 1 or active[0]["outcome"] != "PASSED":
+                raise ValueError("Optional active: independent remove-active witness did not pass")
         if (len(probes) != len(expected) or {p["id"] for p in probes} != expected or
                 not all(p["passed"] is True for p in probes) or not probe_trace):
             raise ValueError(f"{mode}: incomplete or failed first-party probes")

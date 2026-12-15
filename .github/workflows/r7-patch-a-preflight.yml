@@ -1,0 +1,112 @@
+name: R7 Patch A isolated preflight
+on:
+  push:
+    branches: [preflight/r7-patch-a]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '2aa5c9930004abbddb0c5626a082abc4ada80343'
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: true
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2aa5c9930004abbddb0c5626a082abc4ada80343'
+          git diff --check 29353e07718a34ac7ff0ebc68ab1d9a719a5fc88 HEAD
+          bundle exec rake test
+          bash script/verify-package
+          python -B experiments/external/check_results_test.py
+  fresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '2aa5c9930004abbddb0c5626a082abc4ada80343'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - run: bash script/test-fresh-rails
+  compatibility:
+    name: Compatibility probe (${{ matrix.ruby }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3', '3.4', '4.0.10']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '2aa5c9930004abbddb0c5626a082abc4ada80343'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler: '4.0.20'
+      - name: Explicit disposable compatibility override
+        run: |
+          set -euo pipefail
+          ruby -v
+          bundle -v
+          if [[ '${{ matrix.ruby }}' != 4.0.10 ]]; then
+            ruby -e 'p="scimable.gemspec"; s=File.read(p); abort "Unexpected requirement" unless s.include?(%q{spec.required_ruby_version = ">= 4.0"}); File.write(p,s.sub(%q{spec.required_ruby_version = ">= 4.0"},%q{spec.required_ruby_version = ">= 3.3"}))'
+            echo "COMPATIBILITY_PROBE: temporary gemspec override, not supported runtime"
+          fi
+          BUNDLE_FROZEN=true bundle install --jobs 4
+          BUNDLE_FROZEN=true bundle exec rake test
+          bash script/verify-package
+      - name: Fresh Rails locked integration
+        run: bash script/test-fresh-rails
+      - name: Verify committed lockfiles unchanged
+        if: always()
+        run: git diff --exit-code -- Gemfile.lock experiments/scimitar/Gemfile.lock
+  generic:
+    name: Generic RFC diagnostic (independent of Go tools)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/experiments/scimitar/Gemfile
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '2aa5c9930004abbddb0c5626a082abc4ada80343'
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler: "4.0.20"
+          bundler-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install hash-locked RFC checker
+        run: |
+          python -m venv "$RUNNER_TEMP/scim-generic-venv"
+          "$RUNNER_TEMP/scim-generic-venv/bin/python" -m pip install --only-binary=:all: --require-hashes -r experiments/external/requirements-linux-py313.txt
+          "$RUNNER_TEMP/scim-generic-venv/bin/python" -m pip check
+          echo "SCIMABLE_PYTHON=$RUNNER_TEMP/scim-generic-venv/bin/python" >> "$GITHUB_ENV"
+      - name: Collect generic diagnostic evidence from installed gem
+        env:
+          SCIMABLE_GENERIC_OUTPUT: ${{ runner.temp }}/scim-generic-results
+        run: bash script/test-generic-external
+      - name: Retain actual results and HTTP trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generic-rfc-diagnostic-evidence
+          path: ${{ runner.temp }}/scim-generic-results/
+          if-no-files-found: warn
+          retention-days: 7

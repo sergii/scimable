@@ -163,6 +163,7 @@ module Scimable
       end
 
       def resource(row, collection, expected_id: nil)
+        timestamps = timestamp_metadata(row).transform_keys(&:to_s)
         extensions = @custom_extensions.normalize(row.fetch(:extensions, {}))
         row = UserData.to_wire(row)
         unless row.is_a?(Hash) && row["id"].is_a?(String) && row["id"].ascii_only? && ID.match?(row["id"]) &&
@@ -184,7 +185,7 @@ module Scimable
         document.merge!(extensions)
         schemas.concat(extensions.keys)
         document["groups"] = group_projection(row) if @groups_path
-        document.merge("schemas" => schemas, "id" => id, "meta" => { "resourceType" => "User", "location" => "#{collection}/#{id}" })
+        document.merge("schemas" => schemas, "id" => id, "meta" => { "resourceType" => "User", "location" => "#{collection}/#{id}" }.merge(timestamps))
       rescue Protocol::WireError
         raise TypeError, "Invalid adapter snapshot"
       end

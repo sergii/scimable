@@ -31,6 +31,8 @@ module ComparisonHost
       end
       db.add_index :scim_devices, %i[tenant_key directory_key scim_id], unique: true
       db.add_foreign_key :scim_devices, :scim_directories, column: %i[tenant_key directory_key], primary_key: %i[tenant_key directory_key]
+      db.add_column :scim_users, :scim_created_at, :datetime, null: false
+      db.add_column :scim_users, :scim_modified_at, :datetime, null: false
       db.add_column :scim_users, :external_id, :string
       db.add_column :scim_users, :scim_profile, :json, null: false, default: {}
       db.add_column :scim_users, :scim_enterprise, :json, null: false, default: {}
@@ -63,6 +65,10 @@ module ComparisonHost
         external_id: :external_id, profile: :scim_profile, enterprise: :scim_enterprise, manager_id: :scim_manager_id,
         document_filter_limit: 100, extensions: :scim_extensions, extension_schemas: [Scimable::Protocol::SchemaDefinition.define(id: "urn:example:scim:schemas:extension:badge:2.0:User", name: "BadgeUser") { |schema| schema.attribute("badgeCode") }]
       c.resource :groups, model: CRMable::Group, label: :display_name, folded_label: :name_key
+      c.lifecycle :users, created: :scim_created_at, modified: :scim_modified_at,
+        map_write: ->(operation:, profile:, **) {
+          operation == :create && profile["title"] == "Verify me" ? profile.merge("title" => "Host verified") : profile
+        }
       c.custom_resource "Device", endpoint: "/Devices", model: Device,
         schema: Scimable::Protocol::SchemaDefinition.define(id: "urn:example:scim:schemas:core:2.0:Device", name: "Device") { |s| s.attribute("displayName", required: true) }
     end

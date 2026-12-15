@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: '58ab0416085c57746ddce8aee18fdeb59c9f6590'
+          ref: '3742982054b7d127e0e32c49b89964ded45060bf'
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0.10'

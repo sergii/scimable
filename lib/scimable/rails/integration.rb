@@ -34,10 +34,10 @@ module Scimable
       end
 
       # A model is trusted host code. Only these mapped fields are exposed.
-      def resource(kind, model:, id: :scim_id, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil, extensions: nil, extension_schemas: [])
+      def resource(kind, model:, id: :scim_id, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil, extensions: nil, extension_schemas: [], document_filter_limit: nil)
         raise ArgumentError, "Duplicate resource" if @resources.key?(kind)
         @resources[kind] = Resource.new(kind: kind, model: model, id: id, label: label,
-          folded_label: folded_label, active: active, external_id: external_id, profile: profile, enterprise: enterprise, manager_id: manager_id, extensions: extensions, extension_schemas: extension_schemas)
+          folded_label: folded_label, active: active, external_id: external_id, profile: profile, enterprise: enterprise, manager_id: manager_id, extensions: extensions, extension_schemas: extension_schemas, document_filter_limit: document_filter_limit)
         self
       end
 

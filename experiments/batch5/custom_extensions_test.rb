@@ -82,6 +82,28 @@ class Batch5CustomExtensionsTest < Minitest::Test
     refute request("GET", "/Users/#{id}").key?(OTHER)
   end
 
+  def test_selected_complex_add_and_ordered_extension_patch_are_atomic
+    id = create.fetch("id")
+    selector = "#{EXT}:contacts[type eq \"work\"]"
+    changed = patch(id, { op: "add", path: selector, value: { "VALUE" => "new" } },
+      { op: "add", value: { OTHER => { "level" => "updated" } } },
+      { op: "replace", path: "#{EXT}:level", value: 8 })
+    assert_equal [{ "type" => "work", "value" => "new" }], changed.dig(EXT, "contacts")
+    assert_equal "updated", changed.dig(OTHER, "level")
+    assert_equal 8, changed.dig(EXT, "level")
+    error = patch(id, { op: "remove", path: OTHER },
+      { op: "add", path: "#{EXT}:contacts[type eq \"missing\"]", value: { "value" => "x" } }, expected: 400)
+    assert_equal "noTarget", error.fetch("scimType")
+    assert_equal changed, request("GET", "/Users/#{id}")
+    error = patch(id, { op: "replace", path: "#{EXT}:level", value: 9 },
+      { op: "remove", path: "active" }, expected: 400)
+    assert_equal "mutability", error.fetch("scimType")
+    assert_equal changed, request("GET", "/Users/#{id}")
+    persisted = CRMable::User.find_by!(scim_id: id).scim_extensions
+    assert_equal changed.fetch(EXT), persisted.fetch(EXT)
+    assert_equal changed.fetch(OTHER), persisted.fetch(OTHER)
+  end
+
   def test_invalid_values_and_atomic_rollback
     id = create.fetch("id")
     patch(id, { op: "replace", path: "#{EXT}:level", value: 8 },

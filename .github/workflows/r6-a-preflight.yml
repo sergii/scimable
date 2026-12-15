@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: '3742982054b7d127e0e32c49b89964ded45060bf'
+          ref: 'd667d392e212c44026fa97e053d7e37b81cb4cc7'
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0.10'
@@ -78,6 +78,8 @@ jobs:
           run_profile scimitar batch-lookup scimitar_batch
           ruby experiments/comparison/matrix.rb parity-results/scimable.json parity-results/scimitar.json parity-results/scimitar_batch.json | tee parity-results/matrix.md | tee -a "$GITHUB_STEP_SUMMARY" || rc=1
           exit "$rc"
+      - name: Verify protocol PATCH application
+        run: bundle exec ruby -Ilib test/patch_application_test.rb
       - name: Verify scoped enterprise persistence
         shell: bash
         env:

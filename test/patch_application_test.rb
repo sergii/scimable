@@ -81,7 +81,8 @@ class PatchApplicationTest < Minitest::Test
     reject("invalidValue", op("replace", "active", "false"))
     reject("noTarget", op("replace", 'emails[type eq "missing"].value', "x"))
     reject("invalidValue", op("replace", 'emails[type eq "work"]', { "type" => "work" }))
-    reject("invalidPath", op("add", 'emails[type eq "work"]', { "value" => "x" }))
+    reject("invalidValue", op("add", 'emails[type eq "work"]', {}))
+    reject("noTarget", op("add", 'emails[type eq "missing"]', { "value" => "x" }))
     reject("invalidPath", op("replace", "emails.value", "x"))
     reject("invalidValue", op("replace", "name", { "unknown" => "x" }))
   end
@@ -163,6 +164,23 @@ class PatchApplicationTest < Minitest::Test
     reject("invalidValue", op("replace", 'emails[value pr]', { "value" => "x", "primary" => true }))
     reject("noTarget", op("replace", 'emails[type eq "missing"]', { "value" => "x" }))
     reject("invalidValue", op("replace", 'emails[type eq "work"]', nil))
+    assert_equal @original, @row
+  end
+
+  def test_filtered_record_add_merges_and_preserves_mutability
+    result = apply(op("add", 'emails[type eq "home"]', { "VALUE" => "new@home.invalid", "primary" => true }))
+    assert_equal({ "value" => "new@home.invalid", "type" => "home", "primary" => true }, result.snapshot["emails"].last)
+    assert_equal false, result.snapshot["emails"].first["primary"]
+    refute apply(op("add", 'emails[type eq "work"]', { "value" => "a@work.invalid" })).changed
+    reject("invalidValue", op("add", 'emails[value pr]', { "primary" => true }))
+    reject("invalidValue", op("add", 'emails[type eq "home"]', { "unknown" => "x" }))
+    engine = PATCH::Application.new(registry: @registry, resource_type: "Group")
+    row = { "id" => "g1", "schemas" => [GROUP], "displayName" => "Team", "members" => [{ "value" => "u1" }] }
+    error = assert_raises(P::WireError) do
+      apply(op("add", 'members[value eq "u1"]', { "value" => "u2" }), snapshot: row, engine: engine)
+    end
+    assert_equal "mutability", error.scim_type
+    assert_equal [{ "value" => "u1" }], row["members"]
     assert_equal @original, @row
   end
 

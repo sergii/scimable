@@ -1,0 +1,49 @@
+name: Patch D parity boundary preflight
+on:
+  push:
+    branches: [preflight/r6-patch-d]
+permissions:
+  contents: read
+jobs:
+  boundaries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BUNDLE_FROZEN: "true"
+      MT_CPU: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '4a7a62a444ee1dbed4beb91b2f7af23c239419aa'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+          bundler-cache: true
+      - name: Verify exact candidate and whitespace
+        run: |
+          test "$(git rev-parse HEAD)" = '4a7a62a444ee1dbed4beb91b2f7af23c239419aa'
+          git diff --check HEAD^ HEAD
+          ruby -c test/r6_parity_boundary_test.rb
+      - name: R6 parity boundary witness
+        run: bundle exec ruby -Ilib test/r6_parity_boundary_test.rb
+      - name: Full core regression suite
+        run: bundle exec rake test
+      - name: Verify isolated package
+        run: bash script/verify-package
+      - name: Installed gem boundary witness
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          paths="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+          gem build scimable.gemspec --output "$work/scimable.gem"
+          cp test/r6_parity_boundary_test.rb "$work/"
+          cd "$work"
+          unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+          export GEM_HOME="$work/installed" GEM_PATH="$work/installed:$paths"
+          gem install --local "$work/scimable.gem" --ignore-dependencies --no-document
+          ruby -rscimable -e 'abort "Wrong installation" unless Gem.loaded_specs.fetch("scimable").full_gem_path.start_with?(ENV.fetch("GEM_HOME") + "/gems/")'
+          ruby r6_parity_boundary_test.rb

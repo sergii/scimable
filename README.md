@@ -14,7 +14,9 @@ gem "scimable", path: "../scimable"
 
 For Rails with dedicated SCIM tables, follow the [Rails quickstart](docs/integration/rails.md#optional-rails-81-integration-batch-3). The install generator creates models and a migration, but no default credentials or public routes.
 
-For an existing identity store or custom Rack host, mount an endpoint using host-owned callables:
+For existing directory-owned ActiveRecord records, use [explicit Embedded integration](docs/integration/rails.md#embedded-integration-explicit-opt-in). It supports mapped columns without installing duplicate dedicated tables. Shared login ownership and automatic identity linking are not supported.
+
+For a custom Rack host, mount an endpoint using host-owned callables:
 
 ```ruby
 require "scimable/rack"
@@ -39,7 +41,7 @@ See the [integration guide](docs/integration/rails.md) for Groups, Discovery, ad
 
 Users and direct Groups, native schema discovery, bounded filter/PATCH and index pagination. Optional Rails Engine, generators, scoped ActiveRecord storage and a CRMable reference application. Opt-in conditional writes (ETags), mapped sorting and forward cursor pagination; experimental Bulk with bounded manager cycles. Optional credential verification, metadata audit, outbox contract and enrolled-request replay. The host owns credentials, policy, persistence guarantees and delivery infrastructure.
 
-See the [protocol coverage](https://github.com/sergii/scimable/blob/main/docs/roadmap/protocol-coverage.json) for limits, [acceptance evidence](https://github.com/sergii/scimable/blob/main/docs/roadmap/r5-release-readiness.md) and [release gates](https://github.com/sergii/scimable/blob/main/docs/roadmap/release-gates.yml) for outstanding evidence. No universal RFC conformance, nested groups, live IdP certification or production readiness is claimed. All five implementation batches are merged; release approval is separate.
+See the [protocol coverage](https://github.com/sergii/scimable/blob/main/docs/roadmap/protocol-coverage.json) for limits, [acceptance evidence](https://github.com/sergii/scimable/blob/main/docs/roadmap/r5-release-readiness.md) and [release gates](https://github.com/sergii/scimable/blob/main/docs/roadmap/release-gates.yml) for outstanding evidence. No universal RFC conformance, nested groups, live IdP certification or production readiness is claimed. All five implementation batches and cumulative R6 A-D patches are merged. See [R6 closeout](docs/roadmap/r6-closeout.md) for bounded implementation and remaining gates; release approval is separate.
 
 ## Development
 

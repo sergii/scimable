@@ -1,6 +1,6 @@
 # R6.2 - Namespaced dedicated models and generator
 
-Status: implementation submitted; CI pending.
+Status: merged in PR #31; fresh installed Rails acceptance rerun successfully by Patch C and Patch D. Existing explicit mappings remain supported.
 Baseline: 96aa1662f635d437300fd448cda047d41945c975.
 
 Default new installs generate Scim::Directory, Scim::User, Scim::Group and Scim::Membership as plain application-owned ActiveRecord models with explicit existing table names. No change to protocol, storage schema, existing mapping API or model behavior. The initializer remains non-operational. No embedded mode or new global configuration API in this batch.

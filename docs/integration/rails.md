@@ -596,5 +596,21 @@ Embedded install emits non-operational guidance only, no duplicate SCIM
 tables or business-model edits. Dedicated install remains unchanged.
 A mode switch is an explicit data/identity migration with review, not a
 configuration toggle. Rebuild a mount on Rails reload; do not retain an
-adapter pointing at obsolete model classes. Cross-mode shared acceptance,
-reload and concurrency verification are tracked in R6.18.
+adapter pointing at obsolete model classes. Cross-mode shared acceptance, reload and concurrency verification passed in
+Patch C. See docs/roadmap/r6-patch-c.md for the tested scope; the host owns
+rebuild wiring and external writer locking.
+
+### Optional immutable scalar profile attributes
+
+Pass `immutable_profile_attributes: ["title"]` to `RailsIntegration.configure`
+for a mount that maps that field. Supported names are `displayName`, `title`,
+and `locale`; embedded must explicitly map each selected field. Default is
+an empty list. Discovery and generic PATCH share the immutable descriptor.
+A field can be assigned once; repeating its value is allowed, changing or
+removing an assigned value is rejected. PUT omission preserves it; explicit
+null or empty string in PUT is rejected. POST may leave it unassigned.
+Storage checks the final value after lifecycle mapping within the transaction.
+External writers and other mounts must enforce equivalent policy; this is not
+a database-level constraint. Do not mount conflicting policies on the same
+records. Arbitrary nested/collection/extension mutability and write-only,
+returned and uniqueness policies remain unsupported.

@@ -370,5 +370,18 @@
       "status": "ci_pending",
       "report": "docs/roadmap/r6-02-namespaced-models.md"
     }
+  },
+  "r6_closeout": {
+    "baseline": "e786bde4401aa4c9f5619ffbc4f920f2beb82339",
+    "main_ci": 49438542920,
+    "advisory": 49438542813,
+    "release_rehearsal": 49438542966,
+    "quint": 49438542879,
+    "crmable": {
+      "commit": "e5282c850384eda7112ef53d989322ffa71411d8",
+      "ci": 49421278285,
+      "scope": "R6.3/R6.4 reference foundation and reconciliation; older dependency pin"
+    },
+    "scope": "Historical evidence checkpoint, no gate status promotion; closeout candidate evidence to be recorded after verification."
   }
 }

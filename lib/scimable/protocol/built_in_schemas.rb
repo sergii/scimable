@@ -92,6 +92,17 @@ module Scimable
           attrs << attribute(name, type: "complex", multi: true, subAttributes: [attribute("value", required: true),
             attribute("type"), attribute("primary", type: "boolean")])
         end
+        if (mapped = @users[:mapped_profile_paths])
+          attrs = attrs.filter_map do |descriptor|
+            name = descriptor.fetch(:name)
+            if name == "name"
+              children = descriptor.fetch(:subAttributes).select { |child| mapped.include?("name.#{child.fetch(:name)}") }
+              descriptor.merge(subAttributes: children) unless children.empty?
+            elsif !profile::KEYS.include?(name) || mapped.include?(name)
+              descriptor
+            end
+          end
+        end
         attrs
       end
 

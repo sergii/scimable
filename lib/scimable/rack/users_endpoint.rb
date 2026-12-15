@@ -10,7 +10,7 @@ module Scimable
     class UsersEndpoint < ResourceEndpoint
       Wire = Protocol::UserWire
 
-      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false, custom_extensions: [])
+      def initialize(authentication:, authorize:, adapter:, on_error: nil, unit_of_work: nil, external_ids: false, profile_attributes: false, enterprise_attributes: false, groups_path: nil, allow_unassigned_active: false, filter_adapter: nil, patch_adapter: nil, mutation_journal: nil, versioned: false, sorting: false, cursor_codec: nil, ignore_okta_create_password: false, custom_extensions: [], mapped_profile_paths: nil)
         unless [external_ids, profile_attributes, enterprise_attributes, allow_unassigned_active, ignore_okta_create_password].all? { |value| value.equal?(true) || value.equal?(false) }
           raise ArgumentError, "Invalid Users endpoint configuration"
         end
@@ -19,6 +19,7 @@ module Scimable
           raise ArgumentError, "Invalid Groups collection path"
         end
         super(authentication: authentication, authorize: authorize, adapter: adapter, on_error: on_error, unit_of_work: unit_of_work, filter_adapter: filter_adapter, patch_adapter: patch_adapter, mutation_journal: mutation_journal, versioned: versioned, sorting: sorting, cursor_codec: cursor_codec)
+        @mapped_profile_paths = mapped_profile_paths&.map { |path| path.dup.freeze }&.freeze
         @custom_extensions = Protocol::CustomExtensions.new(custom_extensions)
         raise ArgumentError, "Custom extensions require a generic PATCH adapter" unless @custom_extensions.empty? || patch_adapter
         @ignore_okta_create_password = ignore_okta_create_password
@@ -28,7 +29,7 @@ module Scimable
       end
 
       def discovery_options
-        @options.merge(custom_extensions: @custom_extensions.schemas, groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
+        @options.merge(mapped_profile_paths: @mapped_profile_paths, custom_extensions: @custom_extensions.schemas, groups_path: @groups_path, generic_filter_adapter: !@filter_gateway.nil?, generic_patch_adapter: !@patch_gateway.nil?, versioned: @versioned, sorting: @sorting, cursor_timeout: @cursor_codec&.ttl).freeze
       end
 
       # Explicit cycle strategy must re-check the complete resolved create

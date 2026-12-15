@@ -2,22 +2,25 @@
 
 module Scimable
   module RailsIntegration
-    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile, :enterprise, :manager_id, :extensions, :extension_schemas, :document_filter_limit) do
-      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil, extensions: nil, extension_schemas: [], document_filter_limit: nil)
-        columns = [id, label, folded_label, active, external_id, profile, enterprise, manager_id, extensions].compact
+    Resource = Data.define(:kind, :model, :id, :label, :folded_label, :active, :external_id, :profile, :enterprise, :manager_id, :extensions, :extension_schemas, :document_filter_limit, :profile_columns) do
+      def initialize(kind:, model:, id:, label:, folded_label:, active: nil, external_id: nil, profile: nil, enterprise: nil, manager_id: nil, extensions: nil, extension_schemas: [], document_filter_limit: nil, profile_columns: {})
+        raise ArgumentError, "Invalid mapped profile" unless profile_columns.is_a?(Hash) && (profile.nil? || profile_columns.empty?)
+        columns = [id, label, folded_label, active, external_id, profile, enterprise, manager_id, extensions].compact + profile_columns.values
         extension_schemas = Protocol::CustomExtensions.new(extension_schemas).schemas
         unless %i[users groups].include?(kind) && model.is_a?(Class) && model < ::ActiveRecord::Base &&
             columns.all? { |v| v.is_a?(Symbol) && /\A[a-z_][a-z0-9_]*\z/.match?(v.to_s) } &&
             columns.uniq.size == columns.size && (columns & %i[tenant_key directory_key]).empty? &&
             (document_filter_limit.nil? || (kind == :users && document_filter_limit.instance_of?(Integer) &&
-              document_filter_limit.between?(1, 500) && [profile, enterprise, extensions].any?)) &&
+              document_filter_limit.between?(1, 500) && ([profile, enterprise, extensions].any? || !profile_columns.empty?))) &&
             (enterprise.nil? == manager_id.nil?) && (extensions.nil? == extension_schemas.empty?) &&
-            (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil? && enterprise.nil? && extensions.nil?)
+            (kind == :users ? !active.nil? : active.nil? && external_id.nil? && profile.nil? && enterprise.nil? && extensions.nil? && profile_columns.empty?)
           raise ArgumentError, "Invalid resource mapping"
         end
         super(kind: kind, model: model, id: id, label: label, folded_label: folded_label, active: active, external_id: external_id,
-          profile: profile, enterprise: enterprise, manager_id: manager_id, extensions: extensions, extension_schemas: extension_schemas, document_filter_limit: document_filter_limit)
+          profile: profile, enterprise: enterprise, manager_id: manager_id, extensions: extensions, extension_schemas: extension_schemas, document_filter_limit: document_filter_limit, profile_columns: profile_columns.dup.freeze)
       end
+
+      def profile_enabled? = !profile.nil? || !profile_columns.empty?
     end
 
     CustomResourceMapping = Data.define(:contract, :model, :id, :document, :document_filter_limit) do
@@ -64,14 +67,14 @@ module Scimable
         end
         @lifecycle.each do |kind, config|
           mapping = mappings.fetch(kind)
-          columns = mapping.to_h.except(:kind, :model, :contract, :extension_schemas, :document_filter_limit).values.compact
+          columns = mapping.to_h.except(:kind, :model, :contract, :extension_schemas, :document_filter_limit, :profile_columns).values.compact + (mapping.respond_to?(:profile_columns) ? mapping.profile_columns.values : [])
           if config.created && ([config.created, config.modified] & (columns + %i[id tenant_key directory_key])).any?
             raise ArgumentError, "Lifecycle timestamp overlaps resource mapping"
           end
           if config.map_write && kind != :users
             raise ArgumentError, "Write mapping currently supports User profile attributes only"
           end
-          if config.map_write && !users.profile
+          if config.map_write && !users.profile_enabled?
             raise ArgumentError, "Write mapping requires User profile storage"
           end
         end
@@ -86,7 +89,7 @@ module Scimable
         adapter = ->(**args) { call(kind, **args) }
         options = { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
           filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
-        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: !@users.profile.nil?, enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas) if kind == :users
+        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: @users.profile_enabled?, mapped_profile_paths: (@users.profile_columns.keys unless @users.profile_columns.empty?), enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas) if kind == :users
         options
       end
 
@@ -121,6 +124,13 @@ module Scimable
           if @users.profile
             column = @users.model.columns_hash[@users.profile.to_s]
             raise ArgumentError, "Profile requires a non-null JSON or JSONB column" unless column && !column.null && %i[json jsonb].include?(column.type)
+          end
+          @users.profile_columns.each do |path, name|
+            column = @users.model.columns_hash[name.to_s]
+            collection = Protocol::UserProfileAttributes::COLLECTIONS.include?(path)
+            unless column && (collection ? (!column.null && %i[json jsonb].include?(column.type)) : (column.null && %i[string text].include?(column.type)))
+              raise ArgumentError, "Invalid embedded profile column: #{name}"
+            end
           end
           if @users.enterprise
             column = @users.model.columns_hash[@users.enterprise.to_s]
@@ -326,6 +336,7 @@ module Scimable
           result[:active] = record.public_send(r.active)
           result[:external_id] = UserData::WIRE.attribute("externalId", record.public_send(r.external_id)) if r.external_id
           result.merge!(read_profile(record.public_send(r.profile))) if r.profile
+          result.merge!(read_mapped_profile(r, record)) unless r.profile_columns.empty?
           result.merge!(read_enterprise(record, r)) if r.enterprise
           result[:extensions] = read_extensions(record.public_send(r.extensions)) if r.extensions
           result[:group_ids] = member_map ? member_map.fetch(id, []) : memberships(keys, :user_id, id, :group_id)
@@ -343,6 +354,39 @@ module Scimable
         }.compact)
       rescue Protocol::WireError, TypeError
         raise TypeError, "Invalid stored User profile"
+      end
+
+      def read_mapped_profile(r, record)
+        wire = {}
+        r.profile_columns.each do |path, column|
+          value = record.public_send(column)
+          top, child = path.split(".")
+          if child
+            (wire[top] ||= {})[child] = value
+          else
+            wire[top] = value
+          end
+        end
+        read_profile(wire)
+      end
+
+      def mapped_profile_changes(r, wire)
+        values = {}
+        wire.each do |top, value|
+          if top == "name"
+            value.each { |child, item| values["name.#{child}"] = item }
+          else
+            values[top] = value
+          end
+        end
+        unless (values.keys - r.profile_columns.keys).empty?
+          raise Protocol::WireError.new("Unmapped profile attribute", scim_type: "invalidValue")
+        end
+        r.profile_columns.to_h do |path, column|
+          value = values[path]
+          value ||= [] if Protocol::UserProfileAttributes::COLLECTIONS.include?(path)
+          [column, value]
+        end
       end
 
       def read_extensions(value)
@@ -442,7 +486,7 @@ module Scimable
       def document_filter?(r, plan)
         paths = filter_paths(plan.expression)
         documents = []
-        if r.profile
+        if r.profile_enabled?
           profile = Protocol::UserProfileAttributes
           documents.concat(profile::STRINGS.map { |key| [key] })
           documents << ["name"]
@@ -542,6 +586,10 @@ module Scimable
             wire = UserData.to_wire(proposed).slice(*Protocol::UserProfileAttributes::KEYS)
             attrs[r.profile] = wire.to_h { |key, value| [key, Protocol::UserProfileAttributes.normalize(key, value)] }.compact
           end
+          unless r.profile_columns.empty?
+            wire = UserData.to_wire(proposed).slice(*Protocol::UserProfileAttributes::KEYS)
+            attrs.merge!(mapped_profile_changes(r, wire))
+          end
           attrs.merge!(enterprise_columns(r, keys, id, proposed)) if r.enterprise
           attrs[r.extensions] = @custom_extensions.normalize(proposed.fetch(:extensions, {})) if r.extensions
         end
@@ -622,7 +670,7 @@ module Scimable
         allowed += [:external_id] if @users.external_id
         allowed += [:enterprise] if @users.enterprise
         allowed += [:extensions] if @users.extensions
-        allowed += Protocol::UserProfileAttributes::KEYS.map { |key| UserData::ROOT.fetch(key) } if @users.profile
+        allowed += Protocol::UserProfileAttributes::KEYS.map { |key| UserData::ROOT.fetch(key) } if @users.profile_enabled?
         raise InvalidRequest unless (row.keys - allowed).empty? && row[:id] == id
         row
       end

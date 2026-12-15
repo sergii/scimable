@@ -217,3 +217,4 @@ end
 # A boot/fixture error is not a measured capability failure.
 abort "Comparison infrastructure error" if results.any? { |r| r[:outcome] == "ERROR" }
 abort "Comparison baseline unavailable" unless results.find { |r| r[:id] == "USER-01" }[:outcome] == "PASS"
+abort "Scimable shared contract failed" if ENV["COMPARISON_REQUIRE_ALL"] == "1" && results.any? { |r| r[:outcome] != "PASS" }

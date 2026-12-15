@@ -19,3 +19,7 @@ Prior R6 and R5 records remain valid for their original candidates; new evidence
 E5 owner-side blockers: independent security review, live cross-directory bearer and revocation, live Entra registration, verified private disclosure, protected tags/environment, publisher ownership/OIDC, support policy approval, toolchain/experimental dependency triage, explicit publication approval. No credentials, deployment, release/tag or permission changes in this batch. CRMable production scheduler, backoff/dead-letter/retention, real host acceptance and measured operational latency remain outside the synthetic benchmark. TLC PR #9 remains experimental and outside closeout.
 
 Do not merge a CRMable pin to an unmerged Scimable candidate; verify Scimable merge ancestry and CI first. Candidate preflight must run on exact SHAs, then normal PR CI. Retain actual failure counts and bounded limitations.
+
+## Final engineering checkpoint (2026-12-15)
+
+Scimable PR #36 merged as `29353e07718a34ac7ff0ebc68ab1d9a719a5fc88`; CRMable PR #34 merged as `9847cec013054fc81f6aa60c4c3a4a2f2d905aff`. Both exact preflights and all applicable post-merge checks passed; CRMable lockfile pins the tested Scimable parent. E1/E2 engineering complete; E3 bounded, E4 reference evidence only, E5 partial. See [exact release-candidate evidence and outstanding owner gates](../security/rc-alpha1-evidence.md). No publication or deployment authorized.

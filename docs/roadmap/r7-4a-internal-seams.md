@@ -1,6 +1,6 @@
 # R7.4a - Internal architecture seams
 
-Status: Slice 1 merged; Slice 2 candidate. No public API change.
+Status: Slices 1-2 merged; Slice 3 candidate. No public API change.
 Baseline: `31811c9ec8516d416a7dd696455b3f601aa9722a` (R7 A-C engineering closeout merged).
 
 ## Inventory and order
@@ -28,8 +28,16 @@ Separate explicit scoped reference resolution and mutation planning from write o
 
 ## Slice 2 - scoped reference resolution
 
-Slice 1 [PR #41](https://github.com/sergii/scimable/pull/41) merged as `e0f757d724c2067d73f517d8552555c74d18a0ea`, after 7/7 preflight and 21/21 PR checks; post-merge CI pending at candidate preparation.
+Slice 1 [PR #41](https://github.com/sergii/scimable/pull/41) merged as `e0f757d724c2067d73f517d8552555c74d18a0ea`, after 7/7 preflight and 21/21 PR checks; all eight post-merge workflows subsequently passed.
 
 Extract private StorageReferences. Manager and group member checks share one explicitly scoped existence lookup using the existing Storage relation builder. Manager self-reference and missing/foreign reference rejection remain unchanged; member resolver still compares the supplied Scope to authenticated keys before lookup. Keep all checks at their original positions inside write planning or enterprise column projection, with the original transaction, pool, directory lock, foreign keys, authorization and error mapping. This does not add a general resource resolver or custom reference support.
 
 Extend enterprise acceptance for sibling directory, foreign tenant and missing manager IDs, failed create and multi-op rollback. Extend shared-mode membership acceptance for sibling directory, foreign tenant and missing IDs, rejection on create and PATCH rollback, and private seam visibility. Run on SQLite/PostgreSQL from source and installed package. Preserve positive, self-reference, delete restriction and concurrency witnesses. Full exact-candidate preflight and PR CI required. No release gate changes.
+
+## Slice 3 - mutation planning
+
+Slice 2 [PR #42](https://github.com/sergii/scimable/pull/42) merged as `705092da219f936d0957e0c698b4c92308f19763` after 7/7 isolated preflight jobs and 21/21 PR checks. Post-merge CI pending at Slice 3 preparation.
+
+Extract private StorageMutationPlanning: user/group mutation preparation, existing trusted profile mapping and immutable checks. Storage calls plan_mutation after obtaining the same scoped record snapshot and resource ID. Keep the original order: User/Group proposal, PUT immutable omission preservation, mapping hook, immutable reassignment rejection, label validation, active/deprovision guard, mapped attributes and scoped manager validation, timestamps, record write, membership synchronization, final scoped readback. Group reference reads and the host mapping hook remain inside the active transaction. This seam is not a pure or independently callable public planner; no new mapping DSL, normalization contract or mutable command format. Custom-resource execution is untouched.
+
+Add dual-mode tests for hook input and transaction context, preservation of immutable PUT omissions before mapping, rejection of invalid PATCH before mapping and failed post-mapping immutability rollback. Assert extracted methods and module are private. Repeat full source/installed Batch 5 SQLite/PostgreSQL and candidate preflight; run full applicable PR CI before merge. Release gates unchanged.

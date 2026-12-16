@@ -62,7 +62,8 @@ class SharedModesTest < Minitest::Test
       id = JSON.parse(u.body).fetch("id")
       others = foreign.map { |res| JSON.parse(res.body).fetch("id") }
       assert_raises(NameError) { Scimable::RailsIntegration::StorageReferences }
-      %i[scoped_reference_exists? validate_manager_reference! member_resolver].each do |method|
+      assert_raises(NameError) { Scimable::RailsIntegration::StorageMutationPlanning }
+      %i[scoped_reference_exists? validate_manager_reference! member_resolver plan_mutation map_user_profile user_change group_change].each do |method|
         assert_includes c.storage.private_methods, method
         refute_respond_to c.storage, method
       end

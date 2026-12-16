@@ -75,6 +75,38 @@ class ImmutableProfileTest < Minitest::Test
     end
   end
 
+  def test_mutation_planning_preserves_hook_order_and_rollback
+    %i[dedicated embedded].each do |mode|
+      calls = []
+      reject = false
+      hook = ->(scope:, operation:, resource_id:, profile:) {
+        calls << [scope.tenant_key, scope.directory_key, operation, resource_id,
+          profile["title"], ActiveRecord::Base.connection_pool.with_connection { |db| db.transaction_open? }]
+        reject ? profile.merge("title" => "Rejected") : profile
+      }
+      app = config(mode, hook: hook).build(mount_path: ROOT)
+      u = request(app, "POST", "/Users", expected: 201,
+        body: { schemas: [USER], userName: "Planned", title: "First" })
+      id = u.fetch("id")
+      path = "/Users/#{id}"
+      assert_equal [[SCOPE.tenant_key, SCOPE.directory_key, :create, id, "First", true]], calls, mode
+      calls.clear
+      replaced = request(app, "PUT", path, expected: 200,
+        body: { schemas: [USER], userName: "Renamed" })
+      assert_equal "First", replaced.fetch("title"), mode
+      assert_equal [[SCOPE.tenant_key, SCOPE.directory_key, :replace, id, "First", true]], calls, mode
+      calls.clear
+      assert_equal "mutability", patch(app, path, 400,
+        { op: "replace", path: "title", value: "Other" }).fetch("scimType")
+      assert_empty calls
+      reject = true
+      assert_equal "mutability", patch(app, path, 400,
+        { op: "replace", path: "active", value: false }).fetch("scimType")
+      assert_equal [[SCOPE.tenant_key, SCOPE.directory_key, :patch, id, "First", true]], calls, mode
+      assert_equal replaced, request(app, "GET", path, expected: 200), mode
+    end
+  end
+
   def test_invalid_configuration_and_hook_cannot_change_assigned_value
     assert_raises(ArgumentError) { config(:dedicated, fields: ["active"]) }
     assert_raises(ArgumentError) { config(:embedded, fields: ["locale"]).build(mount_path: ROOT) }

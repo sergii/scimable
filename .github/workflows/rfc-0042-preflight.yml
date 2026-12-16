@@ -1,0 +1,35 @@
+name: RFC 0042 isolated documentation preflight
+on:
+  push:
+    branches: [preflight/rfc-0042]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 9454ea0808030b172b539f0729bf3e3fc7a55c2d
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact documentation-only candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9454ea0808030b172b539f0729bf3e3fc7a55c2d"
+          test "$(git rev-parse HEAD^)" = "91caafb5583984ffb1fdc5520d63d3837e9b36da"
+          git diff --check HEAD^ HEAD
+          diff -u <(printf '%s\n' docs/rfc/0042-universal-resource-mapping.md docs/roadmap/r7-4a-internal-seams.md) <(git diff --name-only HEAD^ HEAD | sort)
+          git diff --exit-code HEAD^ HEAD -- docs/roadmap/release-gates.yml lib test script .github
+          python3 - <<'PY'
+          import pathlib, re
+          files = [pathlib.Path("docs/rfc/0042-universal-resource-mapping.md"), pathlib.Path("docs/roadmap/r7-4a-internal-seams.md")]
+          for path in files:
+              body = path.read_text()
+              for target in re.findall(r"\]\(([^)]+)\)", body):
+                  if "://" not in target:
+                      assert (path.parent / target.split("#")[0]).exists(), (path, target)
+          assert "Status: proposed design for review" in files[0].read_text()
+          print("RFC0042_DOCS PASS: exact candidate, local links, unchanged runtime and release gates")
+          PY

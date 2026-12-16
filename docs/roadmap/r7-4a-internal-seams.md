@@ -1,6 +1,6 @@
 # R7.4a - Internal architecture seams
 
-Status: Slices 1-2 merged; Slice 3 candidate. No public API change.
+Status: Slices 1-3 merged; Slice 4 candidate. No public API change.
 Baseline: `31811c9ec8516d416a7dd696455b3f601aa9722a` (R7 A-C engineering closeout merged).
 
 ## Inventory and order
@@ -36,8 +36,18 @@ Extend enterprise acceptance for sibling directory, foreign tenant and missing m
 
 ## Slice 3 - mutation planning
 
-Slice 2 [PR #42](https://github.com/sergii/scimable/pull/42) merged as `705092da219f936d0957e0c698b4c92308f19763` after 7/7 isolated preflight jobs and 21/21 PR checks. Post-merge CI pending at Slice 3 preparation.
+Slice 2 [PR #42](https://github.com/sergii/scimable/pull/42) merged as `705092da219f936d0957e0c698b4c92308f19763` after 7/7 isolated preflight jobs and 21/21 PR checks. All eight post-merge workflows subsequently passed.
 
 Extract private StorageMutationPlanning: user/group mutation preparation, existing trusted profile mapping and immutable checks. Storage calls plan_mutation after obtaining the same scoped record snapshot and resource ID. Keep the original order: User/Group proposal, PUT immutable omission preservation, mapping hook, immutable reassignment rejection, label validation, active/deprovision guard, mapped attributes and scoped manager validation, timestamps, record write, membership synchronization, final scoped readback. Group reference reads and the host mapping hook remain inside the active transaction. This seam is not a pure or independently callable public planner; no new mapping DSL, normalization contract or mutable command format. Custom-resource execution is untouched.
 
 Add dual-mode tests for hook input and transaction context, preservation of immutable PUT omissions before mapping, rejection of invalid PATCH before mapping and failed post-mapping immutability rollback. Assert extracted methods and module are private. Repeat full source/installed Batch 5 SQLite/PostgreSQL and candidate preflight; run full applicable PR CI before merge. Release gates unchanged.
+
+## Slice 4 - write orchestration
+
+Slice 3 [PR #43](https://github.com/sergii/scimable/pull/43) merged as `dfea81a24bf2e0974fb3c00e889a7e154349877e` after 7/7 isolated preflight jobs and 21/21 PR checks. Post-merge CI pending at Slice 4 preparation.
+
+Extract private StorageWrites for built-in resource persistence. Separate write_attributes from the existing write sequence; it performs label/active validation, deprovision policy and mapped column projection (including scoped manager checks) in the original order. Keep mutation planning before projection, timestamp comparison before update/create, membership synchronization after row write, scoped snapshot after synchronization, lifecycle hook in execute and journal/serialization in the existing endpoint unit of work. No new transaction, schema, database mapping, extension support or public write contract. Custom resource path, deletion dispatch and guard implementation remain in Storage. The extracted module is not a pure projection: it can invoke policy and scoped lookups.
+
+Extend shared-mode acceptance to reject multi-op User deactivation before any persisted change and assert the guard's authenticated scope and active transaction; reject Group membership/name changes and delete via mutation journal and verify full readback, then retry successfully. Both modes, SQLite/PostgreSQL, source/installed package. Preserve existing lifecycle, timestamp, manager, active and rollback tests. Full exact-candidate preflight and PR CI required. Release gates unchanged.
+
+After Slice 4 acceptance, review dependency directions and existing mapping contracts before RFC 0042. The private modules share Storage state and are not yet independently injectable repositories or a universal mapping implementation.

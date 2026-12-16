@@ -63,7 +63,8 @@ class SharedModesTest < Minitest::Test
       others = foreign.map { |res| JSON.parse(res.body).fetch("id") }
       assert_raises(NameError) { Scimable::RailsIntegration::StorageReferences }
       assert_raises(NameError) { Scimable::RailsIntegration::StorageMutationPlanning }
-      %i[scoped_reference_exists? validate_manager_reference! member_resolver plan_mutation map_user_profile user_change group_change].each do |method|
+      assert_raises(NameError) { Scimable::RailsIntegration::StorageWrites }
+      %i[scoped_reference_exists? validate_manager_reference! member_resolver plan_mutation map_user_profile user_change group_change write write_attributes sync_members].each do |method|
         assert_includes c.storage.private_methods, method
         refute_respond_to c.storage, method
       end
@@ -94,6 +95,57 @@ class SharedModesTest < Minitest::Test
       reject = false
       assert_equal 204, request(app, "DELETE", path).status, mode
       assert_empty JSON.parse(request(app, "GET", gp).body).fetch("members"), mode
+    end
+  end
+
+  def test_write_seam_preserves_guard_and_group_journal_rollback
+    %i[dedicated embedded].each do |mode|
+      deny = false
+      reject = false
+      guard_calls = []
+      c = config(mode, deprovision_guard: ->(scope:, operation:) {
+        guard_calls << [scope.tenant_key, scope.directory_key, operation,
+          ActiveRecord::Base.connection_pool.with_connection { |db| db.transaction_open? }]
+        !deny
+      }, mutation_journal: ->(**) { !reject })
+      app = c.build(mount_path: ROOT)
+      a, b = %w[First Second].map do |name|
+        response = create(app, name)
+        assert_equal 201, response.status, mode
+        JSON.parse(response.body)
+      end
+      aid, bid = [a, b].map { |u| u.fetch("id") }
+      user_path = "/Users/#{aid}"
+      group = request(app, "POST", "/Groups",
+        body: { schemas: [GROUP], displayName: "Before", members: [{ value: aid }] })
+      assert_equal 201, group.status, mode
+      original = JSON.parse(group.body)
+      group_path = "/Groups/#{original.fetch('id')}"
+      deny = true
+      assert_equal 403, patch(app, user_path,
+        { op: "replace", path: "userName", value: "Denied" },
+        { op: "replace", path: "active", value: false }).status, mode
+      assert_equal [[SCOPE.tenant_key, SCOPE.directory_key, :deactivate, true]], guard_calls, mode
+      before_user = JSON.parse(request(app, "GET", user_path).body)
+      assert_equal "First", before_user.fetch("userName"), mode
+      assert_equal true, before_user.fetch("active"), mode
+      deny = false
+      reject = true
+      ops = [{ op: "replace", path: "displayName", value: "After" },
+        { op: "replace", path: "members", value: [{ value: bid }] }]
+      assert_equal 500, patch(app, group_path, *ops).status, mode
+      assert_equal original, JSON.parse(request(app, "GET", group_path).body), mode
+      assert_equal 500, request(app, "DELETE", group_path).status, mode
+      assert_equal original, JSON.parse(request(app, "GET", group_path).body), mode
+      reject = false
+      changed = patch(app, group_path, *ops)
+      assert_equal 200, changed.status, mode
+      updated = JSON.parse(changed.body)
+      assert_equal "After", updated.fetch("displayName"), mode
+      assert_equal [bid], updated.fetch("members").map { |m| m.fetch("value") }, mode
+      assert_equal updated, JSON.parse(request(app, "GET", group_path).body), mode
+      assert_equal 204, request(app, "DELETE", group_path).status, mode
+      assert_equal 404, request(app, "GET", group_path).status, mode
     end
   end
 

@@ -1,6 +1,6 @@
 # R7 Patch C - protocol and discovery closeout
 
-Status: C.1 candidate. Baseline d96525a81048e60ecf4db11612e80e4649a20372 (PR #38 merged, 10/10 PR workflows and 21/21 checks passed).
+Status: merged and verified at PR #39; bounded engineering increment complete. Baseline d96525a81048e60ecf4db11612e80e4649a20372 (PR #38 merged, 10/10 PR workflows and 21/21 checks passed).
 
 ## Independent diagnostic evidence at Patch B
 
@@ -22,3 +22,7 @@ Candidate `72f8b1a7fc098422c64be36c1efb265c8af9f470`: [5/5 preflight](https://gi
 ## C.3 candidate and advertisement decision
 
 Keep standard general filter/PATCH flags false. Per-resource adapter presence is not attestation. Add detached native/generic bounded contract diagnostics, bounded root GET/POST search metadata, and User active assignment contract. Retain reproducible pinned raw/adapted diagnostic scripts in repository, with setup-only upstream diff and exact candidate archive evidence. Run `bash script/test-go-filter-external raw NEW_OUTPUT_DIR` or `adapted` (Go 1.26.6, Ruby 4.0.10, locked dependencies). A green diagnostic runner captures results; upstream exit and failed requirements are retained. The new script extraction must itself pass preflight. Remaining broad advertisement requires more than this bounded witness.
+
+## Final closeout
+
+PR #39 merged head `660c819c2cd99f4b7c230092ef88ee4c87a14826` into `92e84ef36bb4149e2a31977fa6e0a4e428753419` with exact candidate tree. [Final preflight](https://github.com/sergii/scimable/actions/runs/49686998044) 5/5 and [repository diagnostic](https://github.com/sergii/scimable/actions/runs/49686997980) 2/2 passed. Prior C.3 preflight failed whitespace check before core tests; fixed and reran. Core 287/27,945, credential lab 9/79 per DB. Raw 7/8 and adapted 8/8 filter requirements, 10 and 12 filter requests respectively; both full upstream runs exit 1. Main 8/8 workflows succeeded. See [alpha readiness](r7-alpha-readiness.md) for exact package/audit evidence and open gates. No general filter/PATCH promotion. Permanent scheduling of new diagnostics/credential DB lab remains separate from the temporary exact-candidate runs.

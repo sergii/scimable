@@ -1,0 +1,38 @@
+name: R7.4a Slice 4 independent Go filter diagnostics
+on:
+  push:
+    branches: [preflight/r7-4a-slice4]
+permissions:
+  contents: read
+jobs:
+  independent-filter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [raw, adapted]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 'c1f59bf56f3bae67f1db888de86edc6cd564f52c'
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.6'
+          cache: false
+      - name: Run repository diagnostic entry point
+        run: |
+          test "$(git rev-parse HEAD)" = 'c1f59bf56f3bae67f1db888de86edc6cd564f52c'
+          bash script/test-go-filter-external ${{ matrix.mode }} "$RUNNER_TEMP/independent-filter-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-filter-diagnostic-${{ matrix.mode }}
+          path: ${{ runner.temp }}/independent-filter-evidence/
+          if-no-files-found: warn
+          retention-days: 30

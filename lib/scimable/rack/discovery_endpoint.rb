@@ -53,7 +53,14 @@ module Scimable
         if path == "/.search"
           return error(405, "Method not allowed", headers: { "allow" => "POST" }) unless env["REQUEST_METHOD"] == "POST"
           stage = :root_search
-          return root_search(env, principal, root)
+          return root_search(env, principal, root, search_query(env))
+        end
+        if ["", "/"].include?(path)
+          return error(405, "Method not allowed", headers: { "allow" => "GET" }) unless env["REQUEST_METHOD"] == "GET"
+          stage = :root_search
+          query = parse_query(env.fetch("QUERY_STRING", ""))
+          Protocol::GroupWire.keys(query, Protocol::SearchRequest::PARAMETERS - ["schemas"])
+          return root_search(env, principal, root, query)
         end
         return error(405, "Method not allowed", headers: { "allow" => "GET" }) unless env["REQUEST_METHOD"] == "GET"
         Protocol::GroupWire.keys(parse_query(env.fetch("QUERY_STRING", "")), [])
@@ -86,12 +93,14 @@ module Scimable
 
       # A bounded root query supports either all configured resources or a
       # single resource type. No partial results if a resource denies access.
-      def root_search(env, principal, root)
-        query = search_query(env)
+      def root_search(env, principal, root, query)
         start = [Protocol::GroupWire.integer(query.fetch("startIndex", "1")), 1].max
         count = [[Protocol::GroupWire.integer(query.fetch("count", "100")), 0].max, Protocol::GroupWire::MAX_PAGE].min
         endpoints = @resource_endpoints
-        if query.key?("filter")
+        # All valid resource snapshots have a required id. Presence therefore
+        # selects exactly the unfiltered collection; it is not a general
+        # cross-resource filter compiler and does not scan resource documents.
+        if query.key?("filter") && !/\Aid[ \t]+pr\z/i.match?(query.fetch("filter"))
           match = /\Ameta\.resourceType[ \t]+eq[ \t]+"([A-Za-z][A-Za-z0-9_-]{0,127})"\z/i.match(query.fetch("filter"))
           Protocol::GroupWire.fail_wire("Unsupported root filter", "invalidFilter") unless match && (%w[User Group] + endpoints.keys).any? { |name| name.casecmp?(match[1]) }
           endpoints = endpoints.select { |name, _| name.casecmp?(match[1]) }

@@ -11,6 +11,7 @@ require "scimable/rails"
 require "scimable/testing/list_page"
 require "scimable/testing/wire_user_adapter"
 require_relative "generic_probe_host"
+require_relative "case_exact_fixture"
 
 # Synthetic host, not a production persistence adapter. Every mutation stages a
 # scoped snapshot and publishes it only after all resource changes succeed.
@@ -158,10 +159,13 @@ class PatchProbeDiscovery < Scimable::Rails::DiscoveryEndpoint
 end
 # The class above is deliberately not packaged with the gem.
 discovery_class = ENV["SCIMABLE_TEST_PROBE_PATCH"] == "1" ? PatchProbeDiscovery : Scimable::Rails::DiscoveryEndpoint
-DISCOVERY = discovery_class.new(authentication: AUTH, authorize: HOST.method(:discovery), users: USERS, groups: GROUPS)
+CASE_EXACT = ENV["SCIMABLE_TEST_CASE_EXACT"] == "1" ? CaseExactFixture.new.endpoint(authentication: AUTH, authorize: HOST.method(:authorize)) : nil
+DISCOVERY = discovery_class.new(authentication: AUTH, authorize: HOST.method(:discovery), users: USERS, groups: GROUPS,
+  custom_resources: [CASE_EXACT].compact)
 UnifiedMountApplication.routes.draw do
   mount USERS, at: "/identity/scim/Users"
   mount GROUPS, at: "/identity/scim/Groups"
+  mount CASE_EXACT, at: "/identity/scim/TestResources" if CASE_EXACT
   mount DISCOVERY, at: "/identity/scim"
   get "/health", to: ->(_) { [200, { "content-type" => "text/plain" }, ["ok"]] }
 end

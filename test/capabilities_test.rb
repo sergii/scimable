@@ -56,6 +56,16 @@ class CapabilitiesTest < Minitest::Test
     assert_equal %w[User Group], status.dig(:patch, :enabled_resources)
     assert_equal ["User"], status.dig(:patch, :generic_adapter_resources)
     assert_equal ["User"], status.dig(:filter, :generic_adapter_resources)
+    assert_equal({ "User" => :generic_adapter_bounded, "Group" => :native_bounded }, status.dig(:filter, :resource_contracts))
+    assert_equal({ "User" => :generic_adapter_bounded, "Group" => :native_bounded }, status.dig(:patch, :resource_contracts))
+    assert_equal %w[GET POST], status.dig(:root_search, :methods)
+    assert_equal :required_boolean, status.dig(:active_assignment, :contract)
+    refute status.dig(:root_search, :advertised)
+    refute status.dig(:active_assignment, :advertised)
+    status[:filter][:resource_contracts].clear
+    status[:root_search][:filters].clear
+    assert_equal 2, caps.feature_status.dig(:filter, :resource_contracts).size
+    assert_equal 2, caps.feature_status.dig(:root_search, :filters).size
     assert_equal ["User"], status.dig(:etag, :enabled_resources)
     assert_equal ["User"], status.dig(:sort, :enabled_resources)
     assert_equal({ "User" => 30, "Group" => 10 }, status.dig(:cursor, :resource_timeouts))
@@ -83,6 +93,20 @@ class CapabilitiesTest < Minitest::Test
     refute mixed.service_provider_features.key?(:pagination)
     refute mixed.feature_status.dig(:bulk, :enabled)
     assert_raises(ArgumentError) { Capabilities.new(users: users, groups: nil, bulk_enabled: "true") }
+  end
+
+  def test_optional_lifecycle_and_custom_mount_diagnostics
+    caps = Capabilities.new(users: { external_ids: false, allow_unassigned_active: true },
+      groups: nil, custom: { "Device" => { generic_filter_adapter: true, generic_patch_adapter: true } })
+    assert_equal :optional_boolean, caps.feature_status.dig(:active_assignment, :contract)
+    assert_equal ["User"], caps.feature_status.dig(:active_assignment, :enabled_resources)
+    assert_equal({ "User" => :native_bounded, "Device" => :generic_adapter_bounded }, caps.feature_status.dig(:filter, :resource_contracts))
+    assert_equal %w[User Device], caps.feature_status.dig(:root_search, :enabled_resources)
+    refute caps.service_provider_features.dig(:filter, :supported)
+    refute caps.service_provider_features.dig(:patch, :supported)
+    groups = Capabilities.new(users: nil, groups: { external_ids: false })
+    assert_equal :not_mounted, groups.feature_status.dig(:active_assignment, :contract)
+    assert_empty groups.feature_status.dig(:active_assignment, :enabled_resources)
   end
 
   def test_no_resources_is_rejected

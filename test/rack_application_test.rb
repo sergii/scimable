@@ -81,6 +81,38 @@ class RackApplicationTest < Minitest::Test
     assert_equal 1, root.fetch("Resources").size
   end
 
+  def test_bounded_root_get_matches_post_and_preserves_projection_and_page
+    app = application
+    post = document(request(app, "/.search", method: "POST", input: {
+      schemas: [Scimable::Protocol::SearchRequest::SCHEMA], filter: "id pr",
+      count: 1, startIndex: 2, attributes: ["id", "meta.resourceType"]
+    }))
+    get = document(request(app, "/?filter=id%20pr&count=1&startIndex=2&attributes=id,meta.resourceType"))
+    assert_equal post, get
+    assert_equal 2, get.fetch("totalResults")
+    assert_equal 2, get.fetch("startIndex")
+    assert_equal "Group", get.fetch("Resources").first.dig("meta", "resourceType")
+    assert_equal 2, document(request(app, "/?filter=ID%20PR")).fetch("Resources").size
+    assert_equal 1, document(request(app, "/?filter=meta.resourceType%20eq%20%22User%22")).fetch("totalResults")
+    assert_empty document(request(app, "/?count=0")).fetch("Resources")
+    assert @calls.all? { |call| call[1].equal?(@scope) }
+  end
+
+  def test_root_get_rejects_unsupported_filter_and_authorization
+    app = application
+    assert_equal "invalidFilter", document(request(app, "/?filter=userName%20pr"), 400).fetch("scimType")
+    document(request(app, "/?count=1&count=2"), 400)
+    document(request(app, "/?unknown=true"), 400)
+    document(request(app, "/?filter=id%20pr", token: nil), 401)
+    document(request(app, "/", method: "POST"), 405)
+    assert_empty @calls
+    denied = application(groups: @groups.merge(authorize: ->(**) { false }))
+    document(request(denied, "/?filter=id%20pr"), 403)
+    assert @calls.all? { |call| call[0] == :user && call[1].equal?(@scope) }
+    document(request(application(route_scope: Scimable::Scope.new(tenant_key: "tenant", directory_key: "foreign")),
+      "/?filter=id%20pr"), 403)
+  end
+
   def test_discovery_and_prefix_boundaries
     app = application
     resources = document(request(app, "/ResourceTypes")).fetch("Resources")

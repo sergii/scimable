@@ -21,6 +21,7 @@ module Scimable
         @generic_filter_resource_types = { "User" => users, "Group" => groups }.merge(custom).select { |_, options| options && options[:generic_filter_adapter].equal?(true) }.keys.freeze
         @generic_patch_resource_types = { "User" => users, "Group" => groups }.merge(custom).select { |_, options| options && options[:generic_patch_adapter].equal?(true) }.keys.freeze
         mounts = { "User" => users, "Group" => groups }.merge(custom).compact
+        @optional_active = users && users[:allow_unassigned_active].equal?(true)
         @versioned_resources = mounts.select { |_, v| v[:versioned].equal?(true) }.keys.freeze
         @sorting_resources = mounts.select { |_, v| v[:sorting].equal?(true) }.keys.freeze
         @cursor_timeouts = mounts.filter_map { |name, v| [name, v[:cursor_timeout]] if v[:cursor_timeout].is_a?(Integer) }.to_h.freeze
@@ -51,10 +52,20 @@ module Scimable
         wire = service_provider_features
         {
           patch: { implementation: :bounded, enabled_resources: @resource_types.dup,
-            generic_adapter_resources: @generic_patch_resource_types.dup, advertised: wire.dig(:patch, :supported) },
+            generic_adapter_resources: @generic_patch_resource_types.dup,
+            resource_contracts: resource_contracts(@generic_patch_resource_types),
+            advertised: wire.dig(:patch, :supported) },
           filter: { implementation: :bounded, enabled_resources: @resource_types.dup,
             generic_adapter_resources: @generic_filter_resource_types.dup,
-            equality_attributes: @equality_filter_attributes.transform_values(&:dup), advertised: wire.dig(:filter, :supported) },
+            equality_attributes: @equality_filter_attributes.transform_values(&:dup),
+            resource_contracts: resource_contracts(@generic_filter_resource_types),
+            advertised: wire.dig(:filter, :supported) },
+          root_search: { implementation: :bounded, enabled_resources: @resource_types.dup,
+            methods: %w[GET POST], filters: ["id pr", 'meta.resourceType eq "<registered resource type>"'],
+            advertised: false },
+          active_assignment: { implementation: :bounded, enabled_resources: @resource_types.include?("User") ? ["User"] : [],
+            contract: @resource_types.include?("User") ? (@optional_active ? :optional_boolean : :required_boolean) : :not_mounted,
+            advertised: false },
           bulk: { implementation: :experimental, enabled: @bulk_enabled, advertised: wire.dig(:bulk, :supported) },
           change_password: { implementation: :not_implemented, enabled: false, advertised: wire.dig(:changePassword, :supported) },
           sort: { implementation: :bounded, enabled_resources: @sorting_resources.dup, advertised: wire.dig(:sort, :supported) },
@@ -65,6 +76,10 @@ module Scimable
       end
 
       private
+
+      def resource_contracts(generic_resources)
+        @resource_types.to_h { |name| [name, generic_resources.include?(name) ? :generic_adapter_bounded : :native_bounded] }
+      end
 
       def equality_fields(primary, options)
         fields = [primary]

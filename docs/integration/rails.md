@@ -650,3 +650,11 @@ List returns bounded JSON (LIMIT 1-100, AFTER public credential cursor) without 
 4. List metadata, rotate with a bounded grace window if needed, verify the new token, and explicitly revoke the predecessor. Confirm revoked-token requests fail with 401. Delete synthetic resources after acceptance.
 
 This is a sandbox checklist, not evidence of a new live Okta run. Fresh installed Rails exercises the local protocol and tasks with synthetic credentials. Use host-owned authorization and TLS; production readiness, real provider validation and release approval remain separate.
+
+
+### Bounded root GET and POST search
+
+The SCIM root accepts GET with index pagination and projection, and POST `/.search` with the corresponding SearchRequest document. Both accept an omitted filter, `id pr` (all valid resources have an ID), or the bounded selector `meta.resourceType eq "User"` (or another registered resource type). Other root filters return invalidFilter; per-resource filters remain separate. Every selected collection is authenticated and authorized before returning a response, including counts; denied collections fail the request without a partial ListResponse. The root search is not a cross-resource snapshot transaction; concurrent count drift fails rather than claiming a consistent result. No general multi-resource filtering or discovery promotion is claimed.
+
+
+Trusted host diagnostics: `app.capabilities.feature_status` includes per-resource bounded native/generic adapter contracts, bounded root search methods and filters, and User active-assignment contract. None constitutes a per-directory authorization result or independent attestation. Standard ServiceProviderConfig remains conservative; do not use diagnostics to infer broad RFC compliance.

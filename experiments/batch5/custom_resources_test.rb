@@ -32,6 +32,7 @@ class Batch5CustomResourcesTest < Minitest::Test
     @schema = P::SchemaDefinition.define(id: DEVICE, name: "Device") do |s|
       s.attribute("displayName", required: true)
       s.attribute("enabled", type: "boolean")
+      s.attribute("caseExactString", case_exact: true)
       s.attribute("ports", type: "complex", multi_valued: true) do |p|
         p.attribute("type")
         p.attribute("number", type: "integer")
@@ -120,10 +121,29 @@ class Batch5CustomResourcesTest < Minitest::Test
     search = request("POST", "/.search", body: { schemas: ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"], filter: 'meta.resourceType eq "Device"' })
     assert_equal 2, search.fetch("totalResults")
     assert search.fetch("Resources").all? { |row| row.dig("meta", "resourceType") == "Device" }
+    root = request("GET", "/?filter=id%20pr")
+    assert_equal 2, root.fetch("totalResults")
+    assert_equal [first.fetch("id"), second.fetch("id")].sort, root.fetch("Resources").map { |r| r.fetch("id") }.sort
+    assert_equal 1, request("GET", "/?filter=id%20pr", token: "b").fetch("totalResults")
     @app = config(limit: 1).build(mount_path: ROOT)
     error = request("GET", "/Devices?#{query}", expected: 400)
     assert_equal "tooMany", error.fetch("scimType")
     assert_equal 2, request("GET", "/Devices").fetch("totalResults")
+  end
+
+  def test_case_exact_custom_attribute_and_scope
+    local = request("POST", "/Devices", expected: 201,
+      body: { schemas: [DEVICE], displayName: "Local", caseExactString: "CaSeExAcT" })
+    request("POST", "/Devices", token: "b", expected: 201,
+      body: { schemas: [DEVICE], displayName: "Foreign", caseExactString: "caseexact" })
+    wrong = request("GET", "/Devices?#{URI.encode_www_form(filter: 'caseExactString eq "caseexact"')}")
+    assert_equal 0, wrong.fetch("totalResults")
+    assert_empty wrong.fetch("Resources")
+    correct = request("GET", "/Devices?#{URI.encode_www_form(filter: 'caseExactString eq "CaSeExAcT"')}")
+    assert_equal 1, correct.fetch("totalResults")
+    assert_equal [local.fetch("id")], correct.fetch("Resources").map { |row| row.fetch("id") }
+    schema = request("GET", "/Schemas/#{DEVICE}")
+    assert_equal true, schema.fetch("attributes").find { |a| a.fetch("name") == "caseExactString" }.fetch("caseExact")
   end
 
   def test_rejects_invalid_mapping_and_documents

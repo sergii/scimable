@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "storage_queries"
+require_relative "storage_references"
 
 module Scimable
   module RailsIntegration
@@ -53,6 +54,7 @@ module Scimable
     # including other host writers, must use this directory-lock convention.
     class Storage
       include StorageQueries
+      include StorageReferences
 
       SCOPE_COLUMNS = %w[tenant_key directory_key].freeze
       MAX_MEMBERS = Protocol::GroupWire::MAX_MEMBERS
@@ -433,9 +435,7 @@ module Scimable
         wire = UserData.to_wire(proposed).fetch(extension::URN, {}) || {}
         normalized = extension.mount_attributes(wire)&.compact || {}
         manager = normalized.delete("manager")&.fetch("value")
-        if manager && (manager == id || !relation(resource.model, keys).exists?(resource.id => manager))
-          raise Protocol::WireError.new("Invalid manager reference", scim_type: "invalidValue")
-        end
+        validate_manager_reference!(resource, keys, id, manager)
         { resource.enterprise => normalized, resource.manager_id => manager }
       end
 
@@ -580,9 +580,7 @@ module Scimable
 
       def group_change(keys, old, op, id, payload)
         scope = Scope.new(**keys)
-        planner = GroupChanges.new(resolve_member: ->(scope:, member_id:) {
-          scope_keys(scope) == keys && relation(@users.model, keys).exists?(@users.id => member_id)
-        })
+        planner = GroupChanges.new(resolve_member: member_resolver(keys))
         if op == :patch && payload.key?(:mutation)
           mutation = payload.fetch(:mutation)
           raise InvalidRequest unless mutation.instance_of?(Protocol::Patch::Application::Prepared) && mutation.resource_type == "Group"

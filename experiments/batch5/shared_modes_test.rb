@@ -57,9 +57,15 @@ class SharedModesTest < Minitest::Test
       assert_equal 403, request(app, "GET", "/Schemas", token: "read-only").status, mode
       assert_equal 403, create(app, "Denied", token: "read-only").status, mode
       u = create(app, "same")
-      foreign = create(app, "same", token: "b")
-      assert_equal [201, 201], [u.status, foreign.status], mode
-      id, other = [u, foreign].map { |res| JSON.parse(res.body).fetch("id") }
+      foreign = %w[b c].map { |token| create(app, "same", token: token) }
+      assert_equal [201, 201, 201], [u, *foreign].map(&:status), mode
+      id = JSON.parse(u.body).fetch("id")
+      others = foreign.map { |res| JSON.parse(res.body).fetch("id") }
+      assert_raises(NameError) { Scimable::RailsIntegration::StorageReferences }
+      %i[scoped_reference_exists? validate_manager_reference! member_resolver].each do |method|
+        assert_includes c.storage.private_methods, method
+        refute_respond_to c.storage, method
+      end
       path = "/Users/#{id}"
       assert_equal 409, create(app, "SAME").status, mode
       %w[b c].each do |token|
@@ -70,9 +76,15 @@ class SharedModesTest < Minitest::Test
       group = request(app, "POST", "/Groups", body: { schemas: [GROUP], displayName: "Team", members: [{ value: id }] })
       assert_equal 201, group.status, mode
       gp = "/Groups/#{JSON.parse(group.body).fetch("id")}"
-      assert_equal 400, patch(app, gp, { op: "replace", path: "displayName", value: "Wrong" },
-        { op: "add", path: "members", value: [{ value: other }] }).status, mode
-      assert_equal "Team", JSON.parse(request(app, "GET", gp).body).fetch("displayName"), mode
+      (others + [SecureRandom.uuid]).each do |other|
+        assert_equal 400, request(app, "POST", "/Groups",
+          body: { schemas: [GROUP], displayName: "Rejected", members: [{ value: other }] }).status, mode
+        assert_equal 400, patch(app, gp, { op: "replace", path: "displayName", value: "Wrong" },
+          { op: "add", path: "members", value: [{ value: other }] }).status, mode
+        unchanged = JSON.parse(request(app, "GET", gp).body)
+        assert_equal "Team", unchanged.fetch("displayName"), mode
+        assert_equal [id], unchanged.fetch("members").map { |m| m.fetch("value") }, mode
+      end
       reject = true
       assert_equal 500, patch(app, path, { op: "replace", path: "active", value: false }).status, mode
       assert_equal 500, request(app, "DELETE", path).status, mode

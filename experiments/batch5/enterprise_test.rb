@@ -82,13 +82,17 @@ class Batch5EnterpriseTest < Minitest::Test
 
   def test_reference_scope_rollback_and_restrict_manager_delete
     manager = user("Manager").fetch("id")
-    foreign = user("Foreign manager", token: "b").fetch("id")
-    user("Rejected", attributes: { manager: { value: foreign } }, expected: 400)
+    foreign_ids = %w[b c].map { |token| user("Foreign manager", token: token).fetch("id") }
     id = user("Employee", attributes: { department: "Old", manager: { value: manager } }).fetch("id")
-    patch(id, { op: "replace", path: "#{ENT}:department", value: "New" },
-      { op: "replace", path: "#{ENT}:manager.value", value: foreign }, expected: 400)
-    assert_equal "Old", request("GET", "/Users/#{id}").dig(ENT, "department")
-    assert_equal manager, request("GET", "/Users/#{id}").dig(ENT, "manager", "value")
+    (foreign_ids + [SecureRandom.uuid]).each do |foreign|
+      before = CRMable::User.count
+      user("Rejected", attributes: { manager: { value: foreign } }, expected: 400)
+      assert_equal before, CRMable::User.count
+      patch(id, { op: "replace", path: "#{ENT}:department", value: "New" },
+        { op: "replace", path: "#{ENT}:manager.value", value: foreign }, expected: 400)
+      assert_equal "Old", request("GET", "/Users/#{id}").dig(ENT, "department")
+      assert_equal manager, request("GET", "/Users/#{id}").dig(ENT, "manager", "value")
+    end
     patch(id, { op: "replace", path: "#{ENT}:manager.value", value: id }, expected: 400)
     request("DELETE", "/Users/#{manager}", expected: 400)
     assert_equal manager, request("GET", "/Users/#{manager}").fetch("id")

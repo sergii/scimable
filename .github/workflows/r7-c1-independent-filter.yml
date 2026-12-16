@@ -1,0 +1,126 @@
+name: R7 C1 independent Go filter diagnostic
+on:
+  push:
+    branches: [preflight/r7-patch-c1]
+permissions:
+  contents: read
+jobs:
+  independent-filter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 'f973552cd62470d53553825d29bfa986a7a319e4'
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '4.0.10'
+          bundler: '4.0.20'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.6'
+          cache: false
+      - name: Pin upstream and verify tree
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/scim-suite"
+          git -C "$RUNNER_TEMP/scim-suite" fetch --depth 1 https://github.com/scim2/test-suite.git 3d80a46970a02ce114efeeb38f3f112b5d736d16
+          git -C "$RUNNER_TEMP/scim-suite" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/scim-suite" rev-parse HEAD)" = '3d80a46970a02ce114efeeb38f3f112b5d736d16'
+          test "$(git -C "$RUNNER_TEMP/scim-suite" rev-parse HEAD^{tree})" = '832204df08fe758bcd16520d6e9fb651c64c47de'
+          cd "$RUNNER_TEMP/scim-suite"
+          GOTOOLCHAIN=local go mod download
+          GOTOOLCHAIN=local go mod verify
+          git diff --exit-code -- go.mod go.sum
+      - name: Build isolated candidate and run upstream suite
+        env:
+          SCIM_FILTER_OUTPUT: ${{ runner.temp }}/independent-filter-evidence
+          SCIM_SUITE: ${{ runner.temp }}/scim-suite
+          GOTOOLCHAIN: local
+          GOFLAGS: -mod=readonly
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SCIM_SOURCE="$PWD"
+          BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" BUNDLE_FROZEN=true bundle install --jobs 4
+          rails_paths="$(BUNDLE_GEMFILE="$PWD/experiments/scimitar/Gemfile" bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+          work="$(mktemp -d)"
+          export GEM_HOME="$work/gems" GEM_PATH="$work/gems:$rails_paths"
+          unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+          gem build scimable.gemspec --output "$work/scimable.gem"
+          gem install --local --ignore-dependencies --no-document "$work/scimable.gem"
+          python -B - <<'PY'
+          # Disposable, synthetic loopback witness. Do not send real credentials.
+          import http.server, json, os, pathlib, subprocess, sys, threading, urllib.parse
+          output = pathlib.Path(os.environ["SCIM_FILTER_OUTPUT"]).resolve()
+          output.mkdir()
+          source = pathlib.Path(os.environ["SCIM_SOURCE"]).resolve()
+          suite = pathlib.Path(os.environ["SCIM_SUITE"]).resolve()
+          env = dict(os.environ, RAILS_ENV="test", SCIMABLE_TEST_GENERIC="1",
+                     SCIMABLE_TEST_OPTIONAL_ACTIVE="1", SCIMABLE_TEST_PROBE_PATCH="0")
+          for key in ("RUBYLIB", "RUBYOPT", "BUNDLE_GEMFILE", "BUNDLE_BIN_PATH"):
+              env.pop(key, None)
+          trace = []
+          with (output / "host.log").open("w") as log:
+              host = subprocess.Popen(["ruby", str(source / "experiments/external/scim_host.rb")],
+                                      cwd=output, env=env, stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=log, text=True)
+              class Handler(http.server.BaseHTTPRequestHandler):
+                  def request(self):
+                      body = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode()
+                      url = f"http://127.0.0.1:{self.server.server_port}" + self.path
+                      request = dict(url=url, method=self.command, body=body, headers=dict(self.headers))
+                      host.stdin.write(json.dumps(request) + "\n")
+                      host.stdin.flush()
+                      result = json.loads(host.stdout.readline())
+                      response = result["body"].encode()
+                      trace.append(dict(method=self.command, path=self.path, status=result["status"], body=body, response=result["body"]))
+                      self.send_response(result["status"])
+                      for k, v in result["headers"].items():
+                          if k.lower() not in ("content-length", "transfer-encoding", "connection") and isinstance(v, str):
+                              self.send_header(k, v)
+                      self.send_header("Content-Length", str(len(response)))
+                      self.end_headers()
+                      self.wfile.write(response)
+                  do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_HEAD = request
+                  def log_message(self, *args):
+                      pass
+              server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+              threading.Thread(target=server.serve_forever, daemon=True).start()
+              try:
+                  with (output / "upstream.log").open("w") as testlog:
+                      result = subprocess.run(["go", "test", "-mod=readonly", "./compliance/", "-v", "-count=1", "-timeout=8m",
+                          "-scim.url=http://127.0.0.1:%d/identity/scim" % server.server_port,
+                          "-scim.token=a", "-scim.force=filter", "-scim.report=" + str(output / "report.txt")],
+                          cwd=suite, stdout=testlog, stderr=subprocess.STDOUT, timeout=540)
+                  (output / "exit.json").write_text(json.dumps({"upstream_exit": result.returncode}))
+              finally:
+                  server.shutdown()
+                  server.server_close()
+                  host.terminate()
+                  host.wait(timeout=10)
+                  (output / "trace.json").write_text(json.dumps(trace, indent=2))
+          # Retain genuine nonzero suite outcomes as diagnostics, not a pass claim.
+          report = json.loads((output / "report.json").read_text())
+          filters = [row for k in ("passed","failures","warnings","untested")
+                     for row in (report.get(k) or []) if row.get("feature") == "filter"]
+          requests = [row for row in trace if "filter" in urllib.parse.parse_qs(urllib.parse.urlsplit(row["path"]).query)
+                      or (row["method"] == "POST" and "/.search" in row["path"] and '"filter"' in row["body"])]
+          assert filters and requests, "Missing independent filter evidence"
+          assert any(r["outcome"] in ("pass","fail","warn") for r in filters), "No executed filter checks"
+          print("UPSTREAM_EXIT", result.returncode)
+          print("FILTER_REQUESTS", len(requests))
+          for row in filters:
+              print("FILTER", row["id"], row["outcome"], row.get("message",""))
+          (output / "filter-summary.json").write_text(json.dumps({"upstream_exit": result.returncode, "filter_requests": len(requests), "filter_requirements": filters}, indent=2))
+          
+          PY
+          git -C "$SCIM_SUITE" diff --exit-code -- go.mod go.sum
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-filter-diagnostic
+          path: ${{ runner.temp }}/independent-filter-evidence/
+          if-no-files-found: warn
+          retention-days: 7

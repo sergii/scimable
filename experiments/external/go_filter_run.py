@@ -74,4 +74,3 @@ print("FILTER_REQUESTS", len(requests))
 for row in filters:
     print("FILTER", row["id"], row["outcome"], row.get("message",""))
 (output / "filter-summary.json").write_text(json.dumps({"upstream_exit": result.returncode, "filter_requests": len(requests), "filter_requirements": filters}, indent=2))
-

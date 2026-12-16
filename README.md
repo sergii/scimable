@@ -12,7 +12,7 @@ In your Gemfile, use a trusted local checkout:
 gem "scimable", path: "../scimable"
 ```
 
-For Rails with dedicated SCIM tables, follow the [Rails quickstart](docs/integration/rails.md#optional-rails-81-integration-batch-3). The install generator creates models and a migration, but no default credentials or public routes.
+For Rails with dedicated SCIM tables, follow the [Rails quickstart](docs/integration/rails.md#optional-rails-81-integration-batch-3). The install generator creates models and a migration, but no default credentials or public routes. For an experimental managed bearer flow, see [Okta sandbox quickstart](docs/integration/rails.md#okta-sandbox-quickstart-managed-bearer).
 
 For existing directory-owned ActiveRecord records, use [explicit Embedded integration](docs/integration/rails.md#embedded-integration-explicit-opt-in). It supports mapped columns without installing duplicate dedicated tables. Shared login ownership and automatic identity linking are not supported.
 

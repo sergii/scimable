@@ -53,9 +53,13 @@ module Scimable
       SCOPE_COLUMNS = %w[tenant_key directory_key].freeze
       MAX_MEMBERS = Protocol::GroupWire::MAX_MEMBERS
       MAX_PAGE_MEMBERS = 10_000
-      def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil, custom_resources: [], lifecycle: {}, immutable_profile_attributes: [])
+      def initialize(directory:, membership:, users:, groups:, deprovision_guard: nil, custom_resources: [], lifecycle: {}, immutable_profile_attributes: [], allow_unassigned_active: false)
         @directory, @membership, @users, @groups = directory, membership, users, groups
         raise ArgumentError, "Invalid deprovision guard" unless deprovision_guard.nil? || deprovision_guard.respond_to?(:call)
+        unless [true, false].include?(allow_unassigned_active) && (!allow_unassigned_active || deprovision_guard.respond_to?(:call))
+          raise ArgumentError, "Unassigned active requires explicit opt-in and deprovision guard"
+        end
+        @allow_unassigned_active = allow_unassigned_active
         @deprovision_guard = deprovision_guard
         @custom_extensions = Protocol::CustomExtensions.new(users.extension_schemas)
         @custom_resources = custom_resources.to_h { |r| [r.contract.name, r] }.freeze
@@ -95,7 +99,7 @@ module Scimable
         adapter = ->(**args) { call(kind, **args) }
         options = { authorize: ->(**args) { authorize.call(resource_type: kind, **args) }, adapter: adapter,
           filter_adapter: adapter, patch_adapter: adapter, unit_of_work: method(:transaction) }
-        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: @users.profile_enabled?, mapped_profile_paths: (@users.profile_columns.keys unless @users.profile_columns.empty?), enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas, immutable_profile_attributes: @immutable_profile_attributes) if kind == :users
+        options.merge!(external_ids: !@users.external_id.nil?, profile_attributes: @users.profile_enabled?, mapped_profile_paths: (@users.profile_columns.keys unless @users.profile_columns.empty?), enterprise_attributes: !@users.enterprise.nil?, custom_extensions: @custom_extensions.schemas, immutable_profile_attributes: @immutable_profile_attributes, allow_unassigned_active: @allow_unassigned_active) if kind == :users
         options
       end
 
@@ -114,10 +118,16 @@ module Scimable
           check_columns!(@directory, SCOPE_COLUMNS)
           check_unique!(db, @directory, SCOPE_COLUMNS)
           [@users, @groups].each do |r|
-            check_columns!(r.model, SCOPE_COLUMNS + [r.id, r.label, r.folded_label, r.active].compact.map(&:to_s))
-            unless [r.id, r.label, r.folded_label].all? { |column| %i[string text].include?(r.model.columns_hash.fetch(column.to_s).type) } &&
-                (!r.active || r.model.columns_hash.fetch(r.active.to_s).type == :boolean)
+            check_columns!(r.model, SCOPE_COLUMNS + [r.id, r.label, r.folded_label].map(&:to_s))
+            unless [r.id, r.label, r.folded_label].all? { |column| %i[string text].include?(r.model.columns_hash.fetch(column.to_s).type) }
               raise ArgumentError, "Invalid resource column types"
+            end
+            if r.active
+              column = r.model.columns_hash[r.active.to_s]
+              unless column && column.type == :boolean && column.null == @allow_unassigned_active &&
+                  (!@allow_unassigned_active || (column.default.nil? && column.default_function.nil?))
+                raise ArgumentError, "Active column must match explicit lifecycle contract (nullable without default for unassigned active)"
+              end
             end
             check_unique!(db, r.model, SCOPE_COLUMNS + [r.id.to_s])
             check_unique!(db, r.model, SCOPE_COLUMNS + [r.folded_label.to_s]) if r.kind == :users
@@ -339,7 +349,8 @@ module Scimable
         id = record.public_send(r.id)
         result = { id: id, label(r) => record.public_send(r.label) }
         if r.kind == :users
-          result[:active] = record.public_send(r.active)
+          active = record.public_send(r.active)
+          result[:active] = active unless active.nil? && @allow_unassigned_active
           result[:external_id] = UserData::WIRE.attribute("externalId", record.public_send(r.external_id)) if r.external_id
           result.merge!(read_profile(record.public_send(r.profile))) if r.profile
           result.merge!(read_mapped_profile(r, record)) unless r.profile_columns.empty?
@@ -602,9 +613,14 @@ module Scimable
         raise InvalidRequest unless name.is_a?(String) && name.valid_encoding? && !name.strip.empty? && name.bytesize <= 1024 && !name.match?(/[[:cntrl:]]/)
         attrs = { r.label => name, r.folded_label => fold(name) }
         if r.kind == :users
-          raise Protocol::WireError.new("Active assignment required by storage", scim_type: "mutability") unless [true, false].include?(proposed[:active])
-          guard_deprovision(keys, :deactivate) if old && old[:active] == true && proposed[:active] == false
-          attrs[r.active] = proposed.fetch(:active)
+          active = proposed[:active]
+          unless active.equal?(true) || active.equal?(false) || (@allow_unassigned_active && active.nil?)
+            raise Protocol::WireError.new("Active assignment required by storage", scim_type: "mutability")
+          end
+          # Unassignment removes access just like explicit deactivation. The host
+          # must grant access only for active == true; never default nil to true.
+          guard_deprovision(keys, :deactivate) if old && old[:active].equal?(true) && !active.equal?(true)
+          attrs[r.active] = active
           attrs[r.external_id] = UserData::WIRE.attribute("externalId", proposed[:external_id]) if r.external_id
           if r.profile
             wire = UserData.to_wire(proposed).slice(*Protocol::UserProfileAttributes::KEYS)
@@ -668,7 +684,7 @@ module Scimable
         row = case op
         when :create then payload.merge(id: id)
         when :replace
-          replacement = UserData.apply_replacement(old, payload)
+          replacement = UserData.apply_replacement(old, payload, allow_unassigned_active: @allow_unassigned_active)
           replacement[:extensions] = payload.fetch(:extensions, {}) if @users.extensions
           replacement
         when :patch
@@ -687,7 +703,7 @@ module Scimable
             row[:extensions] = @custom_extensions.normalize(result.slice(*@custom_extensions.ids)) if @users.extensions
             row
           else
-            UserData.apply_patch(old, payload)
+            UserData.apply_patch(old, payload, allow_unassigned_active: @allow_unassigned_active)
           end
         end
         allowed = %i[id user_name active group_ids]

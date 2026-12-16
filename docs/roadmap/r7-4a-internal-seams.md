@@ -1,6 +1,6 @@
 # R7.4a - Internal architecture seams
 
-Status: first behavior-preserving candidate, not a public API change.
+Status: Slice 1 merged; Slice 2 candidate. No public API change.
 Baseline: `31811c9ec8516d416a7dd696455b3f601aa9722a` (R7 A-C engineering closeout merged).
 
 ## Inventory and order
@@ -25,3 +25,11 @@ Run exact candidate core (including PATCH profiles, strict parser, rollback and 
 ## Subsequent slices
 
 Separate explicit scoped reference resolution and mutation planning from write orchestration, with tests for foreign-scope manager and member IDs, immutable fields, guard denial, failed serialization and rollback. Then inventory schema/mapping plans for RFC 0042. Do not introduce universal mapping or migrate model ownership until these seams are verified.
+
+## Slice 2 - scoped reference resolution
+
+Slice 1 [PR #41](https://github.com/sergii/scimable/pull/41) merged as `e0f757d724c2067d73f517d8552555c74d18a0ea`, after 7/7 preflight and 21/21 PR checks; post-merge CI pending at candidate preparation.
+
+Extract private StorageReferences. Manager and group member checks share one explicitly scoped existence lookup using the existing Storage relation builder. Manager self-reference and missing/foreign reference rejection remain unchanged; member resolver still compares the supplied Scope to authenticated keys before lookup. Keep all checks at their original positions inside write planning or enterprise column projection, with the original transaction, pool, directory lock, foreign keys, authorization and error mapping. This does not add a general resource resolver or custom reference support.
+
+Extend enterprise acceptance for sibling directory, foreign tenant and missing manager IDs, failed create and multi-op rollback. Extend shared-mode membership acceptance for sibling directory, foreign tenant and missing IDs, rejection on create and PATCH rollback, and private seam visibility. Run on SQLite/PostgreSQL from source and installed package. Preserve positive, self-reference, delete restriction and concurrency witnesses. Full exact-candidate preflight and PR CI required. No release gate changes.

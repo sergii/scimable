@@ -1,6 +1,6 @@
 # R7.4a - Internal architecture seams
 
-Status: Slices 1-3 merged; Slice 4 candidate. No public API change.
+Status: Slices 1-4 merged; RFC 0042 proposed. No public API change.
 Baseline: `31811c9ec8516d416a7dd696455b3f601aa9722a` (R7 A-C engineering closeout merged).
 
 ## Inventory and order
@@ -51,3 +51,9 @@ Extract private StorageWrites for built-in resource persistence. Separate write_
 Extend shared-mode acceptance to reject multi-op User deactivation before any persisted change and assert the guard's authenticated scope and active transaction; reject Group membership/name changes and delete via mutation journal and verify full readback, then retry successfully. Both modes, SQLite/PostgreSQL, source/installed package. Preserve existing lifecycle, timestamp, manager, active and rollback tests. Full exact-candidate preflight and PR CI required. Release gates unchanged.
 
 After Slice 4 acceptance, review dependency directions and existing mapping contracts before RFC 0042. The private modules share Storage state and are not yet independently injectable repositories or a universal mapping implementation.
+
+## Slice 4 closeout and next decision
+
+[PR #44](https://github.com/sergii/scimable/pull/44) merged as `91caafb5583984ffb1fdc5520d63d3837e9b36da` after 7/7 isolated preflight jobs and 21/21 PR checks. Main post-merge CI is not yet attested here. Storage is 475 lines versus 747 before Slice 1; the four private modules still share state, so file extraction is not independent component isolation. No release gate was closed by this refactor.
+
+See [RFC 0042](../rfc/0042-universal-resource-mapping.md) for the proposed mapping plan, migration constraints and staged acceptance. No implementation or public API approval is implied.

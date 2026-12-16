@@ -1,0 +1,38 @@
+name: R7 documentation closeout preflight
+on:
+  push:
+    branches: [preflight/r7-closeout]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: '0fce0fd787a2d491999330f58c2654a1dd69650a'
+          fetch-depth: 0
+      - name: Validate exact documentation candidate and unchanged gates
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '0fce0fd787a2d491999330f58c2654a1dd69650a'
+          git diff --check '92e84ef36bb4149e2a31977fa6e0a4e428753419' HEAD
+          python -B - <<'PY'
+          import json, pathlib, subprocess
+          base = '92e84ef36bb4149e2a31977fa6e0a4e428753419'
+          changed = subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines()
+          assert set(changed) == {'docs/roadmap/r7-alpha-readiness.md','docs/roadmap/r7-patch-c.md','docs/roadmap/r7-review-driven-improvements.md','docs/roadmap/release-gates.yml'}
+          path = 'docs/roadmap/release-gates.yml'
+          before = json.loads(subprocess.check_output(['git','show',base+':'+path]))
+          after = json.loads(pathlib.Path(path).read_text())
+          r7 = after.pop('r7')
+          assert before == after, 'Existing gates changed'
+          assert r7['publication'] == 'blocked'
+          assert r7['evidence']['main'] == base
+          assert r7['evidence']['main_workflows'] == 8
+          assert r7['evidence']['raw_filter']['upstream_exit'] == r7['evidence']['adapted_filter']['upstream_exit'] == 1
+          assert r7['evidence']['rehearsal']['sha256'] in pathlib.Path('docs/roadmap/r7-alpha-readiness.md').read_text()
+          print('R7_CLOSEOUT_DOCS PASS: exact evidence, unchanged release gates, documentation only')
+          PY

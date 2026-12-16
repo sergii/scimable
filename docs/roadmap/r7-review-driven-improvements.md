@@ -1,6 +1,6 @@
 # R7 - Review-driven improvements and alpha cutline
 
-Status: proposed, 2026-12-15. Baseline: `29353e07718a34ac7ff0ebc68ab1d9a719a5fc88`. R6 engineering complete within stated bounds; no new feature or release approval implied. [Review synthesis](../research/2026-12-15-external-review-synthesis.md). Preserve R5/R6 evidence and existing release gates until an explicit maintainer decision changes them.
+Status: R7 A-C bounded engineering checkpoint complete (2026-12-16); release decision and remaining engineering track open. See [alpha readiness](r7-alpha-readiness.md). Original proposal 2026-12-15. Baseline: `29353e07718a34ac7ff0ebc68ab1d9a719a5fc88`. R6 engineering complete within stated bounds; no new feature or release approval implied. [Review synthesis](../research/2026-12-15-external-review-synthesis.md). Preserve R5/R6 evidence and existing release gates until an explicit maintainer decision changes them.
 
 ## Release track - 0.0.1.alpha1 (proposed non-production evaluation)
 

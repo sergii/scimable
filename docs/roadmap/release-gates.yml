@@ -402,5 +402,48 @@
       "scope": "R6.3/R6.4 reference foundation and reconciliation; older dependency pin"
     },
     "scope": "Historical evidence checkpoint, no gate status promotion; closeout candidate evidence to be recorded after verification."
+  },
+  "r7": {
+    "status": "engineering_checkpoint_complete",
+    "report": "docs/roadmap/r7-alpha-readiness.md",
+    "publication": "blocked",
+    "evidence": {
+      "main": "92e84ef36bb4149e2a31977fa6e0a4e428753419",
+      "pr": 39,
+      "head": "660c819c2cd99f4b7c230092ef88ee4c87a14826",
+      "tree": "9b92aba9826ea6d6ddf8b120fecdf051c2f9502c",
+      "preflight": 49686998044,
+      "independent_go": 49686997980,
+      "pr_checks": 21,
+      "pr_workflows": 10,
+      "main_workflows": 8,
+      "main_ci": 49689757417,
+      "core_tests": 287,
+      "core_assertions": 27945,
+      "raw_filter": {
+        "passed": 7,
+        "failed": 1,
+        "upstream_exit": 1
+      },
+      "adapted_filter": {
+        "passed": 8,
+        "failed": 0,
+        "upstream_exit": 1
+      },
+      "audit": {
+        "run": 49689757489,
+        "artifact": 16948064586,
+        "database": "d11a2222ee4190dd621fae93ebf79dbf1cacd049",
+        "core": "passed",
+        "rails": "passed"
+      },
+      "rehearsal": {
+        "run": 49689757509,
+        "artifact": 16950760451,
+        "version": "0.0.1.alpha1",
+        "sha256": "3fed7dde19298b0c98bab3d22c49bbe429832b093999ab775daa8db29d92da9a"
+      },
+      "scope": "Bounded engineering evidence; no new release approval or gate promotion."
+    }
   }
 }

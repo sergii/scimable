@@ -120,6 +120,10 @@ class Batch5CustomResourcesTest < Minitest::Test
     search = request("POST", "/.search", body: { schemas: ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"], filter: 'meta.resourceType eq "Device"' })
     assert_equal 2, search.fetch("totalResults")
     assert search.fetch("Resources").all? { |row| row.dig("meta", "resourceType") == "Device" }
+    root = request("GET", "/?filter=id%20pr")
+    assert_equal 2, root.fetch("totalResults")
+    assert_equal [first.fetch("id"), second.fetch("id")].sort, root.fetch("Resources").map { |r| r.fetch("id") }.sort
+    assert_equal 1, request("GET", "/?filter=id%20pr", token: "b").fetch("totalResults")
     @app = config(limit: 1).build(mount_path: ROOT)
     error = request("GET", "/Devices?#{query}", expected: 400)
     assert_equal "tooMany", error.fetch("scimType")

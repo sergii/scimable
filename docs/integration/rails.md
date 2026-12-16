@@ -655,3 +655,6 @@ This is a sandbox checklist, not evidence of a new live Okta run. Fresh installe
 ### Bounded root GET and POST search
 
 The SCIM root accepts GET with index pagination and projection, and POST `/.search` with the corresponding SearchRequest document. Both accept an omitted filter, `id pr` (all valid resources have an ID), or the bounded selector `meta.resourceType eq "User"` (or another registered resource type). Other root filters return invalidFilter; per-resource filters remain separate. Every selected collection is authenticated and authorized before returning a response, including counts; denied collections fail the request without a partial ListResponse. The root search is not a cross-resource snapshot transaction; concurrent count drift fails rather than claiming a consistent result. No general multi-resource filtering or discovery promotion is claimed.
+
+
+Trusted host diagnostics: `app.capabilities.feature_status` includes per-resource bounded native/generic adapter contracts, bounded root search methods and filters, and User active-assignment contract. None constitutes a per-directory authorization result or independent attestation. Standard ServiceProviderConfig remains conservative; do not use diagnostics to infer broad RFC compliance.

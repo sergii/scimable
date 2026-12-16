@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+mode="${1:-}"
+case "$mode" in raw|adapted) ;; *) echo "Usage: $0 raw|adapted NEW_OUTPUT_DIRECTORY" >&2; exit 2 ;; esac
+: "${2:?Provide a new output directory}"
+export SCIM_FILTER_OUTPUT="$(python -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$2")"
+test ! -e "$SCIM_FILTER_OUTPUT"
+test -d "$(dirname "$SCIM_FILTER_OUTPUT")"
+test "$(go env GOVERSION)" = go1.26.6
+export GOTOOLCHAIN=local GOFLAGS=-mod=readonly
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export SCIM_SOURCE="$root" SCIM_SUITE="$work/scim-suite" SCIM_DIAGNOSTIC_MODE="$mode"
+git init "$SCIM_SUITE"
+git -C "$SCIM_SUITE" fetch --depth 1 https://github.com/scim2/test-suite.git 3d80a46970a02ce114efeeb38f3f112b5d736d16
+git -C "$SCIM_SUITE" checkout --detach FETCH_HEAD
+test "$(git -C "$SCIM_SUITE" rev-parse HEAD)" = '3d80a46970a02ce114efeeb38f3f112b5d736d16'
+test "$(git -C "$SCIM_SUITE" rev-parse HEAD^{tree})" = '832204df08fe758bcd16520d6e9fb651c64c47de'
+(
+  cd "$SCIM_SUITE"
+  go mod download
+  go mod verify
+  git diff --exit-code -- go.mod go.sum
+  if [[ "$mode" == adapted ]]; then
+    python -B "$root/experiments/external/adapt_go_case_exact.py"
+    test "$(git diff --name-only)" = spec/rfc7643_7.go
+  fi
+)
+cd "$root"
+BUNDLE_GEMFILE="$root/experiments/scimitar/Gemfile" BUNDLE_FROZEN=true bundle install --jobs 4
+rails_paths="$(BUNDLE_GEMFILE="$root/experiments/scimitar/Gemfile" bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+export GEM_HOME="$work/gems" GEM_PATH="$work/gems:$rails_paths"
+unset RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH
+gem build scimable.gemspec --output "$work/scimable.gem"
+gem install --local --ignore-dependencies --no-document "$work/scimable.gem"
+python -B "$root/experiments/external/go_filter_run.py"
+git -C "$SCIM_SUITE" diff --exit-code -- go.mod go.sum
+git -C "$SCIM_SUITE" diff -- spec/rfc7643_7.go > "$SCIM_FILTER_OUTPUT/upstream-setup.diff"
+git -C "$root" rev-parse HEAD > "$SCIM_FILTER_OUTPUT/candidate-commit.txt"
+sha256sum "$work/scimable.gem" > "$SCIM_FILTER_OUTPUT/package.sha256"

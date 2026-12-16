@@ -140,9 +140,28 @@
           "advisory_run": 48796184904,
           "artifact": 16527412841,
           "scope": "Independent generic PATCH raw 187/16, adapted 212/6; no independent filters; diagnostic evidence gate failed; legacy external passed"
+        },
+        {
+          "commit": "72f8b1a7fc098422c64be36c1efb265c8af9f470",
+          "preflight_run": 49685722862,
+          "independent_go_run": 49685722811,
+          "upstream_commit": "3d80a46970a02ce114efeeb38f3f112b5d736d16",
+          "raw_filter_requirements": {
+            "passed": 7,
+            "failed": 1,
+            "http_requests": 10
+          },
+          "adapted_filter_requirements": {
+            "passed": 8,
+            "failed": 0,
+            "http_requests": 12
+          },
+          "raw_artifact": 16948720957,
+          "adapted_artifact": 16947283281,
+          "scope": "Synthetic installed-gem host. Both full upstream invocations exit 1; adapted case-exact fixture changes setup only, with HTTP 200 and exact count witnesses. Source and installed SQLite/PostgreSQL case-exact tests passed. Not universal conformance or production acceptance."
         }
       ],
-      "current_remaining": "Independent generic filter acceptance is absent; generic adapted PATCH has one failure; broader conformance remains open."
+      "current_remaining": "Independent bounded filter evidence now exists (raw 7/8; adapted 8/8). Raw TestResource setup fails, general root filtering and custom-resource extensions remain open; full upstream suite exits 1. Default generic adapted PATCH has one known failure; optional-active synthetic profile passes 218/218. Host authorization reconciliation, broader conformance and advertisement remain open."
     },
     {
       "id": "G04",
